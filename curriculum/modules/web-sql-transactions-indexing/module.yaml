@@ -1,0 +1,49 @@
+id: web-sql-transactions-indexing
+title: "SQL Indexing, Query Plans & ACID Transaction Safety"
+domain: web
+difficulty: beginner
+estimated_hours: 6
+prerequisites:
+  - web-http-rest-internals
+pass_thresholds:
+  pretest_skip_score: 80
+  posttest_pass_score: 80
+units:
+  - id: lesson-1-btree-indexes-and-query-plans
+    type: feynman
+    title: "B-Tree Indexes, EXPLAIN QUERY PLAN & Eliminating N+1 Bottlenecks"
+    file: lessons/01-btree-indexes-and-query-plans.md
+    feynman_prompt: "Explain in 2-3 sentences why an index on (tenant_id, created_at) speeds up queries filtering by tenant_id alone or both columns together, yet falls back to a full table scan when filtering only by created_at."
+  - id: lesson-2-acid-transactions-races-and-locks
+    type: feynman
+    title: "ACID Transactions, Read-Modify-Write Races & SQLite Lock Contention"
+    file: lessons/02-acid-transactions-races-and-locks.md
+    feynman_prompt: "Explain in 2-3 sentences why reading a wallet balance in JavaScript and running a separate UPDATE statement allows two concurrent requests to double-spend, and how an atomic transaction or conditional UPDATE prevents it."
+  - id: lab-0-raw-sql-explain-and-acid
+    type: lab
+    level: under_the_hood
+    lab_runtime: web
+    title: "Lab 0: Raw SQL Query Planner, Composite Indexes & Manual ACID Ledger"
+  - id: lab-1-clean-batched-orders-api
+    type: lab
+    level: clean_build
+    lab_runtime: web
+    title: "Case 1 (Clean Build): Parameterized Orders & Batched Line-Items REST API"
+  - id: lab-2-messy-double-spend-and-busy-locks
+    type: lab
+    level: messy_reality
+    lab_runtime: web
+    title: "Case 2 (Messy Reality): Concurrent Wallet Transfers, Double-Spend Guards & Lock Timeouts"
+  - id: lab-3-fire-n-plus-one-and-partial-writes
+    type: lab
+    level: production_fire
+    lab_runtime: web
+    title: "Case 3 (Production Fire): N+1 Endpoint Stall, Torn Checkout Writes & SQLITE_BUSY Outage"
+  - id: capstone-transactional-wallet-api
+    type: capstone
+    lab_runtime: web
+    title: "Mini Capstone: Indexed & Transactional Wallet Ledger REST Service"
+    grill_me_focus:
+      - "Why did you order the columns in your composite ledger index the way you did, and what does EXPLAIN QUERY PLAN output for your paginated history query?"
+      - "Trace what happens in your POST /transfers handler if two concurrent requests try to spend the last 500 cents of the same account at the exact same millisecond."
+      - "Why must an HTTP request never await an external network call while holding an open SQLite write transaction?"

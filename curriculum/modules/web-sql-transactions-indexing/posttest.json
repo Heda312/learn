@@ -1,0 +1,97 @@
+{
+  "module_id": "web-sql-transactions-indexing",
+  "test_type": "posttest",
+  "questions": [
+    {
+      "id": "post-q1-await-inside-tx",
+      "kind": "spot_the_bug",
+      "prompt": "Under modest write traffic, this wallet transfer endpoint causes widespread SQLITE_BUSY lock timeouts across unrelated writers whenever the audit service slows down. Select the buggy line.",
+      "language": "javascript",
+      "code": "export async function transferWithAudit(db, { fromId, toId, amountCents, auditUrl }) {\n  db.exec(\"BEGIN IMMEDIATE\");\n  try {\n    const res = db.prepare(\"UPDATE wallets SET balance_cents = balance_cents - ? WHERE id = ? AND balance_cents >= ?\").run(amountCents, fromId, amountCents);\n    if (res.changes !== 1) throw new Error(\"INSUFFICIENT_FUNDS\");\n    db.prepare(\"UPDATE wallets SET balance_cents = balance_cents + ? WHERE id = ?\").run(amountCents, toId);\n    await fetch(auditUrl, { method: \"POST\", body: JSON.stringify({ fromId, toId, amountCents }) });\n    db.exec(\"COMMIT\");\n  } catch (err) {\n    db.exec(\"ROLLBACK\");\n    throw err;\n  }\n}",
+      "correct_lines": [7],
+      "explanation": "Awaiting an external HTTP call while holding a BEGIN IMMEDIATE write lock blocks every other writer in SQLite for the full network latency. Commit the transaction first, then dispatch the audit request outside the lock with AbortSignal.timeout."
+    },
+    {
+      "id": "post-q2-non-sargable-where",
+      "kind": "spot_the_bug",
+      "prompt": "Even though idx_users_email exists on users(email), EXPLAIN QUERY PLAN still reports 'SCAN users' for every login lookup. Select the buggy line.",
+      "language": "javascript",
+      "code": "// Schema includes: CREATE INDEX idx_users_email ON users(email);\nexport function findUserByEmail(db, rawEmail) {\n  const normalized = rawEmail.trim().toLowerCase();\n  const stmt = db.prepare(\"SELECT id, name, email FROM users WHERE LOWER(email) = ?\");\n  return stmt.get(normalized);\n}",
+      "correct_lines": [4],
+      "explanation": "Wrapping the indexed column in LOWER(email) makes the predicate non-sargable against a plain B-Tree index on (email), forcing SQLite to compute LOWER() on every row. Store normalized lowercase emails (or define an expression index on LOWER(email)) and query WHERE email = ?."
+    },
+    {
+      "id": "post-q3-connection-and-batch-read",
+      "kind": "parsons_order",
+      "prompt": "Order the lifecycle of a hardened SQLite-backed orders service from startup configuration through a paginated N+1-free read.",
+      "items": [
+        { "id": "p1", "text": "Open DatabaseSync and enable PRAGMA journal_mode = WAL, PRAGMA foreign_keys = ON, and PRAGMA busy_timeout = 3000" },
+        { "id": "p2", "text": "Create orders and order_items tables plus composite (customer_id, created_at DESC) and (order_id) indexes" },
+        { "id": "p3", "text": "Run parameterized SELECT on orders with WHERE customer_id = ? ORDER BY created_at DESC LIMIT ?" },
+        { "id": "p4", "text": "Short-circuit with [] if zero orders matched; otherwise run one batched SELECT ... FROM order_items WHERE order_id IN (?, ...)" },
+        { "id": "p5", "text": "Group child items by order_id in a JS Map, attach them to each order, and return HTTP 200 JSON" }
+      ],
+      "correct_order": ["p1", "p2", "p3", "p4", "p5"],
+      "explanation": "Connection pragmas and schema/indexes must be established before serving traffic, the paginated parent query fetches bounded IDs, empty results avoid building an invalid empty IN () clause, and one batched child query eliminates N+1 overhead."
+    },
+    {
+      "id": "post-q4-busy-and-partial-write-triage",
+      "kind": "parsons_order",
+      "prompt": "Production logs show intermittent 'SQLITE_BUSY: database is locked' crashes alongside orphan orders rows missing order_items. Order the remediation sequence from connection config to HTTP error boundary.",
+      "items": [
+        { "id": "t1", "text": "Enable PRAGMA journal_mode = WAL, PRAGMA foreign_keys = ON, and a non-zero PRAGMA busy_timeout on startup" },
+        { "id": "t2", "text": "Move slow external webhook/payment fetch() calls strictly outside the database transaction" },
+        { "id": "t3", "text": "Wrap orders + stock decrement + order_items inserts in BEGIN IMMEDIATE ... COMMIT with ROLLBACK in catch" },
+        { "id": "t4", "text": "Catch residual SQLite busy errors (errcode === 5) and return sanitized HTTP 503 Service Unavailable without stack traces" }
+      ],
+      "correct_order": ["t1", "t2", "t3", "t4"],
+      "explanation": "WAL and busy_timeout eliminate unnecessary reader/writer blocking, removing network I/O from the lock window shrinks contention, atomic BEGIN IMMEDIATE + ROLLBACK prevents torn partial writes, and mapping residual lock timeouts to 503 keeps the API safe under extreme spikes."
+    },
+    {
+      "id": "post-q5-pragma-foreign-keys",
+      "kind": "config_fix",
+      "prompt": "Fill in the SQLite PRAGMA statement that must be executed on every new connection so FOREIGN KEY ... REFERENCES constraints are enforced instead of silently ignored.",
+      "template_with_blank": "db.exec(\"____\");",
+      "accepted_patterns": [
+        "^[Pp][Rr][Aa][Gg][Mm][Aa]\\s+foreign_keys\\s*=\\s*(?:[Oo][Nn]|1)\\s*;?$"
+      ],
+      "explanation": "For backwards compatibility, SQLite defaults foreign_keys to OFF on every new database connection. Running PRAGMA foreign_keys = ON activates referential integrity checks for that connection."
+    },
+    {
+      "id": "post-q6-atomic-debit-where",
+      "kind": "config_fix",
+      "prompt": "Complete the WHERE clause so this single SQL UPDATE atomically refuses an overdraft without needing a separate JavaScript balance check.",
+      "template_with_blank": "UPDATE wallets SET balance_cents = balance_cents - ? WHERE id = ? AND ____;",
+      "accepted_patterns": [
+        "^balance_cents\\s*>=\\s*\\?\\s*;?$"
+      ],
+      "explanation": "Including AND balance_cents >= ? inside the UPDATE predicate forces SQLite to verify sufficient balance and decrement the row atomically under the write lock, returning changes === 0 when concurrent requests exhaust the balance."
+    },
+    {
+      "id": "post-q7-deferred-vs-immediate",
+      "kind": "scenario_choice",
+      "prompt": "Two API workers share a WAL SQLite file with PRAGMA busy_timeout = 5000. Both run plain 'BEGIN', both SELECT a wallet balance, and then both run UPDATE. Worker B immediately fails with SQLITE_BUSY in under 1 ms instead of waiting 5 seconds. Why did busy_timeout not help, and what fixes it?",
+      "options": [
+        { "id": "opt-a", "text": "Plain BEGIN is DEFERRED; upgrading a stale shared read snapshot to a write lock cannot wait without violating isolation, so SQLite aborts immediately. Starting write transactions with BEGIN IMMEDIATE fixes it." },
+        { "id": "opt-b", "text": "WAL mode ignores PRAGMA busy_timeout completely; disabling WAL fixes it." },
+        { "id": "opt-c", "text": "SQLite requires busy_timeout to be passed in seconds rather than milliseconds, so 5000 overflowed to 0." },
+        { "id": "opt-d", "text": "Prepared statements cannot be reused across two connections unless PRAGMA foreign_keys is turned OFF." }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "In a DEFERRED transaction, if Connection A commits a write after Connection B already took a read snapshot, Connection B can never safely upgrade to a writer—waiting would be a deadlock. BEGIN IMMEDIATE acquires the write lock before reading, allowing busy_timeout to serialize writers cleanly."
+    },
+    {
+      "id": "post-q8-orphan-rows-and-fk",
+      "kind": "scenario_choice",
+      "prompt": "After a flash sale, an audit discovers 37 orders rows with zero corresponding order_items AND 4 order_items rows pointing to non-existent product SKUs, even though CREATE TABLE declared FOREIGN KEY (sku) REFERENCES products(sku). Which pair of root causes explains both corruptions?",
+      "options": [
+        { "id": "opt-a", "text": "The checkout handler inserted orders and order_items outside an atomic BEGIN ... COMMIT/ROLLBACK transaction, and the connection never executed PRAGMA foreign_keys = ON" },
+        { "id": "opt-b", "text": "A missing composite index on orders(created_at) caused SQLite to skip FOREIGN KEY validation during full table scans" },
+        { "id": "opt-c", "text": "PRAGMA journal_mode = WAL automatically disables transaction rollbacks and foreign key constraints for speed" },
+        { "id": "opt-d", "text": "Using '?' bind parameters disables CHECK and FOREIGN KEY constraints in SQLite" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "Without an explicit transaction around the multi-table write, an error mid-loop leaves the already-committed parent order row orphaned. Separately, SQLite ignores declared FOREIGN KEY clauses unless PRAGMA foreign_keys = ON is executed on each connection."
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+2026-12-24T09:11:04.210Z [WARN] GET /catalog/orders?region=apac&limit=25 duration_ms=1912 sql_queries=26 plan="SCAN orders; USE TEMP B-TREE FOR ORDER BY"
+2026-12-24T09:11:18.504Z [ERROR] POST /checkout order=ord-8821 item_2_sku=SKU-LIMITED err="Out of stock" -> audit found SKU-BASE stock decremented by 2 and orphan orders row ord-8821 left in DB!
+2026-12-24T09:11:42.889Z [ERROR] AUDIT integrity_check: 3 order_items rows reference unknown sku='SKU-GHOST' (PRAGMA foreign_keys was 0)
+2026-12-24T09:12:05.114Z [ERROR] POST /checkout HTTP 500 body={"error":"Error: database is locked\n    at DatabaseSync.exec (/srv/checkout/server.mjs:74:8)"}
+2026-12-24T09:12:05.331Z [FATAL] POST /checkout next request failed: Error: cannot start a transaction within a transaction
