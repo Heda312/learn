@@ -1,18 +1,24 @@
 import type { Edge, Node } from "@xyflow/react";
 import type {
+  Difficulty,
   Domain,
   SkillMapEdge,
   SkillMapNode,
   SkillNodeState,
 } from "@learnforge/shared";
 
+export type SkillMapDifficultyFilter = "all" | Difficulty;
+
 export interface SkillFlowNodeData extends Record<string, unknown> {
   moduleId: string;
   title: string;
   domain: Domain;
+  difficulty: Difficulty;
   state: SkillNodeState;
   percentDone: number;
   prerequisites: string[];
+  highlighted: boolean;
+  dimmed: boolean;
 }
 
 export type SkillFlowNode = Node<SkillFlowNodeData, "skillModule">;
@@ -25,6 +31,21 @@ export interface SkillMapGraphLayout {
 export interface SkillMapLayoutOptions {
   completedStroke?: string;
   pendingStroke?: string;
+  difficultyFilter?: SkillMapDifficultyFilter;
+}
+
+export function countSkillMapDifficulties(
+  skillNodes: ReadonlyArray<SkillMapNode>,
+): Record<Difficulty, number> {
+  const counts: Record<Difficulty, number> = {
+    beginner: 0,
+    intermediate: 0,
+    advanced: 0,
+  };
+  for (const node of skillNodes) {
+    counts[node.difficulty] += 1;
+  }
+  return counts;
 }
 
 const COLUMN_GAP = 320;
@@ -39,6 +60,8 @@ export function buildSkillMapLayout(
 ): SkillMapGraphLayout {
   const completedStroke = options.completedStroke ?? "#10b981";
   const pendingStroke = options.pendingStroke ?? "#475569";
+  const difficultyFilter = options.difficultyFilter ?? "all";
+  const hasFilter = difficultyFilter !== "all";
 
   const nodeById = new Map<string, SkillMapNode>();
   for (const node of skillNodes) {
@@ -101,6 +124,8 @@ export function buildSkillMapLayout(
     const verticalOffset = Math.max(0, (totalHeight - columnHeight) / 2);
 
     colNodes.forEach((skillNode, rowIdx) => {
+      const matchesFilter =
+        !hasFilter || skillNode.difficulty === difficultyFilter;
       flowNodes.push({
         id: skillNode.moduleId,
         type: "skillModule",
@@ -112,9 +137,12 @@ export function buildSkillMapLayout(
           moduleId: skillNode.moduleId,
           title: skillNode.title,
           domain: skillNode.domain,
+          difficulty: skillNode.difficulty,
           state: skillNode.state,
           percentDone: skillNode.percentDone,
           prerequisites: [...skillNode.prerequisites],
+          highlighted: hasFilter && matchesFilter,
+          dimmed: hasFilter && !matchesFilter,
         },
       });
     });
@@ -122,19 +150,25 @@ export function buildSkillMapLayout(
 
   const flowEdges: Edge[] = skillEdges.map((edge) => {
     const sourceNode = nodeById.get(edge.source);
+    const targetNode = nodeById.get(edge.target);
     const sourceDone =
       sourceNode?.state === "passed" || sourceNode?.state === "mastered";
+    const edgeDimmed =
+      hasFilter &&
+      (sourceNode?.difficulty !== difficultyFilter ||
+        targetNode?.difficulty !== difficultyFilter);
 
     return {
       id: edge.id,
       source: edge.source,
       target: edge.target,
       type: "smoothstep",
-      animated: sourceNode?.state === "in_progress",
+      animated: !edgeDimmed && sourceNode?.state === "in_progress",
       style: {
         stroke: sourceDone ? completedStroke : pendingStroke,
         strokeWidth: sourceDone ? 2.4 : 1.8,
         strokeDasharray: sourceDone ? undefined : "5 4",
+        opacity: edgeDimmed ? 0.25 : 1,
       },
     };
   });

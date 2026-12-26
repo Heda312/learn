@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Background,
@@ -20,9 +20,18 @@ import { useI18n } from "../context/I18nContext";
 import { useTheme } from "../context/ThemeContext";
 import {
   buildSkillMapLayout,
+  countSkillMapDifficulties,
   type SkillFlowNode,
+  type SkillMapDifficultyFilter,
 } from "../lib/skillMapLayout";
 import { getSkillMapThemePalette } from "../lib/theme";
+import {
+  DIFFICULTY_ACTIVE_FILTER_STYLES,
+  DIFFICULTY_ORDER,
+  DIFFICULTY_RING_STYLES,
+  DifficultyBadge,
+  DifficultyBars,
+} from "./DifficultyBadge";
 
 const STATE_STYLES: Record<
   SkillNodeState,
@@ -80,10 +89,15 @@ function SkillModuleNode({ data }: NodeProps<SkillFlowNode>) {
   const { t } = useI18n();
   const style = STATE_STYLES[data.state];
   const domainStyle = DOMAIN_BADGE[data.domain];
+  const filterStateClass = data.dimmed
+    ? "opacity-35 hover:opacity-80"
+    : data.highlighted
+      ? DIFFICULTY_RING_STYLES[data.difficulty]
+      : "";
 
   return (
     <div
-      className={`w-[265px] rounded-card border-[1.5px] p-3.5 transition-all cursor-pointer ${style.card}`}
+      className={`w-[265px] rounded-card border-[1.5px] p-3.5 transition-all cursor-pointer ${style.card} ${filterStateClass}`.trim()}
     >
       <Handle
         type="target"
@@ -109,9 +123,23 @@ function SkillModuleNode({ data }: NodeProps<SkillFlowNode>) {
         {data.title}
       </h3>
 
-      <div className="flex items-center justify-between text-[11px] font-metric text-ink-secondary mb-1.5">
-        <span className="truncate">{data.moduleId}</span>
-        <span className="font-bold text-ink-primary">{data.percentDone}%</span>
+      <div className="flex items-center justify-between gap-1.5 text-[11px] font-metric text-ink-secondary mb-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <DifficultyBadge
+            difficulty={data.difficulty}
+            size="xs"
+            className="shrink-0"
+          />
+          <span
+            className="truncate text-[10px] text-ink-muted"
+            title={data.moduleId}
+          >
+            {data.moduleId}
+          </span>
+        </div>
+        <span className="font-bold text-ink-primary shrink-0">
+          {data.percentDone}%
+        </span>
       </div>
 
       <div className="voxel-progress-track h-2 w-full">
@@ -143,16 +171,32 @@ export function SkillMap({ skillMap, edges }: SkillMapProps) {
   const { t } = useI18n();
   const { theme } = useTheme();
   const navigate = useNavigate();
+  const [difficultyFilter, setDifficultyFilter] =
+    useState<SkillMapDifficultyFilter>("all");
 
   const palette = useMemo(() => getSkillMapThemePalette(theme), [theme]);
+  const difficultyCounts = useMemo(
+    () => countSkillMapDifficulties(skillMap),
+    [skillMap],
+  );
+
+  useEffect(() => {
+    if (
+      difficultyFilter !== "all" &&
+      difficultyCounts[difficultyFilter] === 0
+    ) {
+      setDifficultyFilter("all");
+    }
+  }, [difficultyFilter, difficultyCounts]);
 
   const layout = useMemo(
     () =>
       buildSkillMapLayout(skillMap, edges, {
         completedStroke: palette.completedEdgeStroke,
         pendingStroke: palette.pendingEdgeStroke,
+        difficultyFilter,
       }),
-    [skillMap, edges, palette],
+    [skillMap, edges, palette, difficultyFilter],
   );
 
   if (skillMap.length === 0) {
@@ -163,24 +207,89 @@ export function SkillMap({ skillMap, edges }: SkillMapProps) {
     );
   }
 
+  const matchedCount =
+    difficultyFilter === "all"
+      ? skillMap.length
+      : difficultyCounts[difficultyFilter];
+
   return (
     <div className="voxel-card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b-[1.5px] border-border-voxel bg-surface-subtle">
-        <div className="text-xs font-medium text-ink-secondary">
-          {t.skillMap.instruction}
+      <div className="divide-y divide-border-voxel border-b-[1.5px] border-border-voxel bg-surface-subtle">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="text-xs font-medium text-ink-secondary">
+            {t.skillMap.instruction}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
+            {(
+              ["locked", "in_progress", "passed", "mastered"] as SkillNodeState[]
+            ).map((state) => (
+              <span
+                key={state}
+                className="inline-flex items-center gap-1.5 text-ink-primary"
+              >
+                <StateIcon state={state} />
+                {t.skillStates[state]}
+              </span>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
-          {(
-            ["locked", "in_progress", "passed", "mastered"] as SkillNodeState[]
-          ).map((state) => (
-            <span
-              key={state}
-              className="inline-flex items-center gap-1.5 text-ink-primary"
-            >
-              <StateIcon state={state} />
-              {t.skillStates[state]}
+
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 bg-surface/60">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-heading font-extrabold uppercase tracking-wider text-ink-secondary mr-1">
+              {t.skillMap.levelFilterLabel}
             </span>
-          ))}
+
+            <button
+              type="button"
+              onClick={() => setDifficultyFilter("all")}
+              aria-pressed={difficultyFilter === "all"}
+              className={`inline-flex items-center gap-1.5 rounded-control px-2.5 py-1 text-[11px] font-metric font-bold border-[1.5px] transition-all ${
+                difficultyFilter === "all"
+                  ? "border-voxel-green-border bg-voxel-green-tint text-voxel-green-text shadow-[0_2px_0_var(--green-border)]"
+                  : "border-border-voxel bg-surface text-ink-secondary hover:text-ink-primary hover:bg-surface-muted"
+              }`}
+            >
+              <span>{t.skillMap.allLevels}</span>
+              <span className="opacity-75">({skillMap.length})</span>
+            </button>
+
+            {DIFFICULTY_ORDER.map((level) => {
+              const count = difficultyCounts[level];
+              const isActive = difficultyFilter === level;
+              const isEmpty = count === 0;
+              return (
+                <button
+                  key={level}
+                  type="button"
+                  disabled={isEmpty}
+                  aria-pressed={isActive}
+                  onClick={() =>
+                    setDifficultyFilter((prev) =>
+                      prev === level ? "all" : level,
+                    )
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-control px-2.5 py-1 text-[11px] font-metric font-bold border-[1.5px] transition-all ${
+                    isActive
+                      ? DIFFICULTY_ACTIVE_FILTER_STYLES[level]
+                      : isEmpty
+                        ? "border-border-voxel/70 bg-surface-subtle text-ink-muted opacity-50 cursor-not-allowed"
+                        : "border-border-voxel bg-surface text-ink-secondary hover:text-ink-primary hover:bg-surface-muted"
+                  }`}
+                >
+                  <DifficultyBars difficulty={level} />
+                  <span>{t.difficulties[level]}</span>
+                  <span className="opacity-75">({count})</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {difficultyFilter !== "all" && (
+            <div className="text-[11px] font-metric font-semibold text-ink-secondary">
+              {t.skillMap.highlightedCount(matchedCount, skillMap.length)}
+            </div>
+          )}
         </div>
       </div>
 

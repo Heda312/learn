@@ -2,7 +2,7 @@ id: web-sql-transactions-indexing
 title: "SQL Indexing, Query Plans & ACID Transaction Safety"
 title_id: "Indexing SQL, Query Plan & Keamanan Transaksi ACID"
 domain: web
-difficulty: beginner
+difficulty: intermediate
 estimated_hours: 6
 prerequisites:
   - web-http-rest-internals

@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 import {
   Bot,
   Box,
+  FileUp,
   FileWarning,
   Flame,
   LayoutDashboard,
@@ -171,6 +172,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <FileWarning className="h-3.5 w-3.5" />
             {t.shell.navMistakes}
           </NavLink>
+          <NavLink to="/questions" className={mobileNavClass}>
+            <FileUp className="h-3.5 w-3.5" />
+            {t.shell.navQuestions}
+          </NavLink>
           <NavLink to="/settings" className={mobileNavClass}>
             <Settings className="h-3.5 w-3.5" />
             {t.shell.navSettings}
@@ -197,6 +202,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               <NavLink to="/mistakes" className={sidebarNavClass}>
                 <FileWarning className="h-4 w-4 shrink-0" />
                 <span className="truncate">{t.shell.navMistakes}</span>
+              </NavLink>
+              <NavLink to="/questions" className={sidebarNavClass}>
+                <FileUp className="h-4 w-4 shrink-0" />
+                <span className="truncate">{t.shell.navQuestions}</span>
               </NavLink>
               <NavLink to="/settings" className={sidebarNavClass}>
                 <Settings className="h-4 w-4 shrink-0" />

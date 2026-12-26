@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  FileUp,
   FlaskConical,
   Loader2,
   ShieldCheck,
@@ -19,6 +20,7 @@ import type {
   UnitStatus,
 } from "@learnforge/shared";
 import { apiClient } from "../api/client";
+import { DifficultyBadge } from "../components/DifficultyBadge";
 import { FeynmanGateBox } from "../components/FeynmanGateBox";
 import { LaunchLabButton } from "../components/LaunchLabButton";
 import { LessonMarkdown } from "../components/LessonMarkdown";
@@ -67,7 +69,7 @@ function UnitStatusBadge({ status }: { status?: UnitStatus }) {
 export function ModulePage() {
   const { locale, t } = useI18n();
   const { moduleId } = useParams<{ moduleId: string }>();
-  const { openTutorDrawer } = useWorkspaceStatus();
+  const { openTutorDrawer, progressVersion } = useWorkspaceStatus();
   const [detail, setDetail] = useState<ModuleDetailResponse | null>(null);
   const [activeLessonIndex, setActiveLessonIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -93,7 +95,7 @@ export function ModulePage() {
 
   useEffect(() => {
     void loadModule();
-  }, [loadModule]);
+  }, [loadModule, progressVersion]);
 
   const progressByUnit = useMemo(() => {
     const map = new Map<string, UnitProgressItem>();
@@ -156,9 +158,7 @@ export function ModulePage() {
                 <span className="rounded-badge border border-cube-blue-border bg-cube-blue-tint px-2 py-0.5 text-cube-blue-text font-bold uppercase">
                   {t.domains.short[mod.domain]}
                 </span>
-                <span className="rounded-badge border border-border-voxel bg-surface-subtle px-2 py-0.5 text-ink-secondary font-semibold">
-                  {t.difficulties[mod.difficulty]}
-                </span>
+                <DifficultyBadge difficulty={mod.difficulty} />
                 <span className="inline-flex items-center gap-1 text-ink-secondary font-medium">
                   <Clock className="h-3.5 w-3.5" />
                   {t.modulePage.hoursShort(mod.estimated_hours)}
@@ -222,14 +222,23 @@ export function ModulePage() {
           </p>
         </div>
 
-        <Link
-          to={`/modules/${encodeURIComponent(mod.id)}/assessments/pretest`}
-          className="voxel-btn-blue px-4 py-2 text-xs shrink-0"
-        >
-          {pretestProgress
-            ? t.modulePage.retakePretest
-            : t.modulePage.startPretest}
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            to={`/questions?module=${encodeURIComponent(mod.id)}&testType=pretest`}
+            className="voxel-btn-secondary px-3 py-2 text-xs"
+          >
+            <FileUp className="h-3.5 w-3.5 text-cube-blue" />
+            {t.modulePage.manageQuestions}
+          </Link>
+          <Link
+            to={`/modules/${encodeURIComponent(mod.id)}/assessments/pretest`}
+            className="voxel-btn-blue px-4 py-2 text-xs"
+          >
+            {pretestProgress
+              ? t.modulePage.retakePretest
+              : t.modulePage.startPretest}
+          </Link>
+        </div>
       </section>
 
       {/* Theory Lessons + Mermaid + Step-Through + Feynman Gate */}
@@ -276,6 +285,7 @@ export function ModulePage() {
             unitId={activeLesson.unitId}
             prompt={activeLesson.feynmanPrompt}
             status={progressByUnit.get(activeLesson.unitId)?.status}
+            onPassed={() => void loadModule()}
           />
         </section>
       )}
@@ -381,14 +391,23 @@ export function ModulePage() {
           </p>
         </div>
 
-        <Link
-          to={`/modules/${encodeURIComponent(mod.id)}/assessments/posttest`}
-          className="voxel-btn-primary px-4 py-2 text-xs shrink-0"
-        >
-          {posttestProgress
-            ? t.modulePage.retakePosttest
-            : t.modulePage.startPosttest}
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            to={`/questions?module=${encodeURIComponent(mod.id)}&testType=posttest`}
+            className="voxel-btn-secondary px-3 py-2 text-xs"
+          >
+            <FileUp className="h-3.5 w-3.5 text-voxel-green" />
+            {t.modulePage.manageQuestions}
+          </Link>
+          <Link
+            to={`/modules/${encodeURIComponent(mod.id)}/assessments/posttest`}
+            className="voxel-btn-primary px-4 py-2 text-xs"
+          >
+            {posttestProgress
+              ? t.modulePage.retakePosttest
+              : t.modulePage.startPosttest}
+          </Link>
+        </div>
       </section>
 
       {/* Mini Capstone + Grill Me Section */}

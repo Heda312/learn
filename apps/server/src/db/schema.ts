@@ -4,6 +4,7 @@ import {
   real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 export const unitProgress = sqliteTable(
@@ -93,6 +94,28 @@ export const ownerAuth = sqliteTable("owner_auth", {
   updatedAt: integer("updated_at").notNull(),
 });
 
+export const customQuestions = sqliteTable(
+  "custom_questions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    moduleId: text("module_id").notNull(),
+    testType: text("test_type", {
+      enum: ["pretest", "posttest"],
+    }).notNull(),
+    questionId: text("question_id").notNull(),
+    questionJson: text("question_json").notNull(),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("custom_questions_module_test_question_uq").on(
+      table.moduleId,
+      table.testType,
+      table.questionId,
+    ),
+  ],
+);
+
 export const schema = {
   unitProgress,
   learningEvents,
@@ -101,6 +124,7 @@ export const schema = {
   chatSessions,
   chatMessages,
   ownerAuth,
+  customQuestions,
 };
 
 export type UnitProgressRow = typeof unitProgress.$inferSelect;
@@ -117,3 +141,5 @@ export type ChatMessageRow = typeof chatMessages.$inferSelect;
 export type NewChatMessageRow = typeof chatMessages.$inferInsert;
 export type OwnerAuthRow = typeof ownerAuth.$inferSelect;
 export type NewOwnerAuthRow = typeof ownerAuth.$inferInsert;
+export type CustomQuestionRow = typeof customQuestions.$inferSelect;
+export type NewCustomQuestionRow = typeof customQuestions.$inferInsert;

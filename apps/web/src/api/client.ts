@@ -5,15 +5,23 @@ import {
   BridgeSnapshotResponseSchema,
   ChangePasswordRequestSchema,
   ChangePasswordResponseSchema,
+  ChatMessageRequestSchema,
+  ChatMessageResponseSchema,
+  ChatSessionDetailResponseSchema,
   CreateMistakeLogRequestSchema,
   CurriculumSyncResponseSchema,
+  CustomQuestionsOverviewResponseSchema,
   DEFAULT_LOCALE,
+  DeleteCustomQuestionResponseSchema,
   DeleteMistakeLogResponseSchema,
   HealthResponseSchema,
+  ImportCustomQuestionsRequestSchema,
+  ImportCustomQuestionsResponseSchema,
   LaunchLabRequestSchema,
   LaunchLabResponseSchema,
   MistakeLogItemSchema,
   MistakeLogListResponseSchema,
+  ModuleCustomQuestionsResponseSchema,
   ModuleDetailResponseSchema,
   PathListResponseSchema,
   PathProgressResponseSchema,
@@ -26,21 +34,30 @@ import {
   UpdateMistakeLogRequestSchema,
   WarmupResponseSchema,
   WsBridgeStatusResponseSchema,
+  type AssessmentTestType,
   type AuthLoginRequest,
   type AuthStatusResponse,
   type BridgeSnapshotResponse,
   type ChangePasswordRequest,
   type ChangePasswordResponse,
+  type ChatMessageRequest,
+  type ChatMessageResponse,
+  type ChatSessionDetailResponse,
   type CreateMistakeLogRequest,
   type CurriculumSyncResponse,
+  type CustomQuestionsOverviewResponse,
+  type DeleteCustomQuestionResponse,
   type DeleteMistakeLogResponse,
   type Domain,
   type HealthResponse,
+  type ImportCustomQuestionsRequest,
+  type ImportCustomQuestionsResponse,
   type LaunchLabRequest,
   type LaunchLabResponse,
   type Locale,
   type MistakeLogItem,
   type MistakeLogListResponse,
+  type ModuleCustomQuestionsResponse,
   type ModuleDetailResponse,
   type PathListResponse,
   type PathProgressResponse,
@@ -159,6 +176,24 @@ export const apiClient = {
     return requestJson("/api/ws/snapshot", BridgeSnapshotResponseSchema, {
       method: "POST",
     });
+  },
+
+  sendChatMessage(payload: ChatMessageRequest): Promise<ChatMessageResponse> {
+    const validated = ChatMessageRequestSchema.parse({
+      ...payload,
+      locale: payload.locale ?? currentLocale,
+    });
+    return requestJson("/api/chat", ChatMessageResponseSchema, {
+      method: "POST",
+      body: validated,
+    });
+  },
+
+  getChatSession(sessionId: string): Promise<ChatSessionDetailResponse> {
+    return requestJson(
+      `/api/chat/sessions/${encodeURIComponent(sessionId)}`,
+      ChatSessionDetailResponseSchema,
+    );
   },
 
   getAuthStatus(): Promise<AuthStatusResponse> {
@@ -333,5 +368,66 @@ export const apiClient = {
     return requestJson(`/api/mistakes/${id}`, DeleteMistakeLogResponseSchema, {
       method: "DELETE",
     });
+  },
+
+  getCustomQuestionsOverview(
+    locale: Locale = currentLocale,
+  ): Promise<CustomQuestionsOverviewResponse> {
+    return requestJson(
+      `/api/custom-questions/overview?lang=${encodeURIComponent(locale)}`,
+      CustomQuestionsOverviewResponseSchema,
+    );
+  },
+
+  getModuleCustomQuestions(
+    moduleId: string,
+    testType: AssessmentTestType,
+  ): Promise<ModuleCustomQuestionsResponse> {
+    return requestJson(
+      `/api/modules/${encodeURIComponent(moduleId)}/custom-questions?testType=${encodeURIComponent(testType)}`,
+      ModuleCustomQuestionsResponseSchema,
+    );
+  },
+
+  importCustomQuestions(
+    moduleId: string,
+    payload: ImportCustomQuestionsRequest,
+  ): Promise<ImportCustomQuestionsResponse> {
+    const validated = ImportCustomQuestionsRequestSchema.parse(payload);
+    return requestJson(
+      `/api/modules/${encodeURIComponent(moduleId)}/custom-questions/import`,
+      ImportCustomQuestionsResponseSchema,
+      {
+        method: "POST",
+        body: validated,
+      },
+    );
+  },
+
+  deleteCustomQuestion(
+    moduleId: string,
+    testType: AssessmentTestType,
+    questionId: string,
+  ): Promise<DeleteCustomQuestionResponse> {
+    return requestJson(
+      `/api/modules/${encodeURIComponent(moduleId)}/custom-questions/${encodeURIComponent(questionId)}?testType=${encodeURIComponent(testType)}`,
+      DeleteCustomQuestionResponseSchema,
+      {
+        method: "DELETE",
+      },
+    );
+  },
+
+  clearCustomQuestions(
+    moduleId: string,
+    testType: AssessmentTestType,
+  ): Promise<DeleteCustomQuestionResponse> {
+    return requestJson(
+      `/api/modules/${encodeURIComponent(moduleId)}/custom-questions?testType=${encodeURIComponent(testType)}`,
+      DeleteCustomQuestionResponseSchema,
+      {
+        method: "DELETE",
+      },
+    );
   },
 };

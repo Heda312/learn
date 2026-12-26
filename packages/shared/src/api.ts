@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  AssessmentQuestionSchema,
   ParsonsOrderItemSchema,
   ScenarioOptionSchema,
 } from "./assessment.js";
@@ -10,6 +11,7 @@ import {
 } from "./curriculum.js";
 import {
   ChatModeSchema,
+  DifficultySchema,
   DomainSchema,
   HintLevelSchema,
   KebabIdSchema,
@@ -74,6 +76,7 @@ export const SkillMapNodeSchema = z.object({
   moduleId: KebabIdSchema,
   title: z.string().min(1),
   domain: DomainSchema,
+  difficulty: DifficultySchema,
   state: SkillNodeStateSchema,
   percentDone: z.number().min(0).max(100),
   prerequisites: z.array(KebabIdSchema),
@@ -304,6 +307,7 @@ export const ChatMessageRequestSchema = z.object({
   message: z.string().min(1),
   requestedHintLevel: HintLevelSchema.optional(),
   confirmFullSolution: z.boolean().optional(),
+  snapshot: SnapshotPayloadSchema.optional(),
   locale: LocaleSchema.optional(),
 });
 
@@ -314,6 +318,29 @@ export const ChatMessageResponseSchema = z.object({
   hintLevel: HintLevelSchema,
   passedGate: z.boolean().optional(),
   snapshotUsed: z.boolean(),
+  snapshot: SnapshotPayloadSchema.nullable().optional(),
+  toolCallsUsed: z.array(z.string()).optional(),
+  mistakeLogged: z.boolean().optional(),
+  unitStatus: UnitStatusSchema.optional(),
+  diffUsed: z.boolean().optional(),
+});
+
+export const ChatHistoryMessageSchema = z.object({
+  id: z.number().int().positive(),
+  role: z.enum(["user", "assistant"]),
+  content: z.string(),
+  snapshotMeta: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.number().int(),
+});
+
+export const ChatSessionDetailResponseSchema = z.object({
+  sessionId: z.string().min(1),
+  moduleId: KebabIdSchema,
+  unitId: z.string().min(1),
+  mode: ChatModeSchema,
+  hintLevel: HintLevelSchema,
+  createdAt: z.number().int(),
+  messages: z.array(ChatHistoryMessageSchema),
 });
 
 export const MistakeLogItemSchema = z.object({
@@ -410,6 +437,17 @@ export const GitHubGradeWebhookPayloadSchema = z.object({
   log_tail: z.string().default(""),
 });
 
+export const GitHubGradeWebhookResponseSchema = z.object({
+  ok: z.literal(true),
+  moduleId: KebabIdSchema,
+  unitId: KebabIdSchema,
+  unitType: z.enum(["lab", "capstone"]),
+  passed: z.boolean(),
+  status: UnitStatusSchema,
+  commitSha: z.string().min(7),
+  grillMeUnlocked: z.boolean(),
+});
+
 export const MlLabSplitMetaSchema = z.object({
   train_rows: z.number().int().positive(),
   val_rows: z.number().int().positive(),
@@ -423,6 +461,108 @@ export const MlLabReportPayloadSchema = z.object({
   metrics: z.record(z.string(), z.number().finite()),
   split_meta: MlLabSplitMetaSchema,
   commit_sha: z.string().regex(/^[0-9a-f]{7,40}$/i).optional(),
+});
+
+export const MlLabReportResponseSchema = z.object({
+  ok: z.literal(true),
+  moduleId: KebabIdSchema,
+  unitId: KebabIdSchema,
+  unitType: z.enum(["lab", "capstone"]),
+  passed: z.boolean(),
+  status: UnitStatusSchema,
+  failures: z.array(z.string()),
+  metricsEvaluated: z.record(z.string(), z.number().finite()),
+  grillMeUnlocked: z.boolean(),
+});
+
+export const AssessmentTestTypeSchema = z.enum(["pretest", "posttest"]);
+
+export const CustomQuestionImportModeSchema = z.enum([
+  "merge",
+  "replace_custom",
+]);
+
+export const CustomQuestionExportScopeSchema = z.enum(["merged", "custom"]);
+
+export const CustomQuestionOverlayItemSchema = z.object({
+  id: z.number().int().positive(),
+  moduleId: KebabIdSchema,
+  testType: AssessmentTestTypeSchema,
+  questionId: z.string().min(1),
+  question: AssessmentQuestionSchema,
+  overridesBase: z.boolean(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
+
+export const BaseQuestionPreviewSchema = z.object({
+  question: AssessmentQuestionSchema,
+  overridden: z.boolean(),
+});
+
+export const CustomQuestionModuleSummarySchema = z.object({
+  moduleId: KebabIdSchema,
+  title: z.string().min(1),
+  domain: DomainSchema,
+  basePretestCount: z.number().int().nonnegative(),
+  customPretestCount: z.number().int().nonnegative(),
+  basePosttestCount: z.number().int().nonnegative(),
+  customPosttestCount: z.number().int().nonnegative(),
+});
+
+export const CustomQuestionsOverviewResponseSchema = z.object({
+  modules: z.array(CustomQuestionModuleSummarySchema),
+});
+
+export const ModuleCustomQuestionsResponseSchema = z.object({
+  moduleId: KebabIdSchema,
+  testType: AssessmentTestTypeSchema,
+  baseCount: z.number().int().nonnegative(),
+  customCount: z.number().int().nonnegative(),
+  mergedCount: z.number().int().nonnegative(),
+  baseQuestions: z.array(BaseQuestionPreviewSchema),
+  customQuestions: z.array(CustomQuestionOverlayItemSchema),
+});
+
+export const ImportCustomQuestionsRequestSchema = z
+  .object({
+    testType: AssessmentTestTypeSchema,
+    mode: CustomQuestionImportModeSchema.default("merge"),
+    questions: z.array(AssessmentQuestionSchema).min(1).max(200),
+  })
+  .superRefine((payload, ctx) => {
+    const seen = new Set<string>();
+    for (let i = 0; i < payload.questions.length; i += 1) {
+      const q = payload.questions[i];
+      if (!q) continue;
+      if (seen.has(q.id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["questions", i, "id"],
+          message: `Duplicate question id "${q.id}" in upload batch`,
+        });
+      }
+      seen.add(q.id);
+    }
+  });
+
+export const ImportCustomQuestionsResponseSchema = z.object({
+  ok: z.literal(true),
+  moduleId: KebabIdSchema,
+  testType: AssessmentTestTypeSchema,
+  importedCount: z.number().int().nonnegative(),
+  createdCount: z.number().int().nonnegative(),
+  updatedCount: z.number().int().nonnegative(),
+  replacedCount: z.number().int().nonnegative(),
+  totalCustomCount: z.number().int().nonnegative(),
+  totalMergedCount: z.number().int().nonnegative(),
+});
+
+export const DeleteCustomQuestionResponseSchema = z.object({
+  ok: z.literal(true),
+  deletedCount: z.number().int().nonnegative(),
+  totalCustomCount: z.number().int().nonnegative(),
+  totalMergedCount: z.number().int().nonnegative(),
 });
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
@@ -462,6 +602,8 @@ export type BridgeToolCallRequest = z.infer<typeof BridgeToolCallRequestSchema>;
 export type BridgeToolCallResponse = z.infer<typeof BridgeToolCallResponseSchema>;
 export type ChatMessageRequest = z.infer<typeof ChatMessageRequestSchema>;
 export type ChatMessageResponse = z.infer<typeof ChatMessageResponseSchema>;
+export type ChatHistoryMessage = z.infer<typeof ChatHistoryMessageSchema>;
+export type ChatSessionDetailResponse = z.infer<typeof ChatSessionDetailResponseSchema>;
 export type MistakeLogItem = z.infer<typeof MistakeLogItemSchema>;
 export type CreateMistakeLogRequest = z.infer<typeof CreateMistakeLogRequestSchema>;
 export type UpdateMistakeLogRequest = z.infer<typeof UpdateMistakeLogRequestSchema>;
@@ -476,5 +618,36 @@ export type SubmitWarmupRequest = z.infer<typeof SubmitWarmupRequestSchema>;
 export type SubmitWarmupResponse = z.infer<typeof SubmitWarmupResponseSchema>;
 export type CurriculumSyncResponse = z.infer<typeof CurriculumSyncResponseSchema>;
 export type GitHubGradeWebhookPayload = z.infer<typeof GitHubGradeWebhookPayloadSchema>;
+export type GitHubGradeWebhookResponse = z.infer<typeof GitHubGradeWebhookResponseSchema>;
 export type MlLabSplitMeta = z.infer<typeof MlLabSplitMetaSchema>;
 export type MlLabReportPayload = z.infer<typeof MlLabReportPayloadSchema>;
+export type MlLabReportResponse = z.infer<typeof MlLabReportResponseSchema>;
+export type AssessmentTestType = z.infer<typeof AssessmentTestTypeSchema>;
+export type CustomQuestionImportMode = z.infer<
+  typeof CustomQuestionImportModeSchema
+>;
+export type CustomQuestionExportScope = z.infer<
+  typeof CustomQuestionExportScopeSchema
+>;
+export type CustomQuestionOverlayItem = z.infer<
+  typeof CustomQuestionOverlayItemSchema
+>;
+export type BaseQuestionPreview = z.infer<typeof BaseQuestionPreviewSchema>;
+export type CustomQuestionModuleSummary = z.infer<
+  typeof CustomQuestionModuleSummarySchema
+>;
+export type CustomQuestionsOverviewResponse = z.infer<
+  typeof CustomQuestionsOverviewResponseSchema
+>;
+export type ModuleCustomQuestionsResponse = z.infer<
+  typeof ModuleCustomQuestionsResponseSchema
+>;
+export type ImportCustomQuestionsRequest = z.infer<
+  typeof ImportCustomQuestionsRequestSchema
+>;
+export type ImportCustomQuestionsResponse = z.infer<
+  typeof ImportCustomQuestionsResponseSchema
+>;
+export type DeleteCustomQuestionResponse = z.infer<
+  typeof DeleteCustomQuestionResponseSchema
+>;

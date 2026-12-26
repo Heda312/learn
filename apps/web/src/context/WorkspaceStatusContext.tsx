@@ -32,6 +32,8 @@ interface WorkspaceStatusContextValue {
   drawerOpen: boolean;
   drawerMode: ChatMode;
   drawerContext: TutorDrawerContextTarget;
+  progressVersion: number;
+  notifyProgressUpdated: () => void;
   openTutorDrawer: (options?: {
     mode?: ChatMode;
     moduleId?: string;
@@ -68,6 +70,11 @@ export function WorkspaceStatusProvider({
   const [drawerContext, setDrawerContext] = useState<TutorDrawerContextTarget>(
     {},
   );
+  const [progressVersion, setProgressVersion] = useState(0);
+
+  const notifyProgressUpdated = useCallback(() => {
+    setProgressVersion((prev) => prev + 1);
+  }, []);
 
   const activeModuleRef = useRef<string | null>(null);
   activeModuleRef.current = activeModule;
@@ -234,6 +241,8 @@ export function WorkspaceStatusProvider({
       drawerOpen,
       drawerMode,
       drawerContext,
+      progressVersion,
+      notifyProgressUpdated,
       openTutorDrawer,
       closeTutorDrawer,
       setDrawerMode,
@@ -249,6 +258,8 @@ export function WorkspaceStatusProvider({
       drawerOpen,
       drawerMode,
       drawerContext,
+      progressVersion,
+      notifyProgressUpdated,
       openTutorDrawer,
       closeTutorDrawer,
     ],

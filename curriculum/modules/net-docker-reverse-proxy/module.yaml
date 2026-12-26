@@ -2,7 +2,7 @@ id: net-docker-reverse-proxy
 title: "Container Networking, DNS Resolution & Reverse Proxy Topologies"
 title_id: "Jaringan Kontainer, Resolusi DNS & Topologi Reverse Proxy"
 domain: network
-difficulty: intermediate
+difficulty: advanced
 estimated_hours: 7
 prerequisites:
   - web-http-rest-internals

@@ -33,6 +33,29 @@ export const FeynmanUnitSchema = z.object({
   feynman_prompt_id: z.string().min(1).optional(),
 });
 
+export const MlMetricRuleSchema = z
+  .object({
+    min: z.number().finite().optional(),
+    max: z.number().finite().optional(),
+  })
+  .refine((rule) => rule.min !== undefined || rule.max !== undefined, {
+    message: "ML metric threshold rule must specify min, max, or both",
+  })
+  .refine(
+    (rule) =>
+      rule.min === undefined ||
+      rule.max === undefined ||
+      rule.min <= rule.max,
+    {
+      message: "ML metric threshold min must be <= max",
+    },
+  );
+
+export const MlThresholdsSchema = z.record(
+  z.string().min(1),
+  MlMetricRuleSchema,
+);
+
 export const LabUnitSchema = z.object({
   id: KebabIdSchema,
   type: z.literal("lab"),
@@ -40,6 +63,7 @@ export const LabUnitSchema = z.object({
   lab_runtime: DomainSchema,
   title: z.string().min(1),
   title_id: z.string().min(1).optional(),
+  ml_thresholds: MlThresholdsSchema.optional(),
 });
 
 export const CapstoneUnitSchema = z.object({
@@ -50,6 +74,7 @@ export const CapstoneUnitSchema = z.object({
   title_id: z.string().min(1).optional(),
   grill_me_focus: z.array(z.string().min(1)).min(1).optional(),
   grill_me_focus_id: z.array(z.string().min(1)).min(1).optional(),
+  ml_thresholds: MlThresholdsSchema.optional(),
 });
 
 export const ModuleUnitSchema = z.discriminatedUnion("type", [
@@ -97,6 +122,8 @@ export const StepThroughBlockSchema = z.object({
 export type Milestone = z.infer<typeof MilestoneSchema>;
 export type LearningPath = z.infer<typeof LearningPathSchema>;
 export type FeynmanUnit = z.infer<typeof FeynmanUnitSchema>;
+export type MlMetricRule = z.infer<typeof MlMetricRuleSchema>;
+export type MlThresholds = z.infer<typeof MlThresholdsSchema>;
 export type LabUnit = z.infer<typeof LabUnitSchema>;
 export type CapstoneUnit = z.infer<typeof CapstoneUnitSchema>;
 export type ModuleUnit = z.infer<typeof ModuleUnitSchema>;

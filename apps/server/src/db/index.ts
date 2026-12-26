@@ -79,6 +79,17 @@ CREATE TABLE IF NOT EXISTS owner_auth (
   session_version INTEGER NOT NULL DEFAULT 1,
   updated_at      INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS custom_questions (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  module_id     TEXT NOT NULL,
+  test_type     TEXT NOT NULL CHECK (test_type IN ('pretest', 'posttest')),
+  question_id   TEXT NOT NULL,
+  question_json TEXT NOT NULL,
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL,
+  UNIQUE (module_id, test_type, question_id)
+);
 `;
 
 export function initializeSchema(sqlite: SqliteDatabase): void {

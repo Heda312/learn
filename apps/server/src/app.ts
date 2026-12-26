@@ -6,14 +6,27 @@ import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { HealthResponseSchema } from "@learnforge/shared";
+import {
+  RestGitHubDiffFetcher,
+  type GitHubDiffFetcher,
+} from "./ai/githubClient.js";
+import {
+  OpenAiCompatibleLlmClient,
+  type LlmClient,
+} from "./ai/llmClient.js";
+import { AiOrchestrator } from "./ai/orchestrator.js";
 import { registerAuth } from "./auth.js";
 import { CurriculumLoader } from "./curriculum/loader.js";
 import { createDatabase, type DatabaseHandle } from "./db/index.js";
 import { registerAssessmentRoutes } from "./routes/assessments.js";
+import { registerChatRoutes } from "./routes/chat.js";
 import { registerCurriculumRoutes } from "./routes/curriculum.js";
+import { registerCustomQuestionRoutes } from "./routes/customQuestions.js";
+import { registerGradingRoutes } from "./routes/grading.js";
 import { registerMistakeRoutes } from "./routes/mistakes.js";
 import { registerWarmupRoutes } from "./routes/warmup.js";
 import { registerWsBridgeRoutes } from "./routes/wsBridge.js";
+import { listAllCustomQuestionOverlays } from "./services/customQuestions.js";
 import { WsHub } from "./ws/hub.js";
 
 export interface BuildAppOptions {
@@ -29,6 +42,14 @@ export interface BuildAppOptions {
   staticDir?: string;
   serveStatic?: boolean;
   wsRequestTimeoutMs?: number;
+  llmBaseUrl?: string;
+  llmApiKey?: string;
+  llmModel?: string;
+  llmClient?: LlmClient;
+  githubWebhookSecret?: string;
+  githubWorkspaceRepo?: string;
+  githubReadToken?: string;
+  githubDiffFetcher?: GitHubDiffFetcher;
 }
 
 function hasIndexHtml(dirPath: string): boolean {
@@ -84,6 +105,7 @@ export async function buildApp(
       options.curriculumLoader ??
       new CurriculumLoader(options.curriculumDir, {
         runGitPull: options.runGitPullOnSync ?? true,
+        loadCustomQuestions: () => listAllCustomQuestionOverlays(dbHandle.db),
       });
   } catch (err) {
     if (ownsDb) {
@@ -132,10 +154,42 @@ export async function buildApp(
     wsHub,
     curriculumLoader,
   });
+  const llmClient =
+    options.llmClient ??
+    new OpenAiCompatibleLlmClient({
+      baseUrl: options.llmBaseUrl ?? process.env.LLM_BASE_URL,
+      apiKey: options.llmApiKey ?? process.env.LLM_API_KEY,
+      model: options.llmModel ?? process.env.LLM_MODEL,
+    });
+
+  const githubDiffFetcher =
+    options.githubDiffFetcher ??
+    new RestGitHubDiffFetcher({
+      workspaceRepo:
+        options.githubWorkspaceRepo ?? process.env.GITHUB_WORKSPACE_REPO,
+      readToken: options.githubReadToken ?? process.env.GITHUB_READ_TOKEN,
+    });
+
+  const aiOrchestrator = new AiOrchestrator({
+    dbHandle,
+    curriculumLoader,
+    wsHub,
+    llmClient,
+    githubDiffFetcher,
+  });
+
   registerCurriculumRoutes(app, { dbHandle, curriculumLoader });
+  registerCustomQuestionRoutes(app, { dbHandle, curriculumLoader });
   registerAssessmentRoutes(app, { dbHandle, curriculumLoader });
   registerMistakeRoutes(app, { dbHandle });
   registerWarmupRoutes(app, { dbHandle, curriculumLoader });
+  registerChatRoutes(app, { aiOrchestrator });
+  await registerGradingRoutes(app, {
+    dbHandle,
+    curriculumLoader,
+    githubWebhookSecret:
+      options.githubWebhookSecret ?? process.env.GITHUB_WEBHOOK_SECRET,
+  });
 
   const resolvedStaticDir = options.staticDir
     ? path.resolve(options.staticDir)

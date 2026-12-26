@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type {
-  LearningEventItem,
-  PublicAssessmentQuestion,
-  SkillMapEdge,
-  SkillMapNode,
+import {
+  AssessmentFileSchema,
+  type LearningEventItem,
+  type PublicAssessmentQuestion,
+  type SkillMapEdge,
+  type SkillMapNode,
 } from "@learnforge/shared";
 import {
   buildInitialAnswerMap,
@@ -14,11 +15,19 @@ import {
   toggleSelectedLine,
 } from "../lib/assessmentState.js";
 import {
+  buildExampleQuestionsTemplate,
+  parseLineNumbersInput,
+  parseUploadedQuestionsJson,
+} from "../lib/customQuestions.js";
+import {
   buildActivityHeatmap,
   countToIntensity,
   formatLocalDateKey,
 } from "../lib/heatmap.js";
-import { buildSkillMapLayout } from "../lib/skillMapLayout.js";
+import {
+  buildSkillMapLayout,
+  countSkillMapDifficulties,
+} from "../lib/skillMapLayout.js";
 import { parseStepThroughBlock } from "../lib/stepThrough.js";
 import {
   getMermaidThemeVariables,
@@ -34,6 +43,7 @@ describe("apps/web pure logic modules", () => {
         moduleId: "core-tcp",
         title: "TCP Foundations",
         domain: "network",
+        difficulty: "beginner",
         state: "mastered",
         percentDone: 100,
         prerequisites: [],
@@ -42,6 +52,7 @@ describe("apps/web pure logic modules", () => {
         moduleId: "sample-http",
         title: "HTTP Framing",
         domain: "web",
+        difficulty: "intermediate",
         state: "in_progress",
         percentDone: 50,
         prerequisites: ["core-tcp"],
@@ -50,6 +61,7 @@ describe("apps/web pure logic modules", () => {
         moduleId: "net-proxy",
         title: "Reverse Proxy",
         domain: "network",
+        difficulty: "advanced",
         state: "locked",
         percentDone: 0,
         prerequisites: ["sample-http"],
@@ -71,6 +83,11 @@ describe("apps/web pure logic modules", () => {
     expect(tcp).toBeDefined();
     expect(http).toBeDefined();
     expect(proxy).toBeDefined();
+    expect(tcp?.data.difficulty).toBe("beginner");
+    expect(http?.data.difficulty).toBe("intermediate");
+    expect(proxy?.data.difficulty).toBe("advanced");
+    expect(tcp?.data.dimmed).toBe(false);
+    expect(tcp?.data.highlighted).toBe(false);
     expect((tcp?.position.x ?? 0) < (http?.position.x ?? 0)).toBe(true);
     expect((http?.position.x ?? 0) < (proxy?.position.x ?? 0)).toBe(true);
 
@@ -78,6 +95,42 @@ describe("apps/web pure logic modules", () => {
       (e) => e.id === "core-tcp->sample-http",
     );
     expect(completedEdge?.style?.stroke).toBe("#10b981");
+    expect(completedEdge?.style?.opacity).toBe(1);
+
+    expect(countSkillMapDifficulties(skillNodes)).toEqual({
+      beginner: 1,
+      intermediate: 1,
+      advanced: 1,
+    });
+
+    const filteredLayout = buildSkillMapLayout(skillNodes, skillEdges, {
+      difficultyFilter: "intermediate",
+    });
+    const fTcp = filteredLayout.nodes.find((n) => n.id === "core-tcp");
+    const fHttp = filteredLayout.nodes.find((n) => n.id === "sample-http");
+    const fProxy = filteredLayout.nodes.find((n) => n.id === "net-proxy");
+
+    expect(fTcp?.data.dimmed).toBe(true);
+    expect(fTcp?.data.highlighted).toBe(false);
+    expect(fHttp?.data.dimmed).toBe(false);
+    expect(fHttp?.data.highlighted).toBe(true);
+    expect(fProxy?.data.dimmed).toBe(true);
+    expect(fProxy?.data.highlighted).toBe(false);
+    expect(filteredLayout.edges.every((e) => e.style?.opacity === 0.25)).toBe(
+      true,
+    );
+    expect(filteredLayout.edges.every((e) => e.animated === false)).toBe(true);
+
+    expect(translations.id.difficulties).toEqual({
+      beginner: "Pemula",
+      intermediate: "Menengah",
+      advanced: "Lanjutan",
+    });
+    expect(translations.en.difficulties).toEqual({
+      beginner: "Beginner",
+      intermediate: "Intermediate",
+      advanced: "Advanced",
+    });
   });
 
   it("aggregates learning_events into a factual daily activity heatmap", () => {
@@ -293,6 +346,7 @@ describe("apps/web pure logic modules", () => {
           moduleId: "a",
           title: "A",
           domain: "web",
+          difficulty: "beginner",
           state: "passed",
           percentDone: 100,
           prerequisites: [],
@@ -301,6 +355,7 @@ describe("apps/web pure logic modules", () => {
           moduleId: "b",
           title: "B",
           domain: "web",
+          difficulty: "intermediate",
           state: "in_progress",
           percentDone: 20,
           prerequisites: ["a"],
@@ -310,5 +365,61 @@ describe("apps/web pure logic modules", () => {
       { completedStroke: lightMap.completedEdgeStroke },
     );
     expect(customLayout.edges[0]?.style?.stroke).toBe("#43B869");
+  });
+
+  it("parses uploaded custom questions in all 4 JSON shapes and generates a valid 4-kind template", () => {
+    const templateText = buildExampleQuestionsTemplate(
+      "sample-http",
+      "pretest",
+    );
+    const parsedFile = AssessmentFileSchema.safeParse(JSON.parse(templateText));
+    expect(parsedFile.success).toBe(true);
+
+    // 1. Full AssessmentFile JSON
+    const fromFullFile = parseUploadedQuestionsJson(templateText);
+    expect(fromFullFile.ok).toBe(true);
+    if (fromFullFile.ok) {
+      expect(fromFullFile.questions).toHaveLength(4);
+      expect(fromFullFile.detectedModuleId).toBe("sample-http");
+      expect(fromFullFile.detectedTestType).toBe("pretest");
+    }
+
+    // 2. Raw array of questions
+    const rawArray = JSON.parse(templateText).questions;
+    const fromArray = parseUploadedQuestionsJson(JSON.stringify(rawArray));
+    expect(fromArray.ok).toBe(true);
+    if (fromArray.ok) {
+      expect(fromArray.questions).toHaveLength(4);
+    }
+
+    // 3. Wrapper `{ questions: [...] }`
+    const fromWrapper = parseUploadedQuestionsJson(
+      JSON.stringify({ questions: [rawArray[0]] }),
+    );
+    expect(fromWrapper.ok).toBe(true);
+    if (fromWrapper.ok) {
+      expect(fromWrapper.questions).toHaveLength(1);
+    }
+
+    // 4. Single question object
+    const fromSingle = parseUploadedQuestionsJson(JSON.stringify(rawArray[2]));
+    expect(fromSingle.ok).toBe(true);
+    if (fromSingle.ok) {
+      expect(fromSingle.questions).toHaveLength(1);
+      expect(fromSingle.questions[0]?.kind).toBe("config_fix");
+    }
+
+    // Rejects invalid JSON, empty arrays, and duplicate IDs
+    expect(parseUploadedQuestionsJson("{ bad json").ok).toBe(false);
+    expect(parseUploadedQuestionsJson("[]").ok).toBe(false);
+    const dupResult = parseUploadedQuestionsJson(
+      JSON.stringify([rawArray[0], rawArray[0]]),
+    );
+    expect(dupResult.ok).toBe(false);
+    if (!dupResult.ok) {
+      expect(dupResult.errors.some((e) => e.includes("Duplicate"))).toBe(true);
+    }
+
+    expect(parseLineNumbersInput("5, 2, 5, abc, 0, 1")).toEqual([1, 2, 5]);
   });
 });

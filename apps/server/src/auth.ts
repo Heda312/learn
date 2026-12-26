@@ -32,6 +32,7 @@ const PUBLIC_API_PATHS = new Set<string>([
   "/api/auth/login",
   "/api/auth/logout",
   "/api/auth/status",
+  "/api/webhooks/github",
 ]);
 
 interface SessionPayload {

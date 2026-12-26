@@ -11,6 +11,7 @@ import {
   ModuleSchema,
   type AssessmentFile,
   type AssessmentQuestion,
+  type AssessmentTestType,
   type CapstoneRubric,
   type CurriculumSyncResponse,
   type LearningPath,
@@ -21,8 +22,16 @@ import {
   type PublicAssessmentResponse,
 } from "@learnforge/shared";
 
+export interface CustomQuestionOverlayRecord {
+  moduleId: string;
+  testType: AssessmentTestType;
+  question: AssessmentQuestion;
+}
+
 export interface LoadedModule {
   config: ModuleConfig;
+  basePretest?: AssessmentFile;
+  basePosttest?: AssessmentFile;
   pretest: AssessmentFile;
   posttest: AssessmentFile;
   lessons: ModuleLessonContent[];
@@ -31,6 +40,41 @@ export interface LoadedModule {
   capstoneReadmeId?: string | null;
   capstoneRubric: CapstoneRubric | null;
   moduleDir: string;
+}
+
+export function mergeAssessmentQuestions(
+  baseFile: AssessmentFile,
+  customQuestions: ReadonlyArray<AssessmentQuestion>,
+): AssessmentFile {
+  if (customQuestions.length === 0) {
+    return baseFile;
+  }
+
+  const customById = new Map<string, AssessmentQuestion>();
+  const appended: AssessmentQuestion[] = [];
+  const baseIds = new Set(baseFile.questions.map((q) => q.id));
+
+  for (const question of customQuestions) {
+    customById.set(question.id, question);
+  }
+
+  const merged: AssessmentQuestion[] = baseFile.questions.map(
+    (baseQ) => customById.get(baseQ.id) ?? baseQ,
+  );
+
+  const appendedIds = new Set<string>();
+  for (const question of customQuestions) {
+    if (!baseIds.has(question.id) && !appendedIds.has(question.id)) {
+      appended.push(customById.get(question.id) ?? question);
+      appendedIds.add(question.id);
+    }
+  }
+
+  return {
+    module_id: baseFile.module_id,
+    test_type: baseFile.test_type,
+    questions: [...merged, ...appended],
+  };
 }
 
 export function pickLocaleText(
@@ -188,6 +232,7 @@ export interface CurriculumSnapshot {
 
 export interface CurriculumLoaderOptions {
   runGitPull?: boolean;
+  loadCustomQuestions?: () => ReadonlyArray<CustomQuestionOverlayRecord>;
 }
 
 function isDirectory(dirPath: string): boolean {
@@ -354,6 +399,7 @@ export function sanitizeAssessmentForClient(
 export class CurriculumLoader {
   private readonly curriculumDir: string;
   private readonly defaultRunGitPull: boolean;
+  private readonly loadCustomQuestions?: () => ReadonlyArray<CustomQuestionOverlayRecord>;
   private snapshot: CurriculumSnapshot;
 
   constructor(curriculumDir?: string, options?: CurriculumLoaderOptions) {
@@ -361,6 +407,7 @@ export class CurriculumLoader {
       curriculumDir ?? resolveDefaultCurriculumDir(),
     );
     this.defaultRunGitPull = options?.runGitPull ?? true;
+    this.loadCustomQuestions = options?.loadCustomQuestions;
     this.snapshot = this.buildSnapshot(this.readGitCommitSha());
   }
 
@@ -448,6 +495,17 @@ export class CurriculumLoader {
       throw new Error(`Missing curriculum modules directory: ${modulesDir}`);
     }
 
+    const customOverlays = this.loadCustomQuestions
+      ? this.loadCustomQuestions()
+      : [];
+    const customQuestionsByKey = new Map<string, AssessmentQuestion[]>();
+    for (const overlay of customOverlays) {
+      const key = `${overlay.moduleId}:${overlay.testType}`;
+      const list = customQuestionsByKey.get(key) ?? [];
+      list.push(overlay.question);
+      customQuestionsByKey.set(key, list);
+    }
+
     const modulesById = new Map<string, LoadedModule>();
     const moduleEntries = fs
       .readdirSync(modulesDir, { withFileTypes: true })
@@ -476,8 +534,16 @@ export class CurriculumLoader {
         );
       }
 
-      const pretest = loadAssessmentFile(moduleDir, config.id, "pretest");
-      const posttest = loadAssessmentFile(moduleDir, config.id, "posttest");
+      const basePretest = loadAssessmentFile(moduleDir, config.id, "pretest");
+      const basePosttest = loadAssessmentFile(moduleDir, config.id, "posttest");
+      const pretest = mergeAssessmentQuestions(
+        basePretest,
+        customQuestionsByKey.get(`${config.id}:pretest`) ?? [],
+      );
+      const posttest = mergeAssessmentQuestions(
+        basePosttest,
+        customQuestionsByKey.get(`${config.id}:posttest`) ?? [],
+      );
 
       const lessons: ModuleLessonContent[] = [];
       const lessonsId: ModuleLessonContent[] = [];
@@ -586,6 +652,8 @@ export class CurriculumLoader {
 
       modulesById.set(config.id, {
         config,
+        basePretest,
+        basePosttest,
         pretest,
         posttest,
         lessons,

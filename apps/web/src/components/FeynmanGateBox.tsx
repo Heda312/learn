@@ -1,6 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Bot, CheckCircle2, MessageSquareText, Sparkles } from "lucide-react";
-import type { ChatMessageRequest, UnitStatus } from "@learnforge/shared";
+import {
+  Bot,
+  CheckCircle2,
+  Loader2,
+  MessageSquareText,
+  Sparkles,
+} from "lucide-react";
+import type { UnitStatus } from "@learnforge/shared";
+import { apiClient } from "../api/client";
 import { useI18n } from "../context/I18nContext";
 import { useWorkspaceStatus } from "../context/WorkspaceStatusContext";
 
@@ -9,6 +16,12 @@ interface FeynmanGateBoxProps {
   unitId: string;
   prompt: string;
   status?: UnitStatus;
+  onPassed?: () => void;
+}
+
+interface FeynmanFeedbackState {
+  tone: "passed" | "revise" | "error";
+  text: string;
 }
 
 export function FeynmanGateBox({
@@ -16,13 +29,17 @@ export function FeynmanGateBox({
   unitId,
   prompt,
   status,
+  onPassed,
 }: FeynmanGateBoxProps) {
   const { locale, t } = useI18n();
-  const { openTutorDrawer } = useWorkspaceStatus();
+  const { openTutorDrawer, notifyProgressUpdated } = useWorkspaceStatus();
   const storageKey = `learnforge:feynman:${moduleId}:${unitId}`;
 
   const [explanation, setExplanation] = useState("");
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | undefined>(undefined);
+  const [submitting, setSubmitting] = useState(false);
+  const [localPassed, setLocalPassed] = useState(false);
+  const [feedback, setFeedback] = useState<FeynmanFeedbackState | null>(null);
 
   useEffect(() => {
     try {
@@ -35,6 +52,8 @@ export function FeynmanGateBox({
     } catch {
       setExplanation("");
     }
+    setSessionId(undefined);
+    setLocalPassed(false);
     setFeedback(null);
   }, [storageKey]);
 
@@ -47,32 +66,57 @@ export function FeynmanGateBox({
     }
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = explanation.trim();
     if (trimmed.length < 25) {
-      setFeedback(t.feynman.minLengthError);
+      setFeedback({ tone: "revise", text: t.feynman.minLengthError });
       return;
     }
+    if (submitting) return;
 
-    const requestPreview: ChatMessageRequest = {
-      moduleId,
-      unitId,
-      mode: "feynman",
-      message: trimmed,
-      locale,
-    };
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const res = await apiClient.sendChatMessage({
+        ...(sessionId ? { sessionId } : {}),
+        moduleId,
+        unitId,
+        mode: "feynman",
+        message: trimmed,
+        locale,
+      });
 
-    setFeedback(
-      t.feynman.draftFeedback(
-        requestPreview.message.length,
-        requestPreview.mode,
-      ),
-    );
+      setSessionId(res.sessionId);
+      if (res.passedGate) {
+        setLocalPassed(true);
+        setFeedback({
+          tone: "passed",
+          text: `${t.feynman.passedPrefix}${res.reply}`,
+        });
+        notifyProgressUpdated();
+        onPassed?.();
+      } else {
+        setFeedback({
+          tone: "revise",
+          text: `${t.feynman.revisePrefix}${res.reply}`,
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        tone: "error",
+        text: err instanceof Error ? err.message : t.feynman.requestFailed,
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const isUnlocked =
-    status === "passed" || status === "skipped" || status === "mastered";
+    localPassed ||
+    status === "passed" ||
+    status === "skipped" ||
+    status === "mastered";
 
   return (
     <div className="mt-6 rounded-card border-[1.5px] border-sunny-amber-border bg-sunny-amber-tint/55 p-5 shadow-[0_3px_0_var(--sunny-amber-border)] space-y-4">
@@ -104,13 +148,14 @@ export function FeynmanGateBox({
         {prompt}
       </p>
 
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
         <textarea
           id={`feynman-${moduleId}-${unitId}`}
           name="feynmanExplanation"
           rows={4}
           value={explanation}
           onChange={(e) => handleChange(e.target.value)}
+          disabled={submitting}
           placeholder={t.feynman.placeholder}
           className="voxel-input p-3"
         />
@@ -138,18 +183,31 @@ export function FeynmanGateBox({
 
             <button
               type="submit"
+              disabled={submitting}
               className="voxel-btn-amber px-3.5 py-1.5 text-xs"
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              {t.feynman.checkExplanation}
+              {submitting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {submitting ? t.feynman.evaluating : t.feynman.checkExplanation}
             </button>
           </div>
         </div>
       </form>
 
       {feedback && (
-        <div className="rounded-control border-[1.5px] border-cube-blue-border bg-cube-blue-tint px-3.5 py-2.5 text-xs font-medium text-cube-blue-text leading-relaxed">
-          {feedback}
+        <div
+          className={`rounded-control border-[1.5px] px-3.5 py-2.5 text-xs font-medium leading-relaxed whitespace-pre-wrap ${
+            feedback.tone === "passed"
+              ? "border-voxel-green-border bg-voxel-green-tint text-voxel-green-text"
+              : feedback.tone === "error"
+                ? "border-lava-coral-border bg-lava-coral-tint text-lava-coral-text"
+                : "border-cube-blue-border bg-cube-blue-tint text-cube-blue-text"
+          }`}
+        >
+          {feedback.text}
         </div>
       )}
     </div>

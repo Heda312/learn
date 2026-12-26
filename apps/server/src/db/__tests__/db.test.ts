@@ -7,6 +7,7 @@ import {
   chatMessages,
   chatSessions,
   createDatabase,
+  customQuestions,
   learningEvents,
   mistakeLogs,
   testAttempts,
@@ -54,6 +55,7 @@ describe("SQLite + Drizzle DB layer", () => {
     expect(tables.map((t) => t.name)).toEqual([
       "chat_messages",
       "chat_sessions",
+      "custom_questions",
       "learning_events",
       "mistake_logs",
       "owner_auth",
@@ -173,5 +175,41 @@ describe("SQLite + Drizzle DB layer", () => {
     expect(
       db.select().from(chatMessages).where(eq(chatMessages.sessionId, "sess-1")).all(),
     ).toHaveLength(0);
+
+    const insertedCustom = db
+      .insert(customQuestions)
+      .values({
+        moduleId: "sample-http",
+        testType: "pretest",
+        questionId: "custom-q1",
+        questionJson: JSON.stringify({
+          id: "custom-q1",
+          kind: "config_fix",
+          prompt: "Fill pragma",
+          template_with_blank: "PRAGMA journal_mode = ____;",
+          accepted_patterns: ["^WAL$"],
+          explanation: "Use WAL",
+        }),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning()
+      .get();
+
+    expect(insertedCustom.questionId).toBe("custom-q1");
+
+    expect(() =>
+      db
+        .insert(customQuestions)
+        .values({
+          moduleId: "sample-http",
+          testType: "pretest",
+          questionId: "custom-q1",
+          questionJson: "{}",
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run(),
+    ).toThrow();
   });
 });

@@ -64,6 +64,7 @@ export interface TranslationMessages {
     navDashboard: string;
     navWarmup: string;
     navMistakes: string;
+    navQuestions: string;
     navSettings: string;
     syncedNotice: (paths: number, modules: number) => string;
     syncFailed: string;
@@ -101,6 +102,9 @@ export interface TranslationMessages {
   skillMap: {
     empty: string;
     instruction: string;
+    levelFilterLabel: string;
+    allLevels: string;
+    highlightedCount: (matched: number, total: number) => string;
   };
   inventory: {
     title: string;
@@ -152,6 +156,7 @@ export interface TranslationMessages {
     posttestDescSuffix: string;
     retakePosttest: string;
     startPosttest: string;
+    manageQuestions: string;
     capstoneDescPrefix: string;
     capstoneDescSuffix: string;
     openGrillMe: string;
@@ -182,8 +187,11 @@ export interface TranslationMessages {
     charsAutoSaved: (count: number) => string;
     openInTutor: string;
     checkExplanation: string;
+    evaluating: string;
     minLengthError: string;
-    draftFeedback: (chars: number, mode: string) => string;
+    requestFailed: string;
+    passedPrefix: string;
+    revisePrefix: string;
   };
   launchLab: {
     launching: string;
@@ -216,30 +224,28 @@ export interface TranslationMessages {
     bridgeBannerTitle: string;
     bridgeBannerBeforeShortcut: string;
     bridgeBannerBetween: string;
-    bridgeBannerPhase4: string;
+    bridgeBannerHighlight: string;
     bridgeBannerAfter: string;
     senderYou: string;
     senderYouEditor: string;
     senderTutor: (mode: ChatMode) => string;
     inputPlaceholderGrill: string;
+    inputPlaceholderFeynman: string;
     inputPlaceholderDefault: string;
     send: string;
+    thinking: string;
+    newSession: string;
+    requestFailed: string;
+    toolCallsBadge: (tools: string) => string;
+    mistakeLoggedBadge: string;
+    diffUsedBadge: string;
+    feynmanPassedBadge: string;
+    capstoneMasteredBadge: string;
     snapshotNoFile: string;
     snapshotNoSlice: string;
     snapshotErrors: (count: number) => string;
     snapshotWarnings: (count: number) => string;
     snapshotTerminalAttached: string;
-    editorBridgeReply: (file: string | null, diagCount: number) => string;
-    webOfflineNote: string;
-    webPulledSnapshotNote: (file: string | null, diagCount: number) => string;
-    webFallbackNote: string;
-    webBridgeReply: (
-      mode: ChatMode,
-      moduleId: string,
-      unitId: string,
-      hintLevel: HintLevel,
-      snapshotNote: string,
-    ) => string;
   };
   assessmentCard: {
     language: (lang: string) => string;
@@ -355,6 +361,115 @@ export interface TranslationMessages {
     sessionDesc: string;
     signOutButton: string;
   };
+  customQuestionsPage: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    overlayNoteTitle: string;
+    overlayNoteBody: string;
+    loading: string;
+    loadFailed: string;
+    noModules: string;
+    moduleLabel: string;
+    testTypeLabel: string;
+    pretestOption: string;
+    posttestOption: string;
+    openTestButton: string;
+    exportMergedButton: string;
+    exportCustomButton: string;
+    statBaseGit: string;
+    statCustomOverlay: string;
+    statTotalActive: string;
+    tabJsonUpload: string;
+    tabManualForm: string;
+    dropzoneLabel: string;
+    dropzoneHint: string;
+    chooseJsonFile: string;
+    loadTemplateButton: string;
+    jsonEditorLabel: string;
+    jsonEditorPlaceholder: string;
+    importModeLabel: string;
+    modeMerge: string;
+    modeMergeDesc: string;
+    modeReplace: string;
+    modeReplaceDesc: string;
+    validationReady: (count: number) => string;
+    validationOverrideHint: (count: number) => string;
+    validationUpdateHint: (count: number) => string;
+    validationMismatchWarning: (
+      detectedModule: string | undefined,
+      detectedTestType: string | undefined,
+    ) => string;
+    validationErrorsTitle: string;
+    uploadButton: string;
+    uploadingButton: string;
+    uploadSuccess: (
+      imported: number,
+      created: number,
+      updated: number,
+      replaced: number,
+    ) => string;
+    uploadFailed: string;
+    deleteFailed: string;
+    deleteSuccess: (questionId: string) => string;
+    clearSuccess: (count: number) => string;
+    customListHeading: (count: number) => string;
+    customListEmpty: string;
+    clearAllButton: string;
+    confirmClearAll: string;
+    badgeCustom: string;
+    badgeOverridesGit: string;
+    badgeGitReadOnly: string;
+    badgeOverriddenByOverlay: string;
+    editButton: string;
+    copyJsonButton: string;
+    deleteButton: string;
+    overrideCopyButton: string;
+    baseListToggle: (count: number) => string;
+    baseListNote: string;
+    answerSummaryBug: (lines: string) => string;
+    answerSummaryOrder: (count: number) => string;
+    answerSummaryConfig: (count: number) => string;
+    answerSummaryScenario: (optionId: string) => string;
+    formEditingBanner: (questionId: string) => string;
+    formCancelEdit: string;
+    formQuestionIdLabel: string;
+    formQuestionIdPlaceholder: string;
+    formKindLabel: string;
+    formPromptEnLabel: string;
+    formPromptEnPlaceholder: string;
+    formPromptIdLabel: string;
+    formPromptIdPlaceholder: string;
+    formExplanationEnLabel: string;
+    formExplanationEnPlaceholder: string;
+    formExplanationIdLabel: string;
+    formExplanationIdPlaceholder: string;
+    formLanguageLabel: string;
+    formCodeLabel: string;
+    formCodeLinesHint: string;
+    formSelectedBugLines: (lines: string) => string;
+    formNoBugLines: string;
+    formParsonsHint: string;
+    formStepPlaceholder: (idx: number) => string;
+    formStepIdPlaceholder: string;
+    formAddStep: string;
+    formTemplateLabel: string;
+    formTemplateHint: string;
+    formPatternsLabel: string;
+    formPatternsHint: string;
+    formRegexTestLabel: string;
+    formRegexTestPlaceholder: string;
+    formRegexMatches: string;
+    formRegexNoMatch: string;
+    formRegexInvalid: string;
+    formOptionsHint: string;
+    formOptionPlaceholder: (letter: string) => string;
+    formOptionIdPlaceholder: string;
+    formAddOption: string;
+    formSaveQuestion: string;
+    formUpdateQuestion: string;
+    formSaving: string;
+  };
 }
 
 export const translations: Record<Locale, TranslationMessages> = {
@@ -387,9 +502,9 @@ export const translations: Record<Locale, TranslationMessages> = {
       },
     },
     difficulties: {
-      beginner: "pemula",
-      intermediate: "menengah",
-      advanced: "lanjutan",
+      beginner: "Pemula",
+      intermediate: "Menengah",
+      advanced: "Lanjutan",
     },
     unitStatuses: {
       notStarted: "belum dimulai",
@@ -452,6 +567,7 @@ export const translations: Record<Locale, TranslationMessages> = {
       navDashboard: "Dasbor",
       navWarmup: "Pemanasan 5 Menit",
       navMistakes: "Catatan Kesalahan",
+      navQuestions: "Upload Soal",
       navSettings: "Pengaturan",
       syncedNotice: (paths, modules) =>
         `Tersinkronisasi ${paths} jalur, ${modules} modul`,
@@ -495,6 +611,10 @@ export const translations: Record<Locale, TranslationMessages> = {
       empty: "Tidak ada modul yang ditemukan pada jalur pembelajaran ini.",
       instruction:
         "Klik simpul modul mana pun untuk membuka pelajaran, lab, dan asesmen.",
+      levelFilterLabel: "Level Modul",
+      allLevels: "Semua",
+      highlightedCount: (matched, total) =>
+        `Menyoroti ${matched} dari ${total} modul`,
     },
     inventory: {
       title: "Inventaris Selesai & Terverifikasi",
@@ -553,6 +673,7 @@ export const translations: Record<Locale, TranslationMessages> = {
       posttestDescSuffix: ".",
       retakePosttest: "Ulangi Post-test",
       startPosttest: "Mulai Post-test",
+      manageQuestions: "Kelola / Upload Soal",
       capstoneDescPrefix:
         "Bobot modul 30% • Lulus CI GitHub Actions membuka tinjauan diff AI Grill Me untuk mencapai status",
       capstoneDescSuffix: ".",
@@ -586,10 +707,12 @@ export const translations: Record<Locale, TranslationMessages> = {
         `${count} karakter • draf tersimpan otomatis secara lokal`,
       openInTutor: "Buka di Panel Tutor",
       checkExplanation: "Periksa Penjelasan",
+      evaluating: "Mengevaluasi...",
       minLengthError:
         "Tulis minimal 2–3 kalimat yang jelas untuk menjelaskan mekanisme sebab-akibatnya sebelum mengirim.",
-      draftFeedback: (chars, mode) =>
-        `Draf disimpan secara lokal (${chars} karakter). Evaluasi Feynman AI langsung terhubung melalui /api/chat (mode: "${mode}") di Fase 4. Skor ≥80% pada Pre-test juga langsung menandai gerbang Feynman dasar sebagai dilewati.`,
+      requestFailed: "Gagal mengevaluasi penjelasan Feynman.",
+      passedPrefix: "Gerbang Feynman Lulus: ",
+      revisePrefix: "Perlu Diperjelas: ",
     },
     launchLab: {
       launching: "Membuka di VS Code...",
@@ -643,34 +766,32 @@ export const translations: Record<Locale, TranslationMessages> = {
       confirmL4: "Konfirmasi pembukaan solusi lengkap (pengaman L4)",
       l4Warning:
         "Centang konfirmasi pembukaan L4 di atas sebelum meminta kode lengkap.",
-      bridgeBannerTitle: "Jembatan WebSocket Pull-on-Ask Aktif (Fase 3)",
+      bridgeBannerTitle: "Orkestrator AI Aktif (Pull-on-Ask + Tangga Petunjuk)",
       bridgeBannerBeforeShortcut: "Bertanya di sini atau menekan",
       bridgeBannerBetween:
-        "di VS Code akan mengambil snapshot Layer 1 secara presisi (±25 baris, diagnostik LSP, buffer terminal 50 baris). Tutor LLM kompatibel OpenAI + Feynman + Grill Me terhubung pada",
-      bridgeBannerPhase4: "Fase 4",
-      bridgeBannerAfter: ".",
+        "di VS Code akan mengambil snapshot Layer 1 (±25 baris, diagnostik LSP, buffer terminal 50 baris) dan memanggil",
+      bridgeBannerHighlight: "Tutor AI / Feynman / Grill Me",
+      bridgeBannerAfter: " secara langsung melalui /api/chat.",
       senderYou: "Anda",
       senderYouEditor: "Anda (VS Code Alt+A)",
       senderTutor: (mode) => `Tutor (${mode})`,
-      inputPlaceholderGrill: "Tanyakan tentang diff capstone Anda...",
+      inputPlaceholderGrill: "Jawab pertanyaan arsitektur diff capstone Anda...",
+      inputPlaceholderFeynman: "Jelaskan mekanisme sebab-akibat dalam 2–3 kalimat...",
       inputPlaceholderDefault: "Ajukan pertanyaan debugging yang terfokus...",
       send: "Kirim",
+      thinking: "Menganalisis...",
+      newSession: "Sesi Baru",
+      requestFailed: "Permintaan ke Tutor AI gagal.",
+      toolCallsBadge: (tools) => `Alat Layer 2: ${tools}`,
+      mistakeLoggedBadge: "Tercatat di Log Kesalahan",
+      diffUsedBadge: "Diff GitHub terlampir",
+      feynmanPassedBadge: "Gerbang Feynman Lulus",
+      capstoneMasteredBadge: "Capstone Dikuasai (Mastered)",
       snapshotNoFile: "(tidak ada file aktif)",
       snapshotNoSlice: "tanpa potongan",
       snapshotErrors: (count) => `${count} error`,
       snapshotWarnings: (count) => `${count} peringatan`,
       snapshotTerminalAttached: "log terminal terlampir",
-      editorBridgeReply: (file, diagCount) => {
-        const diagSummary =
-          diagCount > 0 ? ` dan ${diagCount} diagnostik LSP` : "";
-        return `[Jembatan Aktif Fase 3] Menerima pertanyaan Alt+A beserta snapshot Layer 1 dari ${file ?? "editor"}${diagSummary}. Balasan LLM Tangga Petunjuk otomatis aktif di Fase 4.`;
-      },
-      webOfflineNote: "VS Code sedang offline (tidak ada snapshot editor terlampir).",
-      webPulledSnapshotNote: (file, diagCount) =>
-        `Berhasil mengambil snapshot Layer 1 langsung (${file ?? "tanpa file"}, ${diagCount} diagnostik).`,
-      webFallbackNote: "Permintaan snapshot menggunakan fallback dengan aman.",
-      webBridgeReply: (mode, moduleId, unitId, hintLevel, snapshotNote) =>
-        `[Jembatan Aktif Fase 3] Menyiapkan permintaan ${mode} untuk ${moduleId}/${unitId} pada Tingkat Petunjuk L${hintLevel}. ${snapshotNote} Orkestrator AI kompatibel OpenAI terhubung di Fase 4.`,
     },
     assessmentCard: {
       language: (lang) => `Bahasa: ${lang}`,
@@ -805,6 +926,136 @@ export const translations: Record<Locale, TranslationMessages> = {
         "Akhiri sesi browser saat ini dan kembali ke layar masuk LearnForge.",
       signOutButton: "Keluar dari Sesi",
     },
+    customQuestionsPage: {
+      badge: "Overlay Terpisah • Git Read-Only",
+      title: "Upload & Kelola Soal Manual",
+      subtitle:
+        "Tambahkan soal Pre-test atau Post-test secara manual lewat file JSON atau form interaktif tanpa mengubah file Git di CURRICULUM_DIR.",
+      overlayNoteTitle: "Cara Kerja Overlay Terpisah (Aman untuk git pull)",
+      overlayNoteBody:
+        "File Git di CURRICULUM_DIR tetap read-only. Soal yang Anda unggah disimpan di tabel SQLite custom_questions dan otomatis di-merge saat CurriculumLoader membaca modul. Gunakan tombol Export JSON kapan saja untuk menyimpan atau commit manual ke Git.",
+      loading: "Memuat daftar modul & soal overlay...",
+      loadFailed: "Gagal memuat data soal overlay.",
+      noModules: "Belum ada modul kurikulum yang dimuat.",
+      moduleLabel: "Modul Target",
+      testTypeLabel: "Jenis Asesmen",
+      pretestOption: "Pre-test Diagnostik",
+      posttestOption: "Post-test Praktik",
+      openTestButton: "Buka Halaman Tes",
+      exportMergedButton: "Export JSON (Gabungan)",
+      exportCustomButton: "Export JSON (Custom Saja)",
+      statBaseGit: "Soal Git (Read-Only)",
+      statCustomOverlay: "Soal Overlay Custom",
+      statTotalActive: "Total Aktif Saat Tes",
+      tabJsonUpload: "Upload / Tempel JSON",
+      tabManualForm: "Form Input Manual",
+      dropzoneLabel: "Tarik & lepas file .json di sini atau pilih file",
+      dropzoneHint:
+        "Mendukung format file AssessmentFile penuh, objek { questions: [...] }, array soal [...], atau 1 objek soal.",
+      chooseJsonFile: "Pilih File .json",
+      loadTemplateButton: "Muat Template 4 Jenis Soal",
+      jsonEditorLabel: "Payload JSON Soal",
+      jsonEditorPlaceholder:
+        'Tempel JSON soal di sini atau klik "Muat Template 4 Jenis Soal"...',
+      importModeLabel: "Mode Penyimpanan Overlay",
+      modeMerge: "Gabung / Upsert",
+      modeMergeDesc:
+        "Tambahkan soal baru dan perbarui soal custom dengan ID yang sama.",
+      modeReplace: "Ganti Semua Custom",
+      modeReplaceDesc:
+        "Hapus seluruh overlay custom lama untuk modul & tes ini lalu ganti dengan batch ini (soal Git tidak tersentuh).",
+      validationReady: (count) => `${count} soal valid dan siap diunggah`,
+      validationOverrideHint: (count) =>
+        `${count} ID akan menimpa (override) soal bawaan Git saat di-merge`,
+      validationUpdateHint: (count) =>
+        `${count} ID akan memperbarui soal custom yang sudah ada`,
+      validationMismatchWarning: (detectedModule, detectedTestType) =>
+        `Catatan: JSON mencantumkan ${[
+          detectedModule ? `module_id="${detectedModule}"` : null,
+          detectedTestType ? `test_type="${detectedTestType}"` : null,
+        ]
+          .filter(Boolean)
+          .join(" & ")}, namun akan diunggah ke target yang dipilih di atas.`,
+      validationErrorsTitle: "Validasi Skema Soal Gagal",
+      uploadButton: "Upload ke Overlay SQLite",
+      uploadingButton: "Mengunggah...",
+      uploadSuccess: (imported, created, updated, replaced) =>
+        `Berhasil mengunggah ${imported} soal (${created} baru, ${updated} diperbarui${
+          replaced > 0 ? `, ${replaced} lama diganti` : ""
+        }). CurriculumLoader telah diperbarui.`,
+      uploadFailed: "Gagal mengunggah soal manual.",
+      deleteFailed: "Gagal menghapus soal custom.",
+      deleteSuccess: (questionId) =>
+        `Soal overlay "${questionId}" telah dihapus.`,
+      clearSuccess: (count) =>
+        `${count} soal custom berhasil dibersihkan. Soal bawaan Git tetap utuh.`,
+      customListHeading: (count) => `Soal Overlay Custom (${count})`,
+      customListEmpty:
+        "Belum ada soal custom untuk modul dan jenis tes ini. Unggah file JSON atau isi Form Input Manual di atas.",
+      clearAllButton: "Hapus Semua Custom",
+      confirmClearAll: "Klik lagi untuk konfirmasi hapus semua",
+      badgeCustom: "Custom Overlay",
+      badgeOverridesGit: "Override Soal Git",
+      badgeGitReadOnly: "Git (Read-Only)",
+      badgeOverriddenByOverlay: "Ditindih oleh Overlay",
+      editButton: "Edit",
+      copyJsonButton: "Salin JSON",
+      deleteButton: "Hapus",
+      overrideCopyButton: "Buat Override",
+      baseListToggle: (count) => `Lihat Soal Bawaan Git — Read-Only (${count})`,
+      baseListNote:
+        "Soal di bawah berasal dari file Git di CURRICULUM_DIR dan tidak pernah dimodifikasi di disk. Klik 'Buat Override' jika ingin menimpa soal tertentu lewat overlay SQLite.",
+      answerSummaryBug: (lines) => `Baris bug: ${lines}`,
+      answerSummaryOrder: (count) => `${count} langkah berurutan`,
+      answerSummaryConfig: (count) => `${count} pola regex diterima`,
+      answerSummaryScenario: (optionId) => `Jawaban benar: ${optionId}`,
+      formEditingBanner: (questionId) =>
+        `Sedang mengedit / menimpa soal dengan ID: ${questionId}`,
+      formCancelEdit: "Batal Edit",
+      formQuestionIdLabel: "ID Soal (unik)",
+      formQuestionIdPlaceholder: "mis. custom-q1-http-timeout",
+      formKindLabel: "Tipe Soal Interaktif",
+      formPromptEnLabel: "Pertanyaan (EN / Utama)",
+      formPromptEnPlaceholder: "Tulis instruksi atau skenario soal...",
+      formPromptIdLabel: "Pertanyaan (ID — Opsional)",
+      formPromptIdPlaceholder:
+        "Versi Bahasa Indonesia (opsional, dipakai saat antarmuka berbahasa Indonesia)",
+      formExplanationEnLabel: "Penjelasan Jawaban (EN / Utama)",
+      formExplanationEnPlaceholder:
+        "Jelaskan akar masalah / alasan jawaban yang benar...",
+      formExplanationIdLabel: "Penjelasan Jawaban (ID — Opsional)",
+      formExplanationIdPlaceholder: "Penjelasan Bahasa Indonesia (opsional)",
+      formLanguageLabel: "Bahasa Kode",
+      formCodeLabel: "Potongan Kode",
+      formCodeLinesHint:
+        "Klik baris pada pratinjau di bawah untuk menandai baris yang mengandung bug:",
+      formSelectedBugLines: (lines) => `Baris bug terpilih: ${lines}`,
+      formNoBugLines: "Belum ada baris bug yang dipilih (minimal 1 baris).",
+      formParsonsHint:
+        "Susun langkah dalam URUTAN YANG BENAR (aplikasi akan mengacak otomatis saat tes).",
+      formStepPlaceholder: (idx) => `Langkah ${idx} (EN / Utama)`,
+      formStepIdPlaceholder: "Terjemahan ID (opsional)",
+      formAddStep: "Tambah Langkah",
+      formTemplateLabel: "Template Konfigurasi / Kode dengan ____",
+      formTemplateHint:
+        "Gunakan ____ (minimal 3 underscore) untuk menandai bagian yang harus diisi.",
+      formPatternsLabel: "Pola Regex Jawaban Diterima (1 pola per baris)",
+      formPatternsHint:
+        "Contoh: ^WAL$ atau ^['\"]\\\\r\\\\n\\\\r\\\\n['\"]$. Harus berupa regular expression JavaScript yang valid.",
+      formRegexTestLabel: "Uji Jawaban terhadap Pola Regex (Opsional)",
+      formRegexTestPlaceholder: "Ketik contoh jawaban untuk mengecek kecocokan...",
+      formRegexMatches: "Cocok dengan minimal 1 pola regex!",
+      formRegexNoMatch: "Belum cocok dengan pola regex di atas.",
+      formRegexInvalid: "Terdapat pola regex yang tidak valid.",
+      formOptionsHint:
+        "Tambahkan minimal 2 pilihan dan pilih radio button untuk jawaban yang benar.",
+      formOptionPlaceholder: (letter) => `Pilihan ${letter} (EN / Utama)`,
+      formOptionIdPlaceholder: "Terjemahan ID (opsional)",
+      formAddOption: "Tambah Pilihan",
+      formSaveQuestion: "Simpan Soal ke Overlay",
+      formUpdateQuestion: "Perbarui Soal di Overlay",
+      formSaving: "Menyimpan...",
+    },
   },
   en: {
     common: {
@@ -835,9 +1086,9 @@ export const translations: Record<Locale, TranslationMessages> = {
       },
     },
     difficulties: {
-      beginner: "beginner",
-      intermediate: "intermediate",
-      advanced: "advanced",
+      beginner: "Beginner",
+      intermediate: "Intermediate",
+      advanced: "Advanced",
     },
     unitStatuses: {
       notStarted: "not started",
@@ -900,6 +1151,7 @@ export const translations: Record<Locale, TranslationMessages> = {
       navDashboard: "Dashboard",
       navWarmup: "5-Min Warmup",
       navMistakes: "Mistake Log",
+      navQuestions: "Upload Questions",
       navSettings: "Settings",
       syncedNotice: (paths, modules) =>
         `Synced ${paths} path(s), ${modules} module(s)`,
@@ -943,6 +1195,10 @@ export const translations: Record<Locale, TranslationMessages> = {
       empty: "No modules found in this learning path.",
       instruction:
         "Click any module node to inspect lessons, labs, and assessments.",
+      levelFilterLabel: "Module Level",
+      allLevels: "All",
+      highlightedCount: (matched, total) =>
+        `Highlighting ${matched} of ${total} modules`,
     },
     inventory: {
       title: "Completed & Verified Inventory",
@@ -1000,6 +1256,7 @@ export const translations: Record<Locale, TranslationMessages> = {
       posttestDescSuffix: ".",
       retakePosttest: "Retake Post-test",
       startPosttest: "Start Post-test",
+      manageQuestions: "Manage / Upload Questions",
       capstoneDescPrefix:
         "30% module weight • Passing GitHub Actions CI unlocks AI Grill Me diff review to reach",
       capstoneDescSuffix: ".",
@@ -1032,10 +1289,12 @@ export const translations: Record<Locale, TranslationMessages> = {
       charsAutoSaved: (count) => `${count} characters • draft auto-saved locally`,
       openInTutor: "Open in Tutor Drawer",
       checkExplanation: "Check Explanation",
+      evaluating: "Evaluating...",
       minLengthError:
         "Write at least 2–3 clear sentences explaining the underlying causal mechanism before submitting.",
-      draftFeedback: (chars, mode) =>
-        `Draft saved locally (${chars} chars). Live AI Feynman evaluation connects via /api/chat (mode: "${mode}") in Phase 4. Scoring ≥80% on the Pre-test also marks basic Feynman gates as skipped right now.`,
+      requestFailed: "Failed to evaluate Feynman explanation.",
+      passedPrefix: "Feynman Gate Passed: ",
+      revisePrefix: "Needs Clarification: ",
     },
     launchLab: {
       launching: "Launching in VS Code...",
@@ -1088,35 +1347,33 @@ export const translations: Record<Locale, TranslationMessages> = {
       confirmL4: "Confirm full solution disclosure (L4 guardrail)",
       l4Warning:
         "Confirm L4 disclosure checkbox above before requesting full code.",
-      bridgeBannerTitle: "Live Pull-on-Ask WebSocket Bridge (Phase 3)",
+      bridgeBannerTitle: "Live AI Orchestrator (Pull-on-Ask + Hint Ladder)",
       bridgeBannerBeforeShortcut: "Asking here or pressing",
       bridgeBannerBetween:
-        "in VS Code captures a surgical Layer 1 snapshot (±25 lines, LSP diagnostics, 50-line terminal buffer). OpenAI-compatible LLM tutoring + Feynman + Grill Me connect in",
-      bridgeBannerPhase4: "Phase 4",
-      bridgeBannerAfter: ".",
+        "in VS Code pulls a surgical Layer 1 snapshot (±25 lines, LSP diagnostics, 50-line terminal buffer) and runs",
+      bridgeBannerHighlight: "AI Tutor / Feynman / Grill Me",
+      bridgeBannerAfter: " directly through /api/chat.",
       senderYou: "You",
       senderYouEditor: "You (VS Code Alt+A)",
       senderTutor: (mode) => `Tutor (${mode})`,
-      inputPlaceholderGrill: "Ask about your capstone diff...",
+      inputPlaceholderGrill: "Answer the capstone diff architecture question...",
+      inputPlaceholderFeynman: "Explain the causal mechanism in 2–3 sentences...",
       inputPlaceholderDefault: "Ask a focused debugging question...",
       send: "Send",
+      thinking: "Analyzing...",
+      newSession: "New Session",
+      requestFailed: "AI Tutor request failed.",
+      toolCallsBadge: (tools) => `Layer 2 tools: ${tools}`,
+      mistakeLoggedBadge: "Saved to Mistake Log",
+      diffUsedBadge: "GitHub diff attached",
+      feynmanPassedBadge: "Feynman Gate Passed",
+      capstoneMasteredBadge: "Capstone Mastered",
       snapshotNoFile: "(no active file)",
       snapshotNoSlice: "no slice",
       snapshotErrors: (count) => `${count} error${count === 1 ? "" : "s"}`,
       snapshotWarnings: (count) =>
         `${count} warning${count === 1 ? "" : "s"}`,
       snapshotTerminalAttached: "terminal log attached",
-      editorBridgeReply: (file, diagCount) => {
-        const diagSummary =
-          diagCount > 0 ? ` and ${diagCount} LSP diagnostic(s)` : "";
-        return `[Phase 3 Live Bridge] Received Alt+A prompt with Layer 1 snapshot from ${file ?? "editor"}${diagSummary}. Automated Hint Ladder LLM replies activate in Phase 4.`;
-      },
-      webOfflineNote: "VS Code is offline (no editor snapshot attached).",
-      webPulledSnapshotNote: (file, diagCount) =>
-        `Pulled live Layer 1 snapshot (${file ?? "no file"}, ${diagCount} diagnostic(s)).`,
-      webFallbackNote: "Snapshot request fell back cleanly.",
-      webBridgeReply: (mode, moduleId, unitId, hintLevel, snapshotNote) =>
-        `[Phase 3 Live Bridge] Prepared ${mode} request for ${moduleId}/${unitId} at Hint Level L${hintLevel}. ${snapshotNote} OpenAI-compatible AI Orchestrator connects in Phase 4.`,
     },
     assessmentCard: {
       language: (lang) => `Language: ${lang}`,
@@ -1248,6 +1505,137 @@ export const translations: Record<Locale, TranslationMessages> = {
       sessionDesc:
         "End your current browser session and return to the LearnForge sign-in screen.",
       signOutButton: "Sign Out",
+    },
+    customQuestionsPage: {
+      badge: "Separate Overlay • Read-Only Git",
+      title: "Upload & Manage Manual Questions",
+      subtitle:
+        "Add Pre-test or Post-test questions manually via JSON upload or interactive form without touching Git files in CURRICULUM_DIR.",
+      overlayNoteTitle: "How Separate Overlay Works (100% git pull Safe)",
+      overlayNoteBody:
+        "Git files in CURRICULUM_DIR stay strictly read-only. Uploaded questions are stored in the SQLite custom_questions table and merged automatically when CurriculumLoader loads modules. Export JSON anytime to back up or commit manually to Git.",
+      loading: "Loading modules & question overlays...",
+      loadFailed: "Failed to load custom question overlay data.",
+      noModules: "No curriculum modules loaded yet.",
+      moduleLabel: "Target Module",
+      testTypeLabel: "Assessment Type",
+      pretestOption: "Diagnostic Pre-test",
+      posttestOption: "Practical Post-test",
+      openTestButton: "Open Test Page",
+      exportMergedButton: "Export JSON (Merged)",
+      exportCustomButton: "Export JSON (Custom Only)",
+      statBaseGit: "Git Base (Read-Only)",
+      statCustomOverlay: "Custom Overlay",
+      statTotalActive: "Total Active in Test",
+      tabJsonUpload: "Upload / Paste JSON",
+      tabManualForm: "Manual Form",
+      dropzoneLabel: "Drag & drop a .json file here or choose a file",
+      dropzoneHint:
+        "Supports full AssessmentFile JSON, { questions: [...] }, question array [...], or a single question object.",
+      chooseJsonFile: "Choose .json File",
+      loadTemplateButton: "Load 4-Kind Example Template",
+      jsonEditorLabel: "Question JSON Payload",
+      jsonEditorPlaceholder:
+        'Paste question JSON here or click "Load 4-Kind Example Template"...',
+      importModeLabel: "Overlay Storage Mode",
+      modeMerge: "Merge / Upsert",
+      modeMergeDesc:
+        "Add new questions and update existing custom questions with matching IDs.",
+      modeReplace: "Replace All Custom",
+      modeReplaceDesc:
+        "Clear existing custom overlay questions for this module & test, then save this batch (Git questions stay untouched).",
+      validationReady: (count) =>
+        `${count} valid question${count === 1 ? "" : "s"} ready to upload`,
+      validationOverrideHint: (count) =>
+        `${count} ID(s) will override Git base question(s) on merge`,
+      validationUpdateHint: (count) =>
+        `${count} ID(s) will update existing custom question(s)`,
+      validationMismatchWarning: (detectedModule, detectedTestType) =>
+        `Note: JSON specifies ${[
+          detectedModule ? `module_id="${detectedModule}"` : null,
+          detectedTestType ? `test_type="${detectedTestType}"` : null,
+        ]
+          .filter(Boolean)
+          .join(" & ")}, but will be imported into the selected target above.`,
+      validationErrorsTitle: "Question Schema Validation Failed",
+      uploadButton: "Upload to SQLite Overlay",
+      uploadingButton: "Uploading...",
+      uploadSuccess: (imported, created, updated, replaced) =>
+        `Uploaded ${imported} question(s) (${created} created, ${updated} updated${
+          replaced > 0 ? `, ${replaced} replaced` : ""
+        }). CurriculumLoader reloaded.`,
+      uploadFailed: "Failed to upload manual questions.",
+      deleteFailed: "Failed to delete custom question.",
+      deleteSuccess: (questionId) =>
+        `Deleted custom overlay question "${questionId}".`,
+      clearSuccess: (count) =>
+        `Cleared ${count} custom question(s). Git base questions remain untouched.`,
+      customListHeading: (count) => `Custom Overlay Questions (${count})`,
+      customListEmpty:
+        "No custom questions uploaded for this module and test type yet. Upload a JSON file or use the Manual Form above.",
+      clearAllButton: "Clear All Custom",
+      confirmClearAll: "Click again to confirm clearing all",
+      badgeCustom: "Custom Overlay",
+      badgeOverridesGit: "Overrides Git",
+      badgeGitReadOnly: "Git (Read-Only)",
+      badgeOverriddenByOverlay: "Overridden by Overlay",
+      editButton: "Edit",
+      copyJsonButton: "Copy JSON",
+      deleteButton: "Delete",
+      overrideCopyButton: "Create Override",
+      baseListToggle: (count) => `View Git Base Questions — Read-Only (${count})`,
+      baseListNote:
+        "These questions come from Git files in CURRICULUM_DIR and are never mutated on disk. Click 'Create Override' to customize one safely via the SQLite overlay.",
+      answerSummaryBug: (lines) => `Buggy line(s): ${lines}`,
+      answerSummaryOrder: (count) => `${count} ordered steps`,
+      answerSummaryConfig: (count) => `${count} accepted regex pattern(s)`,
+      answerSummaryScenario: (optionId) => `Correct option: ${optionId}`,
+      formEditingBanner: (questionId) =>
+        `Editing / overriding question ID: ${questionId}`,
+      formCancelEdit: "Cancel Edit",
+      formQuestionIdLabel: "Question ID (unique)",
+      formQuestionIdPlaceholder: "e.g. custom-q1-http-timeout",
+      formKindLabel: "Interactive Question Kind",
+      formPromptEnLabel: "Prompt (EN / Primary)",
+      formPromptEnPlaceholder: "Write the problem prompt or scenario...",
+      formPromptIdLabel: "Prompt (Indonesian — Optional)",
+      formPromptIdPlaceholder:
+        "Indonesian translation (optional, shown when UI language is Indonesian)",
+      formExplanationEnLabel: "Explanation (EN / Primary)",
+      formExplanationEnPlaceholder:
+        "Explain the root cause / why this answer is correct...",
+      formExplanationIdLabel: "Explanation (Indonesian — Optional)",
+      formExplanationIdPlaceholder: "Indonesian explanation (optional)",
+      formLanguageLabel: "Code Language",
+      formCodeLabel: "Code Snippet",
+      formCodeLinesHint:
+        "Click lines in the preview below to mark the buggy line(s):",
+      formSelectedBugLines: (lines) => `Selected buggy line(s): ${lines}`,
+      formNoBugLines: "No buggy lines selected yet (select at least 1 line).",
+      formParsonsHint:
+        "Enter the steps in their CORRECT order (the test UI shuffles them automatically).",
+      formStepPlaceholder: (idx) => `Step ${idx} (EN / Primary)`,
+      formStepIdPlaceholder: "Indonesian text (optional)",
+      formAddStep: "Add Step",
+      formTemplateLabel: "Config / Code Template with ____",
+      formTemplateHint:
+        "Include ____ (at least 3 underscores) to mark the blank for learners.",
+      formPatternsLabel: "Accepted Regex Patterns (1 pattern per line)",
+      formPatternsHint:
+        "Example: ^WAL$ or ^['\"]\\\\r\\\\n\\\\r\\\\n['\"]$. Must be valid JavaScript regular expressions.",
+      formRegexTestLabel: "Test Answer Against Patterns (Optional)",
+      formRegexTestPlaceholder: "Type a sample learner answer to test match...",
+      formRegexMatches: "Matches at least 1 regex pattern!",
+      formRegexNoMatch: "Does not match any pattern above yet.",
+      formRegexInvalid: "One or more regex patterns are invalid.",
+      formOptionsHint:
+        "Add at least 2 options and select the radio button for the correct answer.",
+      formOptionPlaceholder: (letter) => `Option ${letter} (EN / Primary)`,
+      formOptionIdPlaceholder: "Indonesian text (optional)",
+      formAddOption: "Add Option",
+      formSaveQuestion: "Save Question to Overlay",
+      formUpdateQuestion: "Update Question in Overlay",
+      formSaving: "Saving...",
     },
   },
 };

@@ -66,6 +66,17 @@ After `lab-0`, labs MUST escalate through realistic engineering scenarios (`leve
 2. **`messy_reality` (Case 2):** Dirty/null data, API timeouts, race conditions, malformed headers, or imbalanced/noisy ML datasets.
 3. **`production_fire` (Case 3):** Pre-broken codebase or misconfigured Docker topology accompanied by realistic symptoms and error logs; learner must diagnose and fix.
 
+### D. Module Difficulty Classification Rubric (`difficulty` in `module.yaml`)
+Every module MUST declare one of 3 difficulty tiers (`beginner`, `intermediate`, or `advanced`) based on the combination of **prerequisite position** and **technical depth / system scope**:
+
+| Level | Prerequisite Expectation | Technical Depth & System Scope | Typical Failure Modes Covered |
+| :--- | :--- | :--- | :--- |
+| **`beginner`** | Typically `prerequisites: []` (path entry point or standalone core foundation). | Focuses on one core protocol, primitive, or single-process mental model built from first principles before adding multi-system coordination. | Framing/parsing bugs, malformed inputs, basic contract/status mismatches, single-node timeouts. |
+| **`intermediate`** | Usually builds on `>= 1` `beginner` prerequisite, or combines multiple interacting internal mechanics within a single domain. | Coordinates coupled mechanisms such as query plans + ACID locking, numerical optimization + split hygiene + imbalanced evaluation, or stateful concurrency. | Race conditions (e.g., double-spend), lock contention, N+1 stalls, preprocessing/target-proxy data leakage, threshold trade-offs. |
+| **`advanced`** | Builds on foundational/intermediate prerequisite(s) (`>= 1` prerequisite preferred) and assumes solid grasp of underlying protocols or data pipelines. | Spans multi-service/multi-network topologies, defense-in-depth security, failover/resilience, or strict production calibration and architectural trade-offs. | Network isolation breaches, proxy routing loops, 502/504 failover cascades, header spoofing, rate-limit bursts, production cohort drift. |
+
+**Consistency Rule:** Avoid assigning a lower difficulty tier to a module than any of its `prerequisites` (for example, a `beginner` module should not depend on an `intermediate` or `advanced` prerequisite).
+
 ## 3. Domain-Specific Lab Requirements
 - **Web Dev (`lab_runtime: web`):** Include realistic HTTP status codes, validation, and integration tests (`vitest` or `pytest`).
 - **Networking (`lab_runtime: network`):** Starter MUST include a self-contained `docker-compose.yml` running lightweight images (`alpine`, `nginx:alpine`, `nicolaka/netshoot`, etc.) with no privileged host network conflicts. `production_fire` labs MUST ship intentionally broken configs.

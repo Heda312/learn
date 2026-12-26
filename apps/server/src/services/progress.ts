@@ -351,6 +351,7 @@ export function computePathProgress(
       moduleId: loaded.config.id,
       title: pickLocaleText(locale, loaded.config.title, loaded.config.title_id),
       domain: loaded.config.domain,
+      difficulty: loaded.config.difficulty,
       state: info.state,
       percentDone: info.metrics.percentDone,
       prerequisites: [...loaded.config.prerequisites],

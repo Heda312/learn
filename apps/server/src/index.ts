@@ -25,14 +25,27 @@ export {
 } from "./auth.js";
 export {
   CurriculumLoader,
+  mergeAssessmentQuestions,
   resolveDefaultCurriculumDir,
   sanitizeAssessmentForClient,
   sanitizeQuestionForClient,
   type CurriculumLoaderOptions,
   type CurriculumSnapshot,
+  type CustomQuestionOverlayRecord,
   type LoadedModule,
 } from "./curriculum/loader.js";
 export * from "./db/index.js";
+export {
+  CustomQuestionError,
+  clearCustomQuestions,
+  deleteCustomQuestion,
+  exportModuleAssessmentJson,
+  getModuleCustomQuestions,
+  importCustomQuestions,
+  listAllCustomQuestionOverlays,
+  listCustomQuestionsOverview,
+  type ExportedAssessmentPayload,
+} from "./services/customQuestions.js";
 export {
   AssessmentSubmissionError,
   gradeQuestion,
@@ -72,6 +85,48 @@ export {
   WsHub,
   type WsHubOptions,
 } from "./ws/hub.js";
+export {
+  LlmConfigurationError,
+  LlmUpstreamError,
+  OpenAiCompatibleLlmClient,
+  type LlmChatMessage,
+  type LlmClient,
+  type LlmCompletionRequest,
+  type LlmCompletionResponse,
+  type LlmToolCall,
+  type LlmToolDefinition,
+  type OpenAiClientConfig,
+} from "./ai/llmClient.js";
+export {
+  RestGitHubDiffFetcher,
+  truncateDiffForPrompt,
+  type GitHubDiffFetcher,
+  type GitHubDiffResult,
+  type RestGitHubDiffFetcherOptions,
+} from "./ai/githubClient.js";
+export {
+  buildFeynmanSystemPrompt,
+  buildGrillMeSystemPrompt,
+  buildHintLadderDirective,
+  buildL4ConfirmationRequiredMessage,
+  buildTutorSystemPrompt,
+  formatSnapshotForPrompt,
+  parseFeynmanEvaluation,
+  parseGrillMeEvaluation,
+  resolveEffectiveHintLevel,
+} from "./ai/prompts.js";
+export {
+  AiOrchestrator,
+  AiOrchestratorError,
+  type AiOrchestratorDeps,
+} from "./ai/orchestrator.js";
+export {
+  GradingServiceError,
+  computeGitHubWebhookSignature,
+  processGitHubGradeWebhook,
+  processMlLabReport,
+  verifyGitHubWebhookSignature,
+} from "./services/grading.js";
 
 async function startServer(): Promise<void> {
   const authToken = process.env.APP_AUTH_TOKEN?.trim();
@@ -98,6 +153,12 @@ async function startServer(): Promise<void> {
     authPassword: process.env.AUTH_PASSWORD,
     dbPath: process.env.DB_PATH,
     curriculumDir: process.env.CURRICULUM_DIR,
+    llmBaseUrl: process.env.LLM_BASE_URL,
+    llmApiKey: process.env.LLM_API_KEY,
+    llmModel: process.env.LLM_MODEL,
+    githubWebhookSecret: process.env.GITHUB_WEBHOOK_SECRET,
+    githubWorkspaceRepo: process.env.GITHUB_WORKSPACE_REPO,
+    githubReadToken: process.env.GITHUB_READ_TOKEN,
     serveStatic,
     logger: true,
   });

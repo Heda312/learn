@@ -11,14 +11,24 @@ import {
   ChangePasswordRequestSchema,
   ChangePasswordResponseSchema,
   ChatMessageRequestSchema,
+  ChatMessageResponseSchema,
+  ChatSessionDetailResponseSchema,
   CreateMistakeLogRequestSchema,
+  CustomQuestionsOverviewResponseSchema,
   DEFAULT_LOCALE,
+  DeleteCustomQuestionResponseSchema,
   GitHubGradeWebhookPayloadSchema,
+  GitHubGradeWebhookResponseSchema,
+  ImportCustomQuestionsRequestSchema,
+  ImportCustomQuestionsResponseSchema,
   LabStarterArchiveSchema,
   LearningPathSchema,
   LocaleSchema,
   MODULE_WEIGHTS,
   MlLabReportPayloadSchema,
+  MlLabReportResponseSchema,
+  MlMetricRuleSchema,
+  ModuleCustomQuestionsResponseSchema,
   ModuleSchema,
   PathProgressResponseSchema,
   PublicAssessmentResponseSchema,
@@ -219,6 +229,123 @@ describe("Curriculum Schemas", () => {
       }).success,
     ).toBe(true);
   });
+
+  it("validates custom question overlay contracts and rejects duplicate IDs in an import batch", () => {
+    const validImport = ImportCustomQuestionsRequestSchema.safeParse({
+      testType: "pretest",
+      mode: "merge",
+      questions: [
+        {
+          id: "custom-q1",
+          kind: "config_fix",
+          prompt: "Fill the WAL pragma.",
+          template_with_blank: "PRAGMA journal_mode = ____;",
+          accepted_patterns: ["^WAL$"],
+          explanation: "WAL enables concurrent reads.",
+        },
+      ],
+    });
+    expect(validImport.success).toBe(true);
+
+    const dupImport = ImportCustomQuestionsRequestSchema.safeParse({
+      testType: "posttest",
+      questions: [
+        {
+          id: "dup-id",
+          kind: "config_fix",
+          prompt: "Q1",
+          template_with_blank: "a = ____",
+          accepted_patterns: ["^1$"],
+          explanation: "One",
+        },
+        {
+          id: "dup-id",
+          kind: "config_fix",
+          prompt: "Q2",
+          template_with_blank: "b = ____",
+          accepted_patterns: ["^2$"],
+          explanation: "Two",
+        },
+      ],
+    });
+    expect(dupImport.success).toBe(false);
+
+    expect(
+      ImportCustomQuestionsRequestSchema.safeParse({
+        testType: "pretest",
+        questions: [],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CustomQuestionsOverviewResponseSchema.safeParse({
+        modules: [
+          {
+            moduleId: "sample-http",
+            title: "Sample HTTP",
+            domain: "web",
+            basePretestCount: 4,
+            customPretestCount: 2,
+            basePosttestCount: 4,
+            customPosttestCount: 1,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      ModuleCustomQuestionsResponseSchema.safeParse({
+        moduleId: "sample-http",
+        testType: "pretest",
+        baseCount: 4,
+        customCount: 1,
+        mergedCount: 5,
+        baseQuestions: [],
+        customQuestions: [
+          {
+            id: 1,
+            moduleId: "sample-http",
+            testType: "pretest",
+            questionId: "custom-q1",
+            question: {
+              id: "custom-q1",
+              kind: "config_fix",
+              prompt: "Fill pragma",
+              template_with_blank: "PRAGMA journal_mode = ____;",
+              accepted_patterns: ["^WAL$"],
+              explanation: "WAL mode",
+            },
+            overridesBase: false,
+            createdAt: 1700000000000,
+            updatedAt: 1700000000000,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      ImportCustomQuestionsResponseSchema.safeParse({
+        ok: true,
+        moduleId: "sample-http",
+        testType: "pretest",
+        importedCount: 1,
+        createdCount: 1,
+        updatedCount: 0,
+        replacedCount: 0,
+        totalCustomCount: 1,
+        totalMergedCount: 5,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      DeleteCustomQuestionResponseSchema.safeParse({
+        ok: true,
+        deletedCount: 1,
+        totalCustomCount: 0,
+        totalMergedCount: 4,
+      }).success,
+    ).toBe(true);
+  });
 });
 
 describe("Assessment Schemas", () => {
@@ -388,6 +515,7 @@ describe("API Payload Schemas", () => {
           moduleId: "sample-http",
           title: "HTTP",
           domain: "web",
+          difficulty: "beginner",
           state: "in_progress",
           percentDone: 30,
           prerequisites: [],
@@ -426,6 +554,7 @@ describe("API Payload Schemas", () => {
           moduleId: "sample-http",
           title: "HTTP",
           domain: "web",
+          difficulty: "intermediate",
           state: "in_progress",
           percentDone: 50,
           prerequisites: [],
@@ -444,6 +573,33 @@ describe("API Payload Schemas", () => {
       ],
     });
     expect(withTimelineAndEdges.success).toBe(true);
+
+    const invalidDifficultyNode = PathProgressResponseSchema.safeParse({
+      pathId: "sample",
+      title: "Sample Path",
+      percentDone: 0,
+      percentRemaining: 100,
+      milestones: [],
+      remaining: {
+        modules: 1,
+        feynmanGates: 1,
+        labs: 1,
+        posttests: 1,
+        capstones: 1,
+      },
+      skillMap: [
+        {
+          moduleId: "sample-http",
+          title: "HTTP",
+          domain: "web",
+          difficulty: "expert",
+          state: "in_progress",
+          percentDone: 0,
+          prerequisites: [],
+        },
+      ],
+    });
+    expect(invalidDifficultyNode.success).toBe(false);
   });
 
   it("validates public assessment, mistake log CRUD, and warmup schemas", () => {
@@ -812,6 +968,214 @@ describe("API Payload Schemas", () => {
       ChangePasswordResponseSchema.safeParse({
         ok: true,
         username: "admin",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("validates Phase 4 ML thresholds, webhook/ML report responses, and extended chat payloads", () => {
+    expect(MlMetricRuleSchema.safeParse({ min: 0.75, max: 0.95 }).success).toBe(true);
+    expect(MlMetricRuleSchema.safeParse({ max: 0.4 }).success).toBe(true);
+    expect(MlMetricRuleSchema.safeParse({}).success).toBe(false);
+    expect(MlMetricRuleSchema.safeParse({ min: 0.9, max: 0.5 }).success).toBe(false);
+
+    const parsedMlModule = ModuleSchema.parse({
+      id: "ml-test",
+      title: "ML Test",
+      domain: "ml",
+      difficulty: "intermediate",
+      estimated_hours: 4,
+      pass_thresholds: { pretest_skip_score: 80, posttest_pass_score: 80 },
+      units: [
+        {
+          id: "lab-0-ml",
+          type: "lab",
+          level: "under_the_hood",
+          lab_runtime: "ml",
+          title: "ML Lab 0",
+          ml_thresholds: {
+            val_f1: { min: 0.78, max: 0.95 },
+            val_loss: { max: 0.45 },
+          },
+        },
+      ],
+    });
+    const firstUnit = parsedMlModule.units[0];
+    expect(firstUnit?.type === "lab" ? firstUnit.ml_thresholds?.val_f1?.min : undefined).toBe(0.78);
+
+    expect(
+      GitHubGradeWebhookResponseSchema.safeParse({
+        ok: true,
+        moduleId: "sample-http",
+        unitId: "capstone-http",
+        unitType: "capstone",
+        passed: true,
+        status: "passed",
+        commitSha: "abcdef1234567",
+        grillMeUnlocked: true,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      MlLabReportResponseSchema.safeParse({
+        ok: true,
+        moduleId: "ml-gradient-descent-eval",
+        unitId: "lab-1-clean-split-and-eval",
+        unitType: "lab",
+        passed: false,
+        status: "in_progress",
+        failures: ["Metric val_f1=0.65 is below minimum 0.82"],
+        metricsEvaluated: { val_f1: 0.65 },
+        grillMeUnlocked: false,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      ChatMessageResponseSchema.safeParse({
+        sessionId: "sess-1",
+        mode: "tutor",
+        reply: "Check line 3.",
+        hintLevel: 2,
+        snapshotUsed: true,
+        toolCallsUsed: ["read_lines"],
+        mistakeLogged: true,
+        unitStatus: "in_progress",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      ChatSessionDetailResponseSchema.safeParse({
+        sessionId: "sess-1",
+        moduleId: "sample-http",
+        unitId: "lab-0",
+        mode: "tutor",
+        hintLevel: 2,
+        createdAt: 1700000000000,
+        messages: [
+          {
+            id: 1,
+            role: "user",
+            content: "Why does it fail?",
+            snapshotMeta: { file: "src/parser.mjs", cursorLine: 3 },
+            createdAt: 1700000000001,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("validates custom question overlay contracts and rejects duplicate IDs in an import batch", () => {
+    const validImport = ImportCustomQuestionsRequestSchema.safeParse({
+      testType: "pretest",
+      mode: "merge",
+      questions: [
+        {
+          id: "custom-q1",
+          kind: "config_fix",
+          prompt: "Fill the WAL pragma.",
+          template_with_blank: "PRAGMA journal_mode = ____;",
+          accepted_patterns: ["^WAL$"],
+          explanation: "WAL enables concurrent reads.",
+        },
+      ],
+    });
+    expect(validImport.success).toBe(true);
+
+    const dupImport = ImportCustomQuestionsRequestSchema.safeParse({
+      testType: "posttest",
+      questions: [
+        {
+          id: "dup-id",
+          kind: "config_fix",
+          prompt: "Q1",
+          template_with_blank: "a = ____",
+          accepted_patterns: ["^1$"],
+          explanation: "One",
+        },
+        {
+          id: "dup-id",
+          kind: "config_fix",
+          prompt: "Q2",
+          template_with_blank: "b = ____",
+          accepted_patterns: ["^2$"],
+          explanation: "Two",
+        },
+      ],
+    });
+    expect(dupImport.success).toBe(false);
+
+    expect(
+      ImportCustomQuestionsRequestSchema.safeParse({
+        testType: "pretest",
+        questions: [],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CustomQuestionsOverviewResponseSchema.safeParse({
+        modules: [
+          {
+            moduleId: "sample-http",
+            title: "Sample HTTP",
+            domain: "web",
+            basePretestCount: 4,
+            customPretestCount: 2,
+            basePosttestCount: 4,
+            customPosttestCount: 1,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      ModuleCustomQuestionsResponseSchema.safeParse({
+        moduleId: "sample-http",
+        testType: "pretest",
+        baseCount: 4,
+        customCount: 1,
+        mergedCount: 5,
+        baseQuestions: [],
+        customQuestions: [
+          {
+            id: 1,
+            moduleId: "sample-http",
+            testType: "pretest",
+            questionId: "custom-q1",
+            question: {
+              id: "custom-q1",
+              kind: "config_fix",
+              prompt: "Fill pragma",
+              template_with_blank: "PRAGMA journal_mode = ____;",
+              accepted_patterns: ["^WAL$"],
+              explanation: "WAL mode",
+            },
+            overridesBase: false,
+            createdAt: 1700000000000,
+            updatedAt: 1700000000000,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      ImportCustomQuestionsResponseSchema.safeParse({
+        ok: true,
+        moduleId: "sample-http",
+        testType: "pretest",
+        importedCount: 1,
+        createdCount: 1,
+        updatedCount: 0,
+        replacedCount: 0,
+        totalCustomCount: 1,
+        totalMergedCount: 5,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      DeleteCustomQuestionResponseSchema.safeParse({
+        ok: true,
+        deletedCount: 1,
+        totalCustomCount: 0,
+        totalMergedCount: 4,
       }).success,
     ).toBe(true);
   });
