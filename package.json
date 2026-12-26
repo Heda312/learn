@@ -1,0 +1,25 @@
+{
+  "name": "learnforge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r build",
+    "pretest": "pnpm --filter @learnforge/shared build",
+    "test": "pnpm -r test",
+    "validate:curriculum": "pnpm --filter @learnforge/shared build && pnpm --filter @learnforge/validator build && node packages/validator/dist/cli.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.8"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ],
+    "ignoredBuiltDependencies": [
+      "better-sqlite3"
+    ]
+  }
+}

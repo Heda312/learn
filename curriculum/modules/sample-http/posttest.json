@@ -1,0 +1,48 @@
+{
+  "module_id": "sample-http",
+  "test_type": "posttest",
+  "questions": [
+    {
+      "id": "post-q1-header-case",
+      "kind": "spot_the_bug",
+      "prompt": "Clients sending 'content-length: 12' (lowercase) receive empty bodies in this parser. Select the buggy line.",
+      "language": "javascript",
+      "code": "const headers = {};\nfor (const line of headerLines) {\n  const [k, v] = line.split(':');\n  headers[k.trim()] = v.trim();\n}\nconst len = Number(headers['Content-Length'] ?? 0);",
+      "correct_lines": [4],
+      "explanation": "HTTP header field names are case-insensitive (RFC 9110). Normalizing header keys with k.trim().toLowerCase() ensures consistent lookup regardless of client casing."
+    },
+    {
+      "id": "post-q2-slowloris-defense",
+      "kind": "parsons_order",
+      "prompt": "Order the defensive checks a production HTTP parser should execute on every incoming TCP chunk.",
+      "items": [
+        { "id": "p1", "text": "Check whether accumulated header bytes exceed MAX_HEADER_BYTES" },
+        { "id": "p2", "text": "Verify \\r\\n\\r\\n exists before parsing headers" },
+        { "id": "p3", "text": "Validate Content-Length is a non-negative integer within MAX_BODY_BYTES" },
+        { "id": "p4", "text": "Slice exact request bytes and preserve remaining bytes for keep-alive" }
+      ],
+      "correct_order": ["p1", "p2", "p3", "p4"],
+      "explanation": "Checking header size before finding the terminator stops unbounded memory growth from clients that never send \\r\\n\\r\\n."
+    },
+    {
+      "id": "post-q3-status-413",
+      "kind": "config_fix",
+      "prompt": "Complete the HTTP status line returned when a client's Content-Length exceeds MAX_BODY_BYTES.",
+      "template_with_blank": "socket.end('HTTP/1.1 ____ Content Too Large\\r\\nConnection: close\\r\\n\\r\\n');",
+      "accepted_patterns": ["^413$"],
+      "explanation": "HTTP 413 (Content Too Large / Payload Too Large) explicitly signals that the request body exceeds the server's configured limit."
+    },
+    {
+      "id": "post-q4-colon-in-header",
+      "kind": "scenario_choice",
+      "prompt": "A parser splits header lines using `const [key, value] = line.split(':')`. What breaks when a client sends `Host: localhost:3000`?",
+      "options": [
+        { "id": "opt-a", "text": "The port ':3000' is lost because split(':') drops everything after the second colon" },
+        { "id": "opt-b", "text": "The Host header is rejected by TCP before reaching Node.js" },
+        { "id": "opt-c", "text": "Nothing breaks because HTTP forbids colons in header values" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "Header values like Host, Date, and Authorization routinely contain colons; split on the first indexOf(':') instead."
+    }
+  ]
+}

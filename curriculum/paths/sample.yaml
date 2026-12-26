@@ -1,0 +1,8 @@
+id: sample
+title: "Sample Web & HTTP Foundations"
+description: "Minimal seed learning path verifying Curriculum-as-Code validation and HTTP framing fundamentals."
+milestones:
+  - id: m1-http-wire
+    title: "Milestone 1: HTTP Under the Hood"
+    modules:
+      - sample-http

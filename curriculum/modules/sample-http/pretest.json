@@ -1,0 +1,51 @@
+{
+  "module_id": "sample-http",
+  "test_type": "pretest",
+  "questions": [
+    {
+      "id": "pre-q1-byte-length",
+      "kind": "spot_the_bug",
+      "prompt": "This HTTP response builder truncates UTF-8 responses containing emoji or accented characters. Select the buggy line.",
+      "language": "javascript",
+      "code": "export function formatResponse(body) {\n  const length = body.length;\n  return `HTTP/1.1 200 OK\\r\\nContent-Length: ${length}\\r\\n\\r\\n${body}`;\n}",
+      "correct_lines": [2],
+      "explanation": "Content-Length specifies octets (bytes), not UTF-16 code units. Using Buffer.byteLength(body, 'utf8') prevents clients from cutting off multi-byte UTF-8 payloads."
+    },
+    {
+      "id": "pre-q2-parse-order",
+      "kind": "parsons_order",
+      "prompt": "Order the steps required to safely frame an HTTP/1.1 request with a body from a TCP byte buffer.",
+      "items": [
+        { "id": "s1", "text": "Append incoming bytes to the per-connection buffer" },
+        { "id": "s2", "text": "Locate the \\r\\n\\r\\n header terminator" },
+        { "id": "s3", "text": "Parse request line and Content-Length header" },
+        { "id": "s4", "text": "Wait until buffered body bytes >= Content-Length before slicing" }
+      ],
+      "correct_order": ["s1", "s2", "s3", "s4"],
+      "explanation": "You cannot know the body length until headers are complete, and you cannot dispatch until the declared byte count is buffered."
+    },
+    {
+      "id": "pre-q3-header-delimiter",
+      "kind": "config_fix",
+      "prompt": "Fill in the missing byte delimiter literal used to find the end of an HTTP/1.1 header section.",
+      "template_with_blank": "const headerEnd = buffer.indexOf(____);",
+      "accepted_patterns": [
+        "^['\"]\\\\r\\\\n\\\\r\\\\n['\"]$",
+        "^Buffer\\.from\\(['\"]\\\\r\\\\n\\\\r\\\\n['\"]\\)$"
+      ],
+      "explanation": "RFC 9112 terminates the HTTP/1.1 header block with an empty line represented by two consecutive CRLF sequences (\\r\\n\\r\\n)."
+    },
+    {
+      "id": "pre-q4-keepalive-coalesce",
+      "kind": "scenario_choice",
+      "prompt": "Under load, a client reuses a keep-alive TCP socket and sends two pipelined GET requests back-to-back. Both arrive in a single socket 'data' chunk. What fails if the server clears its buffer after parsing the first request?",
+      "options": [
+        { "id": "opt-a", "text": "The second request bytes are silently dropped and the client hangs waiting for a response" },
+        { "id": "opt-b", "text": "TCP automatically retransmits the second HTTP request when the buffer is cleared" },
+        { "id": "opt-c", "text": "The OS kernel refuses to combine two HTTP requests into one TCP segment" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "TCP already delivered and ACKed those bytes to the application, so clearing the entire buffer discards the second request permanently."
+    }
+  ]
+}

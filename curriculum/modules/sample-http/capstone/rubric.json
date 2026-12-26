@@ -1,0 +1,12 @@
+{
+  "module_id": "sample-http",
+  "pass_criteria": [
+    "Correctly frames fragmented TCP chunks without truncating multi-byte UTF-8 bodies",
+    "Serves GET /health with 200 OK and accurate byte Content-Length",
+    "Rejects oversized headers or payloads without crashing the socket server"
+  ],
+  "grill_me_questions": [
+    "Why must Content-Length be measured in UTF-8 bytes rather than JavaScript string length?",
+    "Trace what happens in your buffer state if two keep-alive HTTP requests arrive inside a single TCP data event."
+  ]
+}

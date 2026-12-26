@@ -1,0 +1,441 @@
+import { describe, expect, it } from "vitest";
+import {
+  AssessmentFileSchema,
+  AssessmentQuestionSchema,
+  CapstoneRubricSchema,
+  ChatMessageRequestSchema,
+  GitHubGradeWebhookPayloadSchema,
+  LearningPathSchema,
+  MODULE_WEIGHTS,
+  MlLabReportPayloadSchema,
+  ModuleSchema,
+  PathProgressResponseSchema,
+  StepThroughBlockSchema,
+  SubmitAssessmentRequestSchema,
+  WsMessageSchema,
+} from "../index.js";
+
+describe("MODULE_WEIGHTS", () => {
+  it("sums exactly to 1.0", () => {
+    const sum =
+      MODULE_WEIGHTS.feynman +
+      MODULE_WEIGHTS.labs +
+      MODULE_WEIGHTS.posttest +
+      MODULE_WEIGHTS.capstone;
+    expect(sum).toBeCloseTo(1.0, 10);
+  });
+});
+
+describe("WsMessageSchema", () => {
+  const sampleSnapshot = {
+    file: "src/parser.mjs",
+    languageId: "javascript",
+    cursorLine: 12,
+    selectedRange: [10, 15] as [number, number],
+    codeSlice: {
+      startLine: 1,
+      endLine: 20,
+      content: "1: export function parse() {}",
+    },
+    diagnostics: [
+      {
+        line: 12,
+        severity: "error" as const,
+        source: "ts",
+        message: "Unexpected token",
+      },
+    ],
+    lastTerminalLog: "AssertionError: expected 200",
+  };
+
+  it("validates all 8 WebSocket message types", () => {
+    const messages = [
+      {
+        type: "HELLO",
+        token: "secret-token",
+        workspacePath: "/workspace/learnforge",
+        activeModule: "sample-http",
+      },
+      {
+        type: "LAUNCH_LAB",
+        requestId: "req-1",
+        moduleId: "sample-http",
+        labId: "lab-0-raw-http-parser",
+        labType: "web",
+        starterArchiveUrl: "http://localhost:3000/api/labs/sample-http/lab-0/starter",
+      },
+      { type: "LAUNCH_ACK", requestId: "req-1", ok: true },
+      { type: "REQUEST_SNAPSHOT", requestId: "req-2" },
+      { type: "SNAPSHOT_RESPONSE", requestId: "req-2", payload: sampleSnapshot },
+      {
+        type: "TOOL_CALL",
+        requestId: "req-3",
+        tool: "read_lines",
+        args: { path: "src/parser.mjs", startLine: 1, endLine: 40 },
+      },
+      { type: "TOOL_RESULT", requestId: "req-3", ok: true, data: "1: code" },
+      { type: "ASK_FROM_EDITOR", prompt: "Why is this failing?", snapshot: sampleSnapshot },
+    ];
+
+    for (const msg of messages) {
+      expect(WsMessageSchema.safeParse(msg).success).toBe(true);
+    }
+  });
+
+  it("rejects invalid WS message types and invalid severity", () => {
+    expect(WsMessageSchema.safeParse({ type: "UNKNOWN" }).success).toBe(false);
+    expect(WsMessageSchema.safeParse({ type: "REQUEST_SNAPSHOT" }).success).toBe(false);
+    expect(
+      WsMessageSchema.safeParse({
+        type: "SNAPSHOT_RESPONSE",
+        requestId: "req-9",
+        payload: {
+          ...sampleSnapshot,
+          diagnostics: [{ line: 1, severity: "info", source: "ts", message: "bad" }],
+        },
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("Curriculum Schemas", () => {
+  it("validates LearningPathSchema and rejects non-kebab IDs", () => {
+    const valid = LearningPathSchema.safeParse({
+      id: "sample",
+      title: "Sample Path",
+      description: "Minimal path",
+      milestones: [
+        {
+          id: "m1-foundations",
+          title: "Milestone 1",
+          modules: ["sample-http"],
+        },
+      ],
+    });
+    expect(valid.success).toBe(true);
+
+    const invalid = LearningPathSchema.safeParse({
+      id: "Sample_Bad",
+      title: "Bad Path",
+      description: "Invalid id",
+      milestones: [{ id: "m1", title: "M1", modules: ["sample-http"] }],
+    });
+    expect(invalid.success).toBe(false);
+  });
+
+  it("validates ModuleSchema with all 3 unit types", () => {
+    const valid = ModuleSchema.safeParse({
+      id: "sample-http",
+      title: "HTTP Fundamentals",
+      domain: "web",
+      difficulty: "beginner",
+      estimated_hours: 3,
+      prerequisites: [],
+      pass_thresholds: {
+        pretest_skip_score: 80,
+        posttest_pass_score: 80,
+      },
+      units: [
+        {
+          id: "lesson-1-http",
+          type: "feynman",
+          file: "lessons/01-http.md",
+          feynman_prompt: "Explain TCP framing.",
+        },
+        {
+          id: "lab-0-raw-http",
+          type: "lab",
+          level: "under_the_hood",
+          lab_runtime: "web",
+          title: "Raw HTTP Parser",
+        },
+        {
+          id: "capstone-http",
+          type: "capstone",
+          lab_runtime: "web",
+          title: "HTTP Echo Server",
+          grill_me_focus: ["Why handle partial chunks?"],
+        },
+      ],
+    });
+    expect(valid.success).toBe(true);
+  });
+
+  it("rejects out-of-range pass thresholds", () => {
+    const invalid = ModuleSchema.safeParse({
+      id: "sample-http",
+      title: "HTTP",
+      domain: "web",
+      difficulty: "beginner",
+      estimated_hours: 2,
+      pass_thresholds: { pretest_skip_score: 120, posttest_pass_score: 80 },
+      units: [
+        {
+          id: "lesson-1",
+          type: "feynman",
+          file: "lessons/01.md",
+          feynman_prompt: "Explain",
+        },
+      ],
+    });
+    expect(invalid.success).toBe(false);
+  });
+
+  it("validates CapstoneRubricSchema and StepThroughBlockSchema", () => {
+    expect(
+      CapstoneRubricSchema.safeParse({
+        module_id: "sample-http",
+        pass_criteria: ["Handles partial frames"],
+        grill_me_questions: ["Why use Content-Length?"],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      StepThroughBlockSchema.safeParse({
+        title: "HTTP Request Framing",
+        steps: [
+          {
+            label: "1. Buffer Chunk",
+            state: "buf = 'GET / HTTP/1.1\\r\\n'",
+            note: "Header terminator not received yet.",
+          },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe("Assessment Schemas", () => {
+  it("validates all 4 interactive question kinds inside AssessmentFileSchema", () => {
+    const result = AssessmentFileSchema.safeParse({
+      module_id: "sample-http",
+      test_type: "pretest",
+      questions: [
+        {
+          id: "q1",
+          kind: "spot_the_bug",
+          prompt: "Find the framing bug",
+          language: "javascript",
+          code: "const parts = chunk.toString().split('\\n');\nconst [method, path] = parts[0].split(' ');",
+          correct_lines: [1],
+          explanation: "HTTP uses CRLF and a chunk may be incomplete.",
+        },
+        {
+          id: "q2",
+          kind: "parsons_order",
+          prompt: "Order the HTTP parsing steps",
+          items: [
+            { id: "a", text: "Find CRLFCRLF terminator" },
+            { id: "b", text: "Parse request line" },
+            { id: "c", text: "Read Content-Length bytes" },
+          ],
+          correct_order: ["a", "b", "c"],
+          explanation: "Headers must finish before body length is known.",
+        },
+        {
+          id: "q3",
+          kind: "config_fix",
+          prompt: "Complete the HTTP/1.1 header terminator check",
+          template_with_blank: "const idx = buffer.indexOf(____);",
+          accepted_patterns: ["^['\"]\\\\r\\\\n\\\\r\\\\n['\"]$"],
+          explanation: "HTTP headers end with double CRLF.",
+        },
+        {
+          id: "q4",
+          kind: "scenario_choice",
+          prompt: "What happens if a POST omits Content-Length and Transfer-Encoding?",
+          options: [
+            { id: "opt-a", text: "Server assumes zero-length body or rejects with 411" },
+            { id: "opt-b", text: "Server reads forever until process crashes" },
+          ],
+          correct_option_id: "opt-a",
+          explanation: "RFC 9112 requires framing headers for request bodies.",
+        },
+      ],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects out-of-range spot_the_bug line numbers", () => {
+    const res = AssessmentQuestionSchema.safeParse({
+      id: "q1",
+      kind: "spot_the_bug",
+      prompt: "Find bug",
+      language: "js",
+      code: "line1\nline2",
+      correct_lines: [3],
+      explanation: "Invalid line 3",
+    });
+    expect(res.success).toBe(false);
+  });
+
+  it("rejects mismatched parsons_order IDs", () => {
+    const res = AssessmentQuestionSchema.safeParse({
+      id: "q2",
+      kind: "parsons_order",
+      prompt: "Order steps",
+      items: [
+        { id: "a", text: "A" },
+        { id: "b", text: "B" },
+      ],
+      correct_order: ["a", "c"],
+      explanation: "Bad ID",
+    });
+    expect(res.success).toBe(false);
+  });
+
+  it("rejects invalid regex in config_fix accepted_patterns", () => {
+    const res = AssessmentQuestionSchema.safeParse({
+      id: "q3",
+      kind: "config_fix",
+      prompt: "Fix regex",
+      template_with_blank: "x = ____",
+      accepted_patterns: ["[unclosed"],
+      explanation: "Broken regex",
+    });
+    expect(res.success).toBe(false);
+  });
+
+  it("rejects unknown correct_option_id in scenario_choice", () => {
+    const res = AssessmentQuestionSchema.safeParse({
+      id: "q4",
+      kind: "scenario_choice",
+      prompt: "Pick",
+      options: [
+        { id: "a", text: "A" },
+        { id: "b", text: "B" },
+      ],
+      correct_option_id: "z",
+      explanation: "Missing option",
+    });
+    expect(res.success).toBe(false);
+  });
+
+  it("rejects duplicate question IDs in AssessmentFileSchema", () => {
+    const res = AssessmentFileSchema.safeParse({
+      module_id: "sample-http",
+      test_type: "posttest",
+      questions: [
+        {
+          id: "dup",
+          kind: "scenario_choice",
+          prompt: "Q1",
+          options: [
+            { id: "a", text: "A" },
+            { id: "b", text: "B" },
+          ],
+          correct_option_id: "a",
+          explanation: "Exp",
+        },
+        {
+          id: "dup",
+          kind: "scenario_choice",
+          prompt: "Q2",
+          options: [
+            { id: "a", text: "A" },
+            { id: "b", text: "B" },
+          ],
+          correct_option_id: "b",
+          explanation: "Exp",
+        },
+      ],
+    });
+    expect(res.success).toBe(false);
+  });
+});
+
+describe("API Payload Schemas", () => {
+  it("validates PathProgressResponseSchema", () => {
+    const res = PathProgressResponseSchema.safeParse({
+      pathId: "sample",
+      title: "Sample Path",
+      percentDone: 30,
+      percentRemaining: 70,
+      milestones: [
+        {
+          milestoneId: "m1-http",
+          title: "Milestone 1",
+          percentDone: 30,
+          completedModules: 0,
+          totalModules: 1,
+        },
+      ],
+      remaining: {
+        modules: 1,
+        feynmanGates: 0,
+        labs: 1,
+        posttests: 1,
+        capstones: 1,
+      },
+      skillMap: [
+        {
+          moduleId: "sample-http",
+          title: "HTTP",
+          domain: "web",
+          state: "in_progress",
+          percentDone: 30,
+          prerequisites: [],
+        },
+      ],
+    });
+    expect(res.success).toBe(true);
+  });
+
+  it("validates SubmitAssessmentRequestSchema, ChatMessageRequestSchema, Webhook, and ML Report", () => {
+    expect(
+      SubmitAssessmentRequestSchema.safeParse({
+        moduleId: "sample-http",
+        testType: "pretest",
+        answers: [
+          { questionId: "q1", kind: "spot_the_bug", selectedLines: [1] },
+          { questionId: "q2", kind: "parsons_order", orderedIds: ["a", "b"] },
+          { questionId: "q3", kind: "config_fix", value: "'\\r\\n\\r\\n'" },
+          { questionId: "q4", kind: "scenario_choice", selectedOptionId: "opt-a" },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      ChatMessageRequestSchema.safeParse({
+        moduleId: "sample-http",
+        unitId: "lab-0-raw-http-parser",
+        mode: "tutor",
+        message: "Why does my header parser fail?",
+        requestedHintLevel: 2,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      GitHubGradeWebhookPayloadSchema.safeParse({
+        module_id: "sample-http",
+        unit_id: "lab-0-raw-http-parser",
+        status: "passed",
+        commit_sha: "abc1234",
+        log_tail: "ALL TESTS PASSED",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      GitHubGradeWebhookPayloadSchema.safeParse({
+        module_id: "sample-http",
+        unit_id: "lab-0-raw-http-parser",
+        status: "passed",
+        commit_sha: "not-a-sha!",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      MlLabReportPayloadSchema.safeParse({
+        module_id: "ml-gradient-descent",
+        unit_id: "lab-1-gd",
+        metrics: { f1: 0.86, rmse: 0.14 },
+        split_meta: {
+          train_rows: 800,
+          val_rows: 200,
+          scaler_fit_on_train_only: true,
+          no_target_leakage: true,
+        },
+      }).success,
+    ).toBe(true);
+  });
+});

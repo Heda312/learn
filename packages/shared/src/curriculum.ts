@@ -1,0 +1,95 @@
+import { z } from "zod";
+import {
+  DifficultySchema,
+  DomainSchema,
+  KebabIdSchema,
+  LabLevelSchema,
+} from "./domain.js";
+
+export const MilestoneSchema = z.object({
+  id: KebabIdSchema,
+  title: z.string().min(1),
+  modules: z.array(KebabIdSchema).min(1),
+});
+
+export const LearningPathSchema = z.object({
+  id: KebabIdSchema,
+  title: z.string().min(1),
+  description: z.string().min(1),
+  milestones: z.array(MilestoneSchema).min(1),
+});
+
+export const FeynmanUnitSchema = z.object({
+  id: KebabIdSchema,
+  type: z.literal("feynman"),
+  title: z.string().min(1).optional(),
+  file: z.string().min(1),
+  feynman_prompt: z.string().min(1),
+});
+
+export const LabUnitSchema = z.object({
+  id: KebabIdSchema,
+  type: z.literal("lab"),
+  level: LabLevelSchema,
+  lab_runtime: DomainSchema,
+  title: z.string().min(1),
+});
+
+export const CapstoneUnitSchema = z.object({
+  id: KebabIdSchema,
+  type: z.literal("capstone"),
+  lab_runtime: DomainSchema,
+  title: z.string().min(1),
+  grill_me_focus: z.array(z.string().min(1)).min(1).optional(),
+});
+
+export const ModuleUnitSchema = z.discriminatedUnion("type", [
+  FeynmanUnitSchema,
+  LabUnitSchema,
+  CapstoneUnitSchema,
+]);
+
+export const PassThresholdsSchema = z.object({
+  pretest_skip_score: z.number().min(0).max(100),
+  posttest_pass_score: z.number().min(0).max(100),
+});
+
+export const ModuleSchema = z.object({
+  id: KebabIdSchema,
+  title: z.string().min(1),
+  domain: DomainSchema,
+  difficulty: DifficultySchema,
+  estimated_hours: z.number().positive(),
+  prerequisites: z.array(KebabIdSchema).default([]),
+  pass_thresholds: PassThresholdsSchema,
+  units: z.array(ModuleUnitSchema).min(1),
+});
+
+export const CapstoneRubricSchema = z.object({
+  module_id: KebabIdSchema,
+  pass_criteria: z.array(z.string().min(1)).min(1),
+  grill_me_questions: z.array(z.string().min(1)).min(1),
+});
+
+export const StepThroughStepSchema = z.object({
+  label: z.string().min(1),
+  state: z.string().min(1),
+  note: z.string().min(1),
+});
+
+export const StepThroughBlockSchema = z.object({
+  title: z.string().min(1),
+  steps: z.array(StepThroughStepSchema).min(1),
+});
+
+export type Milestone = z.infer<typeof MilestoneSchema>;
+export type LearningPath = z.infer<typeof LearningPathSchema>;
+export type FeynmanUnit = z.infer<typeof FeynmanUnitSchema>;
+export type LabUnit = z.infer<typeof LabUnitSchema>;
+export type CapstoneUnit = z.infer<typeof CapstoneUnitSchema>;
+export type ModuleUnit = z.infer<typeof ModuleUnitSchema>;
+export type PassThresholds = z.infer<typeof PassThresholdsSchema>;
+export type ModuleConfig = z.infer<typeof ModuleSchema>;
+export type CapstoneRubric = z.infer<typeof CapstoneRubricSchema>;
+export type StepThroughStep = z.infer<typeof StepThroughStepSchema>;
+export type StepThroughBlock = z.infer<typeof StepThroughBlockSchema>;

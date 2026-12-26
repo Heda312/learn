@@ -1,0 +1,27 @@
+id: sample-http
+title: "HTTP Request/Response & Socket Framing"
+domain: web
+difficulty: beginner
+estimated_hours: 3
+prerequisites: []
+pass_thresholds:
+  pretest_skip_score: 80
+  posttest_pass_score: 80
+units:
+  - id: lesson-1-http-framing
+    type: feynman
+    title: "HTTP/1.1 Framing Over TCP Byte Streams"
+    file: lessons/01-http-framing.md
+    feynman_prompt: "Explain in 2-3 sentences why an HTTP server reading from a TCP socket cannot assume a single data chunk contains one complete HTTP request."
+  - id: lab-0-raw-http-parser
+    type: lab
+    level: under_the_hood
+    lab_runtime: web
+    title: "Lab 0: Raw HTTP/1.1 Request Parser"
+  - id: capstone-framing-safe-server
+    type: capstone
+    lab_runtime: web
+    title: "Mini Capstone: Framing-Safe HTTP Health & Echo Server"
+    grill_me_focus:
+      - "Why must Content-Length be measured in UTF-8 bytes rather than JavaScript string length?"
+      - "How does your parser prevent an oversized header without CRLFCRLF from exhausting memory?"

@@ -3,17 +3,17 @@
 > **Rule for AI Agents:** Read this file at the start of every session. Only work on the active unchecked phase. At the end of a phase, update the checkboxes and append a concise entry under **Session Handoff Notes** (files added, deviations, known quirks).
 
 ## Phase 0: Repository Setup (Manual)
-- [ ] `git init` repository `learnforge`
-- [ ] Add `AGENTS.md`, `CURRICULUM_SPEC.md`, `docs/BLUEPRINT.md`, `PROGRESS.md`
-- [ ] Initial commit
+- [x] `git init` repository `learnforge`
+- [x] Add `AGENTS.md`, `CURRICULUM_SPEC.md`, `docs/BLUEPRINT.md`, `PROGRESS.md`
+- [x] Initial commit
 
 ## Phase 1: Monorepo, Shared Contracts, DB Schema & Validator
-- [ ] Initialize `pnpm` workspace + strict `tsconfig.base.json`
-- [ ] `packages/shared`: Zod schemas (WS, module YAML, path YAML, 4 assessment kinds, API payloads)
-- [ ] `packages/validator`: `pnpm validate:curriculum` CLI
-- [ ] `apps/server/src/db/`: Drizzle ORM + 6 SQLite tables (WAL mode)
-- [ ] Seed 1 dummy module (`curriculum/modules/sample-http`) + 1 sample path
-- [ ] **Gate:** `pnpm -r build` passes, `pnpm validate:curriculum` passes, Zod unit tests pass
+- [x] Initialize `pnpm` workspace + strict `tsconfig.base.json`
+- [x] `packages/shared`: Zod schemas (WS, module YAML, path YAML, 4 assessment kinds, API payloads)
+- [x] `packages/validator`: `pnpm validate:curriculum` CLI
+- [x] `apps/server/src/db/`: Drizzle ORM + 6 SQLite tables (WAL mode)
+- [x] Seed 1 dummy module (`curriculum/modules/sample-http`) + 1 sample path
+- [x] **Gate:** `pnpm -r build` passes, `pnpm validate:curriculum` passes, Zod unit tests pass
 
 ## Phase 2A: Backend Core API (No WS / No LLM)
 - [ ] Fastify server setup + static `APP_AUTH_TOKEN` auth (cookie + Bearer) + `/api/health`
@@ -63,4 +63,10 @@
 
 ## Session Handoff Notes
 *(Agents: append a 3–5 bullet summary after completing each phase)*
-- **Phase 0:** Pending initial setup.
+- **Phase 0:** Completed in commit `629c789` (`AGENTS.md`, `CURRICULUM_SPEC.md`, `docs/BLUEPRINT.md`, `PROGRESS.md`).
+- **Phase 1:**
+  - Initialized `pnpm` workspace monorepo (`pnpm-workspace.yaml`, `tsconfig.base.json` with `strict: true` + `NodeNext` ESM, root `package.json`, `.gitignore`); removed accidental empty `learnforge/` folder.
+  - Built `@learnforge/shared` (`packages/shared/src/{domain,ws,curriculum,assessment,api,index}.ts`) with Zod v3 schemas for all 8 WS messages, learning path/module YAML, capstone rubrics, step-through blocks, all 4 assessment kinds (with cross-field validation), and REST/webhook/ML-report payloads (15 Vitest tests passing).
+  - Built `@learnforge/validator` (`packages/validator/src/{validate,cli}.ts`) wired to `pnpm validate:curriculum` validating schemas, `tests/grade.sh` & rubric existence, lesson `step-through` blocks, path traversal safety, orphan modules, and prerequisite cycles (7 Vitest tests passing).
+  - Created Drizzle ORM SQLite schema for all 6 Section 4 tables (`apps/server/src/db/{schema,index}.ts`) with `WAL` mode, `foreign_keys = ON`, and idempotent DDL initialization (2 Vitest tests verifying WAL, CRUD, PKs, defaults, and FK cascade). **Quirk:** `better-sqlite3@13.2.0` ships bundled N-API prebuilds (`prebuilds/*.node`) and is listed under `ignoredBuiltDependencies` in `pnpm-workspace.yaml` so `pnpm install` does not trigger unnecessary `node-gyp` builds on Windows.
+  - Seeded `curriculum/paths/sample.yaml` (`id: sample`, ready for Phase 2A `/api/paths/sample/progress`) and `curriculum/modules/sample-http/` (lesson, 4-kind pre/post-tests, `lab-0`, capstone rubric, and `tests/grade.sh`). No server routes, React UI, or VS Code extension files were added.
