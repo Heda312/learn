@@ -45,14 +45,14 @@ function SnapshotSummaryCard({ snapshot }: { snapshot: SnapshotPayload }) {
   ).length;
 
   return (
-    <div className="mt-2 rounded-md border border-slate-700/80 bg-slate-950/85 p-2.5 text-[11px] font-mono space-y-1.5">
-      <div className="flex items-center justify-between gap-2 text-sky-300">
+    <div className="mt-2 voxel-console p-2.5 text-[11px] space-y-1.5">
+      <div className="flex items-center justify-between gap-2 text-voxel-green-mint">
         <span className="inline-flex items-center gap-1.5 truncate">
           <Code2 className="h-3 w-3 shrink-0" />
           {snapshot.file ?? t.tutor.snapshotNoFile}
           {snapshot.cursorLine !== null ? `:${snapshot.cursorLine}` : ""}
         </span>
-        <span className="text-[10px] text-slate-400 shrink-0">
+        <span className="text-[10px] text-console-muted shrink-0">
           {snapshot.codeSlice
             ? `L${snapshot.codeSlice.startLine}–L${snapshot.codeSlice.endLine}`
             : t.tutor.snapshotNoSlice}
@@ -60,19 +60,19 @@ function SnapshotSummaryCard({ snapshot }: { snapshot: SnapshotPayload }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-[10px]">
-        <span className={errorCount > 0 ? "text-rose-300" : "text-slate-400"}>
+        <span className={errorCount > 0 ? "text-[#FF957D]" : "text-console-muted"}>
           {t.tutor.snapshotErrors(errorCount)}
         </span>
-        <span className="text-slate-600">&bull;</span>
+        <span className="text-console-muted/60">&bull;</span>
         <span
-          className={warningCount > 0 ? "text-amber-300" : "text-slate-400"}
+          className={warningCount > 0 ? "text-[#FFD17A]" : "text-console-muted"}
         >
           {t.tutor.snapshotWarnings(warningCount)}
         </span>
         {snapshot.lastTerminalLog.trim().length > 0 && (
           <>
-            <span className="text-slate-600">&bull;</span>
-            <span className="text-emerald-300">
+            <span className="text-console-muted/60">&bull;</span>
+            <span className="text-voxel-green-mint">
               {t.tutor.snapshotTerminalAttached}
             </span>
           </>
@@ -83,7 +83,7 @@ function SnapshotSummaryCard({ snapshot }: { snapshot: SnapshotPayload }) {
         <div
           key={`${diag.line}-${idx}`}
           className={`text-[10px] truncate ${
-            diag.severity === "error" ? "text-rose-300" : "text-amber-200"
+            diag.severity === "error" ? "text-[#FF957D]" : "text-[#FFD17A]"
           }`}
         >
           [{diag.severity} L{diag.line} {diag.source}] {diag.message}
@@ -144,6 +144,17 @@ export function ChatTutorDrawer() {
 
     setMessages((prev) => [...prev, userEntry, assistantEntry]);
   }, [lastAskFromEditor, t.tutor]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeTutorDrawer();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [drawerOpen, closeTutorDrawer]);
 
   if (!drawerOpen) {
     return null;
@@ -223,23 +234,25 @@ export function ChatTutorDrawer() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex justify-end backdrop-blur-sm"
+      style={{ backgroundColor: "var(--scrim)" }}
       role="dialog"
       aria-modal="true"
       aria-label={t.tutor.drawerAria}
     >
       <div className="flex-1" onClick={closeTutorDrawer} aria-hidden="true" />
-      <aside className="w-full max-w-md bg-slate-900 border-l border-slate-800 flex flex-col h-full shadow-2xl">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+      <aside className="w-full max-w-md bg-surface border-l-[1.5px] border-border-voxel flex flex-col h-full shadow-voxel-lg">
+        {/* Drawer Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b-[1.5px] border-border-voxel bg-surface-subtle">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 rounded-control bg-voxel-green border-[1.5px] border-voxel-green-deep shadow-[0_2px_0_var(--green-deep)] flex items-center justify-center text-[#FFFDF9] shrink-0">
               <Bot className="h-4 w-4" />
             </div>
-            <div>
-              <h2 className="text-sm font-semibold text-slate-100">
+            <div className="min-w-0">
+              <h2 className="font-heading text-base font-extrabold text-ink-primary leading-tight">
                 {t.tutor.title}
               </h2>
-              <p className="text-[11px] text-slate-400 font-mono">
+              <p className="text-[11px] text-ink-secondary font-metric truncate">
                 {drawerContext.moduleId
                   ? `${drawerContext.moduleId}${drawerContext.unitId ? ` / ${drawerContext.unitId}` : ""}`
                   : t.tutor.generalContext}
@@ -250,7 +263,7 @@ export function ChatTutorDrawer() {
             type="button"
             onClick={closeTutorDrawer}
             aria-label={t.tutor.closeAria}
-            className="rounded-md p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-800"
+            className="voxel-btn-secondary p-1.5"
           >
             <X className="h-4 w-4" />
           </button>
@@ -258,20 +271,20 @@ export function ChatTutorDrawer() {
 
         {/* Live VS Code Pull-on-Ask Status Strip */}
         <div
-          className={`px-5 py-2.5 text-xs flex items-center justify-between gap-2 border-b border-slate-800 ${
+          className={`px-5 py-2.5 text-xs flex items-center justify-between gap-2 border-b-[1.5px] border-border-voxel ${
             vsCodeConnected
-              ? "bg-emerald-500/10 text-emerald-300"
-              : "bg-slate-950/70 text-slate-400"
+              ? "bg-voxel-green-tint text-voxel-green-text"
+              : "bg-surface-muted/60 text-ink-secondary"
           }`}
         >
           <span
-            className="inline-flex items-center gap-2 font-medium truncate"
+            className="inline-flex items-center gap-2 font-semibold truncate"
             title={workspacePath ?? undefined}
           >
             {vsCodeConnected ? (
-              <Wifi className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+              <Wifi className="h-3.5 w-3.5 text-voxel-green shrink-0" />
             ) : (
-              <WifiOff className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              <WifiOff className="h-3.5 w-3.5 text-sunny-amber shrink-0" />
             )}
             <span className="truncate">
               {vsCodeConnected
@@ -279,29 +292,32 @@ export function ChatTutorDrawer() {
                 : t.tutor.statusOffline}
             </span>
           </span>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400 shrink-0">
+          <span className="font-metric text-[10px] font-bold uppercase tracking-wider shrink-0">
             {t.tutor.shortcutReady}
           </span>
         </div>
 
-        {/* Mode Selector */}
-        <div className="px-5 py-3 border-b border-slate-800 space-y-3">
+        {/* Mode Selector & Hint Ladder */}
+        <div className="px-5 py-3.5 border-b-[1.5px] border-border-voxel space-y-3 bg-surface">
           <div className="grid grid-cols-3 gap-1.5">
             {MODE_ORDER.map((modeId) => {
               const opt = t.tutor.modes[modeId];
+              const active = drawerMode === modeId;
               return (
                 <button
                   key={modeId}
                   type="button"
                   onClick={() => setDrawerMode(modeId)}
-                  className={`rounded-lg px-2.5 py-2 text-left border transition-colors ${
-                    drawerMode === modeId
-                      ? "border-sky-500/60 bg-sky-500/15 text-sky-200"
-                      : "border-slate-800 bg-slate-950/60 text-slate-400 hover:text-slate-200 hover:border-slate-700"
+                  className={`rounded-control px-2.5 py-2 text-left border-[1.5px] transition-all ${
+                    active
+                      ? "border-voxel-green-border bg-voxel-green-tint text-voxel-green-text shadow-[0_2px_0_var(--green-border)]"
+                      : "border-border-voxel bg-surface-subtle text-ink-secondary hover:text-ink-primary hover:bg-surface-muted"
                   }`}
                 >
-                  <div className="text-xs font-medium">{opt.label}</div>
-                  <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                  <div className="font-heading text-xs font-extrabold">
+                    {opt.label}
+                  </div>
+                  <div className="text-[10px] text-ink-muted truncate mt-0.5">
                     {opt.subtitle}
                   </div>
                 </button>
@@ -312,25 +328,26 @@ export function ChatTutorDrawer() {
           {drawerMode === "tutor" && (
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                <span className="text-[11px] font-heading font-extrabold uppercase tracking-wider text-ink-secondary">
                   {t.tutor.hintLadder}
                 </span>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-ink-secondary">
                   {t.tutor.hintLevels[hintLevel].desc}
                 </span>
               </div>
               <div className="grid grid-cols-4 gap-1.5">
                 {HINT_LEVEL_ORDER.map((level) => {
                   const item = t.tutor.hintLevels[level];
+                  const active = hintLevel === level;
                   return (
                     <button
                       key={level}
                       type="button"
                       onClick={() => setHintLevel(level)}
-                      className={`rounded-md py-1 text-xs font-mono border transition-colors ${
-                        hintLevel === level
-                          ? "border-amber-400/60 bg-amber-500/15 text-amber-200"
-                          : "border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700"
+                      className={`rounded-control py-1 text-xs font-metric font-bold border-[1.5px] transition-all ${
+                        active
+                          ? "border-sunny-amber-deep bg-sunny-amber text-[#2C2119] shadow-[0_2px_0_var(--sunny-amber-deep)]"
+                          : "border-border-voxel bg-surface-subtle text-ink-secondary hover:text-ink-primary hover:bg-surface-muted"
                       }`}
                     >
                       {item.label}
@@ -339,12 +356,12 @@ export function ChatTutorDrawer() {
                 })}
               </div>
               {hintLevel === 4 && (
-                <label className="mt-2 flex items-center gap-2 text-xs text-amber-300 cursor-pointer">
+                <label className="mt-2.5 flex items-center gap-2 text-xs font-medium text-sunny-amber-text cursor-pointer">
                   <input
                     type="checkbox"
                     checked={confirmFullSolution}
                     onChange={(e) => setConfirmFullSolution(e.target.checked)}
-                    className="rounded border-slate-700 bg-slate-950 text-amber-500 focus:ring-amber-500"
+                    className="rounded border-border-voxel accent-[var(--sunny-amber)]"
                   />
                   {t.tutor.confirmL4}
                 </label>
@@ -354,17 +371,19 @@ export function ChatTutorDrawer() {
         </div>
 
         {/* Message List */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-          <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5 text-xs text-slate-300 space-y-2">
-            <div className="flex items-center gap-2 text-sky-300 font-medium">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 voxel-canvas-bg">
+          <div className="rounded-control border-[1.5px] border-cube-blue-border bg-cube-blue-tint p-3.5 text-xs text-ink-primary space-y-1.5 shadow-[0_2px_0_var(--cube-blue-border)]">
+            <div className="flex items-center gap-2 text-cube-blue-text font-heading font-extrabold">
               <Info className="h-3.5 w-3.5" />
               {t.tutor.bridgeBannerTitle}
             </div>
-            <p className="text-slate-400 leading-relaxed">
+            <p className="text-ink-secondary leading-relaxed">
               {t.tutor.bridgeBannerBeforeShortcut}{" "}
-              <code className="font-mono text-slate-200">Alt+A</code>{" "}
+              <code className="rounded-badge border border-border-voxel bg-surface px-1 py-0.5 font-mono text-[11px] font-bold text-ink-primary">
+                Alt+A
+              </code>{" "}
               {t.tutor.bridgeBannerBetween}{" "}
-              <strong className="text-slate-200">
+              <strong className="text-ink-primary font-bold">
                 {t.tutor.bridgeBannerPhase4}
               </strong>
               {t.tutor.bridgeBannerAfter}
@@ -374,16 +393,16 @@ export function ChatTutorDrawer() {
           {messages.map((msg) => (
             <div
               key={msg.id}
-              className={`rounded-lg p-3 text-xs leading-relaxed ${
+              className={`rounded-control p-3 text-xs leading-relaxed border-[1.5px] ${
                 msg.role === "user"
-                  ? "bg-sky-500/15 border border-sky-500/30 text-sky-100 ml-6"
-                  : "bg-slate-800/70 border border-slate-700/80 text-slate-200 mr-4"
+                  ? "bg-voxel-green-tint border-voxel-green-border text-ink-primary shadow-[0_2px_0_var(--green-border)] ml-6"
+                  : "bg-surface border-border-voxel text-ink-primary shadow-[0_2px_0_var(--shadow-voxel)] mr-4"
               }`}
             >
-              <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 mb-1">
+              <div className="flex items-center justify-between text-[10px] font-heading font-extrabold uppercase tracking-wider text-ink-secondary mb-1">
                 <span className="inline-flex items-center gap-1">
                   {msg.role === "assistant" && (
-                    <Sparkles className="h-3 w-3 text-sky-400" />
+                    <Sparkles className="h-3 w-3 text-voxel-green" />
                   )}
                   {msg.role === "user"
                     ? msg.source === "editor"
@@ -391,7 +410,7 @@ export function ChatTutorDrawer() {
                       : t.tutor.senderYou
                     : t.tutor.senderTutor(msg.mode)}
                 </span>
-                <span className="font-mono">L{msg.hintLevel}</span>
+                <span className="font-metric">L{msg.hintLevel}</span>
               </div>
               <p className="whitespace-pre-wrap">{msg.content}</p>
               {msg.snapshot && <SnapshotSummaryCard snapshot={msg.snapshot} />}
@@ -402,18 +421,20 @@ export function ChatTutorDrawer() {
         {/* Input Form */}
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="p-4 border-t border-slate-800 bg-slate-950/60 space-y-2"
+          className="p-4 border-t-[1.5px] border-border-voxel bg-surface space-y-2"
         >
           {hintLevel === 4 &&
             !confirmFullSolution &&
             drawerMode === "tutor" && (
-              <div className="flex items-center gap-1.5 text-[11px] text-amber-300">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-sunny-amber-text">
                 <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
                 {t.tutor.l4Warning}
               </div>
             )}
           <div className="flex gap-2">
             <input
+              id="tutor-chat-input"
+              name="message"
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -422,7 +443,7 @@ export function ChatTutorDrawer() {
                   ? t.tutor.inputPlaceholderGrill
                   : t.tutor.inputPlaceholderDefault
               }
-              className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+              className="voxel-input flex-1 text-xs"
             />
             <button
               type="submit"
@@ -433,7 +454,7 @@ export function ChatTutorDrawer() {
                   hintLevel === 4 &&
                   !confirmFullSolution)
               }
-              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-2 text-xs font-medium text-slate-950 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="voxel-btn-primary px-3.5 py-2 text-xs shrink-0"
             >
               {submitting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

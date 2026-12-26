@@ -21,6 +21,8 @@ import { resolveDefaultCurriculumDir } from "../curriculum/loader.js";
 import { DEFAULT_WS_REQUEST_TIMEOUT_MS, WsHub } from "../ws/hub.js";
 
 const TEST_TOKEN = "phase3-ws-secret-token";
+const TEST_USERNAME = "admin";
+const TEST_PASSWORD = "Phase3Password123!";
 const cleanups: Array<{
   app: FastifyInstance;
   tmpDir: string;
@@ -39,6 +41,8 @@ async function startLiveTestServer(options?: {
   const dbPath = path.join(tmpDir, "learnforge.db");
   const app = await buildApp({
     authToken: TEST_TOKEN,
+    authUsername: TEST_USERNAME,
+    authPassword: TEST_PASSWORD,
     dbPath,
     curriculumDir: resolveDefaultCurriculumDir(),
     runGitPullOnSync: false,
@@ -187,20 +191,34 @@ describe("Fastify WebSocket Hub & REST/WS Bridge (Phase 3)", () => {
         authorization: "Bearer wrong-token",
       }),
     ).toBe(401);
+    // Obtain signed session cookie via username/password login
+    const loginRes = await fetch(`${httpBaseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        username: TEST_USERNAME,
+        password: TEST_PASSWORD,
+      }),
+    });
+    expect(loginRes.status).toBe(200);
+    const rawSetCookie = loginRes.headers.get("set-cookie") ?? "";
+    const sessionCookiePair = rawSetCookie.split(";")[0] ?? "";
+    expect(sessionCookiePair).toContain("learnforge_token=lf1.");
+
     // Cookie-only MUST be rejected on /ws (strictly Bearer for VS Code WS)
     expect(
       await expectWsRejected(`${wsBaseUrl}/ws`, {
-        cookie: `learnforge_token=${TEST_TOKEN}`,
+        cookie: sessionCookiePair,
       }),
     ).toBe(401);
 
     // /ws/ui rejects unauthenticated
     expect(await expectWsRejected(`${wsBaseUrl}/ws/ui`, {})).toBe(401);
 
-    // /ws/ui accepts cookie auth and emits initial WS_STATUS (connected: false)
+    // /ws/ui accepts signed session cookie and emits initial WS_STATUS (connected: false)
     const uiWs = await openWs(
       `${wsBaseUrl}/ws/ui`,
-      { cookie: `learnforge_token=${TEST_TOKEN}` },
+      { cookie: sessionCookiePair },
       sockets,
     );
     const initialStatus = await waitForNextJson<UiWsMessage>(uiWs, (raw) =>

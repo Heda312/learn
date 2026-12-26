@@ -20,6 +20,11 @@ import {
 } from "../lib/heatmap.js";
 import { buildSkillMapLayout } from "../lib/skillMapLayout.js";
 import { parseStepThroughBlock } from "../lib/stepThrough.js";
+import {
+  getMermaidThemeVariables,
+  getSkillMapThemePalette,
+  resolveInitialTheme,
+} from "../lib/theme.js";
 import { translations } from "../i18n/translations.js";
 
 describe("apps/web pure logic modules", () => {
@@ -261,5 +266,49 @@ describe("apps/web pure logic modules", () => {
     );
     expect(translations.id.common.pageTitle).toContain("Meja Kerja");
     expect(translations.en.common.pageTitle).toContain("Workbench");
+  });
+
+  it("resolves Light/Dark theme modes and exposes matching Warm Tactile Voxel palettes", () => {
+    expect(resolveInitialTheme("dark", false)).toBe("dark");
+    expect(resolveInitialTheme("light", true)).toBe("light");
+    expect(resolveInitialTheme(null, true)).toBe("dark");
+    expect(resolveInitialTheme(undefined, false)).toBe("light");
+    expect(resolveInitialTheme("invalid", true)).toBe("dark");
+
+    const lightMermaid = getMermaidThemeVariables("light");
+    const darkMermaid = getMermaidThemeVariables("dark");
+    expect(lightMermaid.background).toBe("#FFFDF9");
+    expect(lightMermaid.primaryTextColor).toBe("#4A3728");
+    expect(darkMermaid.background).toBe("#1B140F");
+    expect(darkMermaid.primaryTextColor).toBe("#F4EFE6");
+
+    const lightMap = getSkillMapThemePalette("light");
+    const darkMap = getSkillMapThemePalette("dark");
+    expect(lightMap.completedEdgeStroke).toBe("#43B869");
+    expect(darkMap.completedEdgeStroke).toBe("#69E0A3");
+
+    const customLayout = buildSkillMapLayout(
+      [
+        {
+          moduleId: "a",
+          title: "A",
+          domain: "web",
+          state: "passed",
+          percentDone: 100,
+          prerequisites: [],
+        },
+        {
+          moduleId: "b",
+          title: "B",
+          domain: "web",
+          state: "in_progress",
+          percentDone: 20,
+          prerequisites: ["a"],
+        },
+      ],
+      [{ id: "a->b", source: "a", target: "b" }],
+      { completedStroke: lightMap.completedEdgeStroke },
+    );
+    expect(customLayout.edges[0]?.style?.stroke).toBe("#43B869");
   });
 });

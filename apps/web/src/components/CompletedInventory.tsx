@@ -52,25 +52,27 @@ export function CompletedInventory({
   const firstUnlocked = skillMap.find((n) => n.state === "in_progress");
 
   return (
-    <div className="space-y-5">
+    <div className="voxel-card p-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-slate-100">
+          <h2 className="font-heading text-base font-extrabold text-ink-primary">
             {t.inventory.title}
           </h2>
-          <p className="text-xs text-slate-400">{t.inventory.subtitle}</p>
+          <p className="text-xs text-ink-secondary mt-0.5">
+            {t.inventory.subtitle}
+          </p>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {domainFilters.map((item) => (
             <button
               key={item.value}
               type="button"
               onClick={() => setDomainFilter(item.value)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium border transition-colors ${
+              className={`rounded-control px-3 py-1 text-xs font-semibold border-[1.5px] transition-all ${
                 domainFilter === item.value
-                  ? "border-sky-500/60 bg-sky-500/15 text-sky-200"
-                  : "border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200"
+                  ? "border-voxel-green-border bg-voxel-green-tint text-voxel-green-text shadow-[0_2px_0_var(--green-border)]"
+                  : "border-border-voxel bg-surface-subtle text-ink-secondary hover:text-ink-primary hover:bg-surface-muted"
               }`}
             >
               {item.label}
@@ -82,14 +84,18 @@ export function CompletedInventory({
       {completedModules.length === 0 &&
       partialModules.length === 0 &&
       timeline.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-8 text-center space-y-3">
-          <p className="text-sm text-slate-300">{t.inventory.emptyTitle}</p>
-          <p className="text-xs text-slate-500">{t.inventory.emptyDesc}</p>
+        <div className="rounded-control border-[1.5px] border-dashed border-border-voxel bg-surface-subtle p-8 text-center space-y-3">
+          <p className="text-sm font-semibold text-ink-primary">
+            {t.inventory.emptyTitle}
+          </p>
+          <p className="text-xs text-ink-secondary max-w-md mx-auto">
+            {t.inventory.emptyDesc}
+          </p>
           {firstUnlocked && (
             <div className="pt-1">
               <Link
                 to={`/modules/${encodeURIComponent(firstUnlocked.moduleId)}`}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-2 text-xs font-medium text-slate-950 hover:bg-sky-400"
+                className="voxel-btn-primary px-4 py-2 text-xs"
               >
                 {t.inventory.startModule(firstUnlocked.title)}
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -101,7 +107,7 @@ export function CompletedInventory({
         <div className="space-y-5">
           {completedModules.length > 0 && (
             <div className="space-y-2.5">
-              <h3 className="text-xs font-medium uppercase tracking-wider text-emerald-400">
+              <h3 className="text-xs font-heading font-extrabold uppercase tracking-wider text-voxel-green-text">
                 {t.inventory.completedHeading(completedModules.length)}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -109,24 +115,24 @@ export function CompletedInventory({
                   <Link
                     key={mod.moduleId}
                     to={`/modules/${encodeURIComponent(mod.moduleId)}`}
-                    className="rounded-xl border border-emerald-500/30 bg-emerald-950/15 p-4 hover:border-emerald-400/60 transition-colors flex items-start justify-between gap-3"
+                    className="rounded-control border-[1.5px] border-voxel-green-border bg-voxel-green-tint/60 p-4 shadow-[0_2px_0_var(--green-border)] hover:-translate-y-0.5 transition-all flex items-start justify-between gap-3"
                   >
-                    <div className="space-y-1">
+                    <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2">
                         {mod.state === "mastered" ? (
-                          <ShieldCheck className="h-4 w-4 text-violet-300" />
+                          <ShieldCheck className="h-4 w-4 text-voxel-violet shrink-0" />
                         ) : (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                          <CheckCircle2 className="h-4 w-4 text-voxel-green shrink-0" />
                         )}
-                        <span className="text-sm font-semibold text-slate-100">
+                        <span className="font-heading text-sm font-extrabold text-ink-primary truncate">
                           {mod.title}
                         </span>
                       </div>
-                      <div className="text-xs font-mono text-slate-400">
+                      <div className="text-xs font-metric text-ink-secondary">
                         {mod.moduleId} &bull; {t.domains.short[mod.domain]}
                       </div>
                     </div>
-                    <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-mono text-emerald-200">
+                    <span className="rounded-badge border border-voxel-green-border bg-surface px-2.5 py-0.5 text-[11px] font-metric font-bold text-voxel-green-text shrink-0">
                       {t.skillStates[mod.state]} ({mod.percentDone}%)
                     </span>
                   </Link>
@@ -137,7 +143,7 @@ export function CompletedInventory({
 
           {partialModules.length > 0 && (
             <div className="space-y-2.5">
-              <h3 className="text-xs font-medium uppercase tracking-wider text-sky-400">
+              <h3 className="text-xs font-heading font-extrabold uppercase tracking-wider text-cube-blue-text">
                 {t.inventory.inProgressHeading(partialModules.length)}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -145,23 +151,23 @@ export function CompletedInventory({
                   <Link
                     key={mod.moduleId}
                     to={`/modules/${encodeURIComponent(mod.moduleId)}`}
-                    className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 hover:border-sky-500/50 transition-colors space-y-2"
+                    className="rounded-control border-[1.5px] border-border-voxel bg-surface-subtle p-4 shadow-[0_2px_0_var(--shadow-voxel)] hover:border-cube-blue transition-all space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-slate-100">
+                      <span className="font-heading text-sm font-extrabold text-ink-primary truncate">
                         {mod.title}
                       </span>
-                      <span className="text-xs font-mono text-sky-300">
+                      <span className="text-xs font-metric font-bold text-cube-blue-text shrink-0">
                         {mod.percentDone}%
                       </span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div className="voxel-progress-track h-2">
                       <div
-                        className="h-full bg-sky-400 rounded-full"
+                        className="h-full bg-cube-blue rounded-full"
                         style={{ width: `${mod.percentDone}%` }}
                       />
                     </div>
-                    <div className="text-[11px] font-mono text-slate-400">
+                    <div className="text-[11px] font-metric text-ink-muted">
                       {mod.moduleId} &bull; {t.domains.short[mod.domain]}
                     </div>
                   </Link>
@@ -171,25 +177,33 @@ export function CompletedInventory({
           )}
 
           {timeline.length > 0 && (
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-400">
-                <Clock className="h-3.5 w-3.5" />
+            <div className="rounded-control border-[1.5px] border-border-voxel bg-surface-subtle p-4 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-heading font-extrabold uppercase tracking-wider text-ink-secondary">
+                <Clock className="h-3.5 w-3.5 text-voxel-green" />
                 {t.inventory.receiptsHeading(timeline.length)}
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[540px] text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-800 text-slate-400 font-mono">
-                      <th className="py-2 pr-4">{t.inventory.colEvent}</th>
-                      <th className="py-2 pr-4">{t.inventory.colModule}</th>
-                      <th className="py-2 pr-4">{t.inventory.colUnit}</th>
-                      <th className="py-2 pr-4">{t.inventory.colDetails}</th>
-                      <th className="py-2 text-right">
+                    <tr className="border-b-[1.5px] border-border-voxel text-ink-secondary font-metric">
+                      <th className="py-2 pr-4 font-bold">
+                        {t.inventory.colEvent}
+                      </th>
+                      <th className="py-2 pr-4 font-bold">
+                        {t.inventory.colModule}
+                      </th>
+                      <th className="py-2 pr-4 font-bold">
+                        {t.inventory.colUnit}
+                      </th>
+                      <th className="py-2 pr-4 font-bold">
+                        {t.inventory.colDetails}
+                      </th>
+                      <th className="py-2 text-right font-bold">
                         {t.inventory.colTimestamp}
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-border-voxel">
                     {timeline.map((ev) => {
                       const scoreVal =
                         ev.meta && typeof ev.meta["score"] === "number"
@@ -202,26 +216,26 @@ export function CompletedInventory({
                             )
                           : null;
                       return (
-                        <tr key={ev.id} className="text-slate-300">
-                          <td className="py-2 pr-4 font-mono text-emerald-300">
+                        <tr key={ev.id} className="text-ink-primary">
+                          <td className="py-2.5 pr-4 font-metric font-semibold text-voxel-green-text">
                             {t.eventLabels[ev.eventType]}
                           </td>
-                          <td className="py-2 pr-4 font-mono">
+                          <td className="py-2.5 pr-4 font-metric">
                             <Link
                               to={`/modules/${encodeURIComponent(ev.moduleId)}`}
-                              className="text-sky-400 hover:underline"
+                              className="text-cube-blue-text font-semibold hover:underline"
                             >
                               {ev.moduleId}
                             </Link>
                           </td>
-                          <td className="py-2 pr-4 font-mono text-slate-400">
+                          <td className="py-2.5 pr-4 font-metric text-ink-secondary">
                             {ev.unitId}
                           </td>
-                          <td className="py-2 pr-4 font-mono text-slate-400">
+                          <td className="py-2.5 pr-4 font-metric text-ink-secondary">
                             {[scoreVal, shaVal].filter(Boolean).join(" • ") ||
                               "—"}
                           </td>
-                          <td className="py-2 text-right font-mono text-slate-500">
+                          <td className="py-2.5 text-right font-metric text-ink-muted">
                             {formatDateTime(ev.createdAt)}
                           </td>
                         </tr>

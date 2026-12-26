@@ -3,6 +3,8 @@ import {
   AuthLoginRequestSchema,
   AuthStatusResponseSchema,
   BridgeSnapshotResponseSchema,
+  ChangePasswordRequestSchema,
+  ChangePasswordResponseSchema,
   CreateMistakeLogRequestSchema,
   CurriculumSyncResponseSchema,
   DEFAULT_LOCALE,
@@ -27,6 +29,8 @@ import {
   type AuthLoginRequest,
   type AuthStatusResponse,
   type BridgeSnapshotResponse,
+  type ChangePasswordRequest,
+  type ChangePasswordResponse,
   type CreateMistakeLogRequest,
   type CurriculumSyncResponse,
   type DeleteMistakeLogResponse,
@@ -175,6 +179,17 @@ export const apiClient = {
   logout(): Promise<AuthStatusResponse> {
     return requestJson("/api/auth/logout", AuthStatusResponseSchema, {
       method: "POST",
+      notifyOnUnauthorized: false,
+    });
+  },
+
+  changePassword(
+    payload: ChangePasswordRequest,
+  ): Promise<ChangePasswordResponse> {
+    const validated = ChangePasswordRequestSchema.parse(payload);
+    return requestJson("/api/auth/change-password", ChangePasswordResponseSchema, {
+      method: "POST",
+      body: validated,
       notifyOnUnauthorized: false,
     });
   },

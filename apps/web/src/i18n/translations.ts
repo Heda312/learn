@@ -24,6 +24,9 @@ export interface TranslationMessages {
     copied: string;
     text: string;
     switchLanguageAria: string;
+    switchThemeAria: string;
+    themeLight: string;
+    themeDark: string;
   };
   domains: {
     all: string;
@@ -43,21 +46,25 @@ export interface TranslationMessages {
   assessmentKinds: Record<PublicAssessmentQuestion["kind"], string>;
   auth: {
     subtitle: string;
-    descriptionPrefix: string;
-    descriptionSuffix: string;
-    tokenLabel: string;
-    tokenPlaceholder: string;
-    showToken: string;
-    hideToken: string;
-    invalidTokenError: string;
+    usernameLabel: string;
+    usernamePlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    showPassword: string;
+    hidePassword: string;
+    invalidCredentialsError: string;
+    rateLimitedError: string;
     unreachableError: string;
     verifying: string;
-    unlockButton: string;
+    signInButton: string;
+    eyebrowBadge: string;
+    securityFooter: string;
   };
   shell: {
     navDashboard: string;
     navWarmup: string;
     navMistakes: string;
+    navSettings: string;
     syncedNotice: (paths: number, modules: number) => string;
     syncFailed: string;
     syncTooltip: string;
@@ -69,6 +76,8 @@ export interface TranslationMessages {
     aiTutor: string;
     lockSession: string;
     lockLabel: string;
+    workbenchBadge: string;
+    navigationHeading: string;
   };
   dashboard: {
     loadingPaths: string;
@@ -316,6 +325,36 @@ export interface TranslationMessages {
     markReviewed: string;
     deleteAria: (id: number) => string;
   };
+  settingsPage: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    passwordSectionTitle: string;
+    passwordSectionDesc: string;
+    ownerAccountLabel: string;
+    currentPasswordLabel: string;
+    currentPasswordPlaceholder: string;
+    newPasswordLabel: string;
+    newPasswordPlaceholder: string;
+    confirmPasswordLabel: string;
+    confirmPasswordPlaceholder: string;
+    minLengthHelper: string;
+    mismatchError: string;
+    minLengthError: string;
+    wrongCurrentError: string;
+    samePasswordError: string;
+    updateFailed: string;
+    updateSuccess: string;
+    updateButton: string;
+    updatingButton: string;
+    appearanceTitle: string;
+    appearanceDesc: string;
+    themeLabel: string;
+    languageLabel: string;
+    sessionTitle: string;
+    sessionDesc: string;
+    signOutButton: string;
+  };
 }
 
 export const translations: Record<Locale, TranslationMessages> = {
@@ -332,6 +371,9 @@ export const translations: Record<Locale, TranslationMessages> = {
       copied: "Disalin",
       text: "teks",
       switchLanguageAria: "Ganti bahasa antarmuka",
+      switchThemeAria: "Ganti mode terang atau gelap",
+      themeLight: "Terang",
+      themeDark: "Gelap",
     },
     domains: {
       all: "Semua Domain",
@@ -387,25 +429,30 @@ export const translations: Record<Locale, TranslationMessages> = {
       scenario_choice: "Pilihan Skenario",
     },
     auth: {
-      subtitle: "Meja Kerja Rekayasa Self-Hosted",
-      descriptionPrefix: "Masukkan token instans Anda",
-      descriptionSuffix:
-        "(atau PIN) untuk memulai sesi terautentikasi melalui cookie HTTP-only.",
-      tokenLabel: "Token Akses / PIN",
-      tokenPlaceholder: "Masukkan token...",
-      showToken: "Tampilkan token",
-      hideToken: "Sembunyikan token",
-      invalidTokenError:
-        "Token atau PIN tidak valid. Periksa APP_AUTH_TOKEN pada server.",
+      subtitle:
+        "Masuk dengan kredensial pemilik untuk mengakses modul, lab, dan progres belajar.",
+      usernameLabel: "Username",
+      usernamePlaceholder: "Masukkan username",
+      passwordLabel: "Password",
+      passwordPlaceholder: "Masukkan password Anda",
+      showPassword: "Tampilkan password",
+      hidePassword: "Sembunyikan password",
+      invalidCredentialsError: "Username atau password tidak sesuai.",
+      rateLimitedError:
+        "Terlalu banyak percobaan login gagal. Coba lagi dalam beberapa menit.",
       unreachableError:
         "Tidak dapat terhubung ke server LearnForge. Pastikan server sedang berjalan.",
       verifying: "Memverifikasi...",
-      unlockButton: "Buka Meja Kerja",
+      signInButton: "Masuk",
+      eyebrowBadge: "LEARNFORGE",
+      securityFooter:
+        "Dilindungi hashing Scrypt, cookie sesi HttpOnly SameSite=Lax, dan pembatasan percobaan login.",
     },
     shell: {
       navDashboard: "Dasbor",
       navWarmup: "Pemanasan 5 Menit",
       navMistakes: "Catatan Kesalahan",
+      navSettings: "Pengaturan",
       syncedNotice: (paths, modules) =>
         `Tersinkronisasi ${paths} jalur, ${modules} modul`,
       syncFailed: "Sinkronisasi kurikulum gagal",
@@ -418,8 +465,10 @@ export const translations: Record<Locale, TranslationMessages> = {
       vscodeOfflineTooltip:
         "Ekstensi VS Code sedang offline. Hubungkan apps/vscode-ext untuk mengaktifkan Pull-on-Ask dan Buka Lab 1-Klik.",
       aiTutor: "Tutor AI",
-      lockSession: "Kunci sesi",
-      lockLabel: "Kunci",
+      lockSession: "Keluar / Kunci sesi",
+      lockLabel: "Keluar",
+      workbenchBadge: "COMMAND CENTER",
+      navigationHeading: "Navigasi",
     },
     dashboard: {
       loadingPaths: "Memuat jalur pembelajaran...",
@@ -721,6 +770,41 @@ export const translations: Record<Locale, TranslationMessages> = {
       markReviewed: "Tandai Ditinjau",
       deleteAria: (id) => `Hapus catatan kesalahan ${id}`,
     },
+    settingsPage: {
+      badge: "Pengaturan Akun & Tampilan",
+      title: "Pengaturan",
+      subtitle:
+        "Kelola kata sandi pemilik, tema antarmuka, bahasa, dan sesi aktif.",
+      passwordSectionTitle: "Ganti Password",
+      passwordSectionDesc:
+        "Password baru disimpan secara aman menggunakan Scrypt di SQLite dan otomatis membatalkan sesi lama di perangkat lain.",
+      ownerAccountLabel: "Akun Pemilik",
+      currentPasswordLabel: "Password Saat Ini",
+      currentPasswordPlaceholder: "Masukkan password saat ini",
+      newPasswordLabel: "Password Baru",
+      newPasswordPlaceholder: "Minimal 8 karakter",
+      confirmPasswordLabel: "Konfirmasi Password Baru",
+      confirmPasswordPlaceholder: "Ulangi password baru",
+      minLengthHelper: "Gunakan minimal 8 karakter yang sulit ditebak.",
+      mismatchError: "Konfirmasi password baru tidak cocok.",
+      minLengthError: "Password baru minimal harus terdiri dari 8 karakter.",
+      wrongCurrentError: "Password saat ini tidak sesuai.",
+      samePasswordError: "Password baru harus berbeda dari password saat ini.",
+      updateFailed: "Gagal memperbarui password.",
+      updateSuccess:
+        "Password berhasil diperbarui. Sesi Anda tetap aktif di browser ini.",
+      updateButton: "Simpan Password Baru",
+      updatingButton: "Menyimpan...",
+      appearanceTitle: "Tampilan & Bahasa",
+      appearanceDesc:
+        "Sesuaikan mode warna Light/Dark serta bahasa antarmuka LearnForge.",
+      themeLabel: "Mode Tema",
+      languageLabel: "Bahasa Antarmuka",
+      sessionTitle: "Keamanan Sesi",
+      sessionDesc:
+        "Akhiri sesi browser saat ini dan kembali ke layar masuk LearnForge.",
+      signOutButton: "Keluar dari Sesi",
+    },
   },
   en: {
     common: {
@@ -735,6 +819,9 @@ export const translations: Record<Locale, TranslationMessages> = {
       copied: "Copied",
       text: "text",
       switchLanguageAria: "Switch interface language",
+      switchThemeAria: "Switch light or dark theme",
+      themeLight: "Light",
+      themeDark: "Dark",
     },
     domains: {
       all: "All Domains",
@@ -790,25 +877,30 @@ export const translations: Record<Locale, TranslationMessages> = {
       scenario_choice: "Scenario Choice",
     },
     auth: {
-      subtitle: "Self-Hosted Engineering Workbench",
-      descriptionPrefix: "Enter your instance",
-      descriptionSuffix:
-        "(or PIN) to start an authenticated HTTP-only session.",
-      tokenLabel: "Access Token / PIN",
-      tokenPlaceholder: "Enter token...",
-      showToken: "Show token",
-      hideToken: "Hide token",
-      invalidTokenError:
-        "Invalid token or PIN. Check APP_AUTH_TOKEN on the server.",
+      subtitle:
+        "Sign in with your owner credentials to manage modules, labs, and learning progress.",
+      usernameLabel: "Username",
+      usernamePlaceholder: "Enter username",
+      passwordLabel: "Password",
+      passwordPlaceholder: "Enter your password",
+      showPassword: "Show password",
+      hidePassword: "Hide password",
+      invalidCredentialsError: "Invalid username or password.",
+      rateLimitedError:
+        "Too many failed login attempts. Please try again in a few minutes.",
       unreachableError:
         "Unable to reach LearnForge server. Verify it is running.",
       verifying: "Verifying...",
-      unlockButton: "Unlock Workbench",
+      signInButton: "Sign In",
+      eyebrowBadge: "LEARNFORGE",
+      securityFooter:
+        "Protected with Scrypt password hashing, HttpOnly SameSite=Lax cookie, and login rate limiting.",
     },
     shell: {
       navDashboard: "Dashboard",
       navWarmup: "5-Min Warmup",
       navMistakes: "Mistake Log",
+      navSettings: "Settings",
       syncedNotice: (paths, modules) =>
         `Synced ${paths} path(s), ${modules} module(s)`,
       syncFailed: "Curriculum sync failed",
@@ -821,8 +913,10 @@ export const translations: Record<Locale, TranslationMessages> = {
       vscodeOfflineTooltip:
         "VS Code Extension offline. Connect apps/vscode-ext to enable Pull-on-Ask and 1-Click Lab Launch.",
       aiTutor: "AI Tutor",
-      lockSession: "Lock session",
-      lockLabel: "Lock",
+      lockSession: "Sign out / Lock session",
+      lockLabel: "Sign Out",
+      workbenchBadge: "COMMAND CENTER",
+      navigationHeading: "Navigation",
     },
     dashboard: {
       loadingPaths: "Loading learning paths...",
@@ -1118,6 +1212,42 @@ export const translations: Record<Locale, TranslationMessages> = {
       reviewsCount: (count) => `Reviews: ${count}`,
       markReviewed: "Mark Reviewed",
       deleteAria: (id) => `Delete mistake ${id}`,
+    },
+    settingsPage: {
+      badge: "Account & Interface Settings",
+      title: "Settings",
+      subtitle:
+        "Manage your owner password, theme appearance, language, and active session.",
+      passwordSectionTitle: "Change Password",
+      passwordSectionDesc:
+        "Your new password is stored securely with Scrypt hashing in SQLite and automatically invalidates older sessions on other devices.",
+      ownerAccountLabel: "Owner Account",
+      currentPasswordLabel: "Current Password",
+      currentPasswordPlaceholder: "Enter current password",
+      newPasswordLabel: "New Password",
+      newPasswordPlaceholder: "At least 8 characters",
+      confirmPasswordLabel: "Confirm New Password",
+      confirmPasswordPlaceholder: "Re-enter new password",
+      minLengthHelper: "Use at least 8 characters that are hard to guess.",
+      mismatchError: "New password confirmation does not match.",
+      minLengthError: "New password must be at least 8 characters long.",
+      wrongCurrentError: "Current password is incorrect.",
+      samePasswordError:
+        "New password must be different from your current password.",
+      updateFailed: "Failed to update password.",
+      updateSuccess:
+        "Password updated successfully. Your session remains active in this browser.",
+      updateButton: "Update Password",
+      updatingButton: "Updating...",
+      appearanceTitle: "Appearance & Language",
+      appearanceDesc:
+        "Switch between Light and Dark themes or change the interface language.",
+      themeLabel: "Theme Mode",
+      languageLabel: "Interface Language",
+      sessionTitle: "Session Security",
+      sessionDesc:
+        "End your current browser session and return to the LearnForge sign-in screen.",
+      signOutButton: "Sign Out",
     },
   },
 };

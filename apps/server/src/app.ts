@@ -18,6 +18,8 @@ import { WsHub } from "./ws/hub.js";
 
 export interface BuildAppOptions {
   authToken: string;
+  authUsername?: string;
+  authPassword?: string;
   dbHandle?: DatabaseHandle;
   dbPath?: string;
   curriculumDir?: string;
@@ -114,9 +116,19 @@ export async function buildApp(
     return reply.code(200).send(payload);
   });
 
-  registerAuth(app, options.authToken);
+  registerAuth(app, {
+    authToken: options.authToken,
+    dbHandle,
+    ...(options.authUsername !== undefined
+      ? { initialUsername: options.authUsername }
+      : {}),
+    ...(options.authPassword !== undefined
+      ? { initialPassword: options.authPassword }
+      : {}),
+  });
   registerWsBridgeRoutes(app, {
     authToken: options.authToken,
+    dbHandle,
     wsHub,
     curriculumLoader,
   });

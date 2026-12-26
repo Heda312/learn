@@ -4,11 +4,13 @@ import { AppShell } from "./components/AppShell";
 import { AuthGate } from "./components/AuthGate";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { I18nProvider, useI18n } from "./context/I18nContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { WorkspaceStatusProvider } from "./context/WorkspaceStatusContext";
 import { AssessmentPage } from "./pages/AssessmentPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { MistakesPage } from "./pages/MistakesPage";
 import { ModulePage } from "./pages/ModulePage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { WarmupPage } from "./pages/WarmupPage";
 
 function AuthenticatedRouter() {
@@ -17,9 +19,11 @@ function AuthenticatedRouter() {
 
   if (status === "checking") {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center gap-2 text-sm text-slate-400">
-        <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
-        {t.common.checkingSession}
+      <div className="min-h-screen voxel-canvas-bg flex items-center justify-center p-6">
+        <div className="voxel-card px-5 py-3.5 flex items-center gap-2.5 text-sm font-medium text-ink-secondary">
+          <Loader2 className="h-4 w-4 animate-spin text-voxel-green" />
+          {t.common.checkingSession}
+        </div>
       </div>
     );
   }
@@ -40,6 +44,7 @@ function AuthenticatedRouter() {
           />
           <Route path="/warmup" element={<WarmupPage />} />
           <Route path="/mistakes" element={<MistakesPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppShell>
@@ -50,11 +55,13 @@ function AuthenticatedRouter() {
 export function App() {
   return (
     <BrowserRouter>
-      <I18nProvider>
-        <AuthProvider>
-          <AuthenticatedRouter />
-        </AuthProvider>
-      </I18nProvider>
+      <ThemeProvider>
+        <I18nProvider>
+          <AuthProvider>
+            <AuthenticatedRouter />
+          </AuthProvider>
+        </I18nProvider>
+      </ThemeProvider>
     </BrowserRouter>
   );
 }

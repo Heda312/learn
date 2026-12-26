@@ -35,11 +35,23 @@ export const HealthResponseSchema = z.object({
 });
 
 export const AuthLoginRequestSchema = z.object({
-  token: z.string().min(1),
+  username: z.string().trim().min(1),
+  password: z.string().min(1),
 });
 
 export const AuthStatusResponseSchema = z.object({
   authenticated: z.boolean(),
+  username: z.string().min(1).optional(),
+});
+
+export const ChangePasswordRequestSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8),
+});
+
+export const ChangePasswordResponseSchema = z.object({
+  ok: z.literal(true),
+  username: z.string().min(1),
 });
 
 export const MilestoneProgressSchema = z.object({
@@ -416,6 +428,8 @@ export const MlLabReportPayloadSchema = z.object({
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 export type AuthLoginRequest = z.infer<typeof AuthLoginRequestSchema>;
 export type AuthStatusResponse = z.infer<typeof AuthStatusResponseSchema>;
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+export type ChangePasswordResponse = z.infer<typeof ChangePasswordResponseSchema>;
 export type MilestoneProgress = z.infer<typeof MilestoneProgressSchema>;
 export type RemainingCounts = z.infer<typeof RemainingCountsSchema>;
 export type SkillMapNode = z.infer<typeof SkillMapNodeSchema>;

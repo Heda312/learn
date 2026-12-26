@@ -22,15 +22,24 @@ export interface SkillMapGraphLayout {
   edges: Edge[];
 }
 
+export interface SkillMapLayoutOptions {
+  completedStroke?: string;
+  pendingStroke?: string;
+}
+
 const COLUMN_GAP = 320;
-const ROW_GAP = 160;
+const ROW_GAP = 165;
 const START_X = 48;
 const START_Y = 48;
 
 export function buildSkillMapLayout(
   skillNodes: ReadonlyArray<SkillMapNode>,
   skillEdges: ReadonlyArray<SkillMapEdge>,
+  options: SkillMapLayoutOptions = {},
 ): SkillMapGraphLayout {
+  const completedStroke = options.completedStroke ?? "#10b981";
+  const pendingStroke = options.pendingStroke ?? "#475569";
+
   const nodeById = new Map<string, SkillMapNode>();
   for (const node of skillNodes) {
     nodeById.set(node.moduleId, node);
@@ -123,8 +132,8 @@ export function buildSkillMapLayout(
       type: "smoothstep",
       animated: sourceNode?.state === "in_progress",
       style: {
-        stroke: sourceDone ? "#10b981" : "#475569",
-        strokeWidth: sourceDone ? 2.2 : 1.6,
+        stroke: sourceDone ? completedStroke : pendingStroke,
+        strokeWidth: sourceDone ? 2.4 : 1.8,
         strokeDasharray: sourceDone ? undefined : "5 4",
       },
     };

@@ -85,6 +85,14 @@ export const chatMessages = sqliteTable("chat_messages", {
   createdAt: integer("created_at").notNull(),
 });
 
+export const ownerAuth = sqliteTable("owner_auth", {
+  id: integer("id").primaryKey(),
+  username: text("username").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  sessionVersion: integer("session_version").notNull().default(1),
+  updatedAt: integer("updated_at").notNull(),
+});
+
 export const schema = {
   unitProgress,
   learningEvents,
@@ -92,6 +100,7 @@ export const schema = {
   testAttempts,
   chatSessions,
   chatMessages,
+  ownerAuth,
 };
 
 export type UnitProgressRow = typeof unitProgress.$inferSelect;
@@ -106,3 +115,5 @@ export type ChatSessionRow = typeof chatSessions.$inferSelect;
 export type NewChatSessionRow = typeof chatSessions.$inferInsert;
 export type ChatMessageRow = typeof chatMessages.$inferSelect;
 export type NewChatMessageRow = typeof chatMessages.$inferInsert;
+export type OwnerAuthRow = typeof ownerAuth.$inferSelect;
+export type NewOwnerAuthRow = typeof ownerAuth.$inferInsert;

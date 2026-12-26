@@ -109,14 +109,14 @@ export function MistakesPage() {
   const exportUrl = `/api/mistakes/export.md?${exportParams.toString()}`;
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-rose-300">
-            <FileWarning className="h-4 w-4" />
+    <div className="space-y-6 voxel-enter">
+      <header className="voxel-card p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <span className="voxel-eyebrow bg-lava-coral-tint text-lava-coral-text border border-lava-coral-border">
+            <FileWarning className="h-3.5 w-3.5" />
             {t.mistakesPage.badge}
-          </div>
-          <h1 className="text-xl font-bold text-slate-100 mt-0.5">
+          </span>
+          <h1 className="font-heading text-2xl font-extrabold text-ink-primary">
             {t.mistakesPage.title}
           </h1>
         </div>
@@ -125,15 +125,19 @@ export function MistakesPage() {
           <a
             href={exportUrl}
             download="learnforge-mistakes.md"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+            className="voxel-btn-secondary px-3.5 py-2 text-xs"
           >
-            <Download className="h-3.5 w-3.5 text-sky-400" />
+            <Download className="h-3.5 w-3.5 text-cube-blue" />
             {t.mistakesPage.exportMd}
           </a>
           <button
             type="button"
             onClick={() => setFormOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+            className={
+              formOpen
+                ? "voxel-btn-secondary px-3.5 py-2 text-xs"
+                : "voxel-btn-primary px-3.5 py-2 text-xs"
+            }
           >
             <Plus className="h-3.5 w-3.5" />
             {formOpen ? t.common.cancel : t.mistakesPage.logMistake}
@@ -141,16 +145,16 @@ export function MistakesPage() {
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         {domainOptions.map((opt) => (
           <button
             key={opt.value}
             type="button"
             onClick={() => setDomainFilter(opt.value)}
-            className={`rounded-lg border px-3 py-1 text-xs font-medium ${
+            className={`rounded-control border-[1.5px] px-3.5 py-1.5 text-xs font-semibold transition-all ${
               domainFilter === opt.value
-                ? "border-sky-500/60 bg-sky-500/15 text-sky-200"
-                : "border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200"
+                ? "border-voxel-green-border bg-voxel-green-tint text-voxel-green-text shadow-[0_2px_0_var(--green-border)]"
+                : "border-border-voxel bg-surface text-ink-secondary hover:text-ink-primary hover:bg-surface-muted shadow-[0_2px_0_var(--shadow-voxel)]"
             }`}
           >
             {opt.label}
@@ -161,7 +165,7 @@ export function MistakesPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-4 py-3 text-xs text-rose-200"
+          className="rounded-control border-[1.5px] border-lava-coral-border bg-lava-coral-tint px-4 py-3 text-xs font-medium text-lava-coral-text"
         >
           {error}
         </div>
@@ -170,11 +174,11 @@ export function MistakesPage() {
       {formOpen && (
         <form
           onSubmit={(e) => void handleCreate(e)}
-          className="rounded-xl border border-slate-800 bg-slate-900/80 p-5 space-y-4"
+          className="voxel-card p-5 space-y-4"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
-              <label className="block text-[11px] font-mono text-slate-400 mb-1">
+              <label className="block text-xs font-bold text-ink-primary mb-1.5">
                 {t.mistakesPage.moduleIdLabel}
               </label>
               <input
@@ -182,17 +186,17 @@ export function MistakesPage() {
                 required
                 value={moduleId}
                 onChange={(e) => setModuleId(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono text-slate-100"
+                className="voxel-input text-xs font-mono"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-mono text-slate-400 mb-1">
+              <label className="block text-xs font-bold text-ink-primary mb-1.5">
                 {t.mistakesPage.domainLabel}
               </label>
               <select
                 value={domain}
                 onChange={(e) => setDomain(e.target.value as Domain)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono text-slate-100"
+                className="voxel-input text-xs font-mono"
               >
                 <option value="web">{t.domains.short.web}</option>
                 <option value="network">{t.domains.short.network}</option>
@@ -200,7 +204,7 @@ export function MistakesPage() {
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-mono text-slate-400 mb-1">
+              <label className="block text-xs font-bold text-ink-primary mb-1.5">
                 {t.mistakesPage.topicTagLabel}
               </label>
               <input
@@ -209,14 +213,14 @@ export function MistakesPage() {
                 value={topicTag}
                 onChange={(e) => setTopicTag(e.target.value)}
                 placeholder={t.mistakesPage.topicTagPlaceholder}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono text-slate-100"
+                className="voxel-input text-xs font-mono"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
-              <label className="block text-[11px] font-mono text-slate-400 mb-1">
+              <label className="block text-xs font-bold text-ink-primary mb-1.5">
                 {t.mistakesPage.symptomLabel}
               </label>
               <textarea
@@ -224,11 +228,11 @@ export function MistakesPage() {
                 required
                 value={symptom}
                 onChange={(e) => setSymptom(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-xs text-slate-100"
+                className="voxel-input text-xs"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-mono text-slate-400 mb-1">
+              <label className="block text-xs font-bold text-ink-primary mb-1.5">
                 {t.mistakesPage.rootCauseLabel}
               </label>
               <textarea
@@ -236,11 +240,11 @@ export function MistakesPage() {
                 required
                 value={rootCause}
                 onChange={(e) => setRootCause(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-xs text-slate-100"
+                className="voxel-input text-xs"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-mono text-slate-400 mb-1">
+              <label className="block text-xs font-bold text-ink-primary mb-1.5">
                 {t.mistakesPage.takeawayLabel}
               </label>
               <textarea
@@ -248,7 +252,7 @@ export function MistakesPage() {
                 required
                 value={takeaway}
                 onChange={(e) => setTakeaway(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-xs text-slate-100"
+                className="voxel-input text-xs"
               />
             </div>
           </div>
@@ -257,7 +261,7 @@ export function MistakesPage() {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+              className="voxel-btn-primary px-4 py-2 text-xs"
             >
               {saving ? t.common.saving : t.mistakesPage.saveEntry}
             </button>
@@ -266,38 +270,39 @@ export function MistakesPage() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-slate-400 gap-2 text-sm">
-          <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+        <div className="voxel-card p-12 flex items-center justify-center text-ink-secondary gap-2 text-sm font-medium">
+          <Loader2 className="h-4 w-4 animate-spin text-voxel-green" />
           {t.mistakesPage.loading}
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-8 text-center text-sm text-slate-400">
+        <div className="voxel-card p-8 text-center text-sm text-ink-secondary">
           {t.mistakesPage.empty}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {items.map((item) => (
-            <article
-              key={item.id}
-              className="rounded-xl border border-slate-800 bg-slate-900/75 p-4 space-y-3"
-            >
+            <article key={item.id} className="voxel-card p-4 sm:p-5 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                  <span className="rounded border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-sky-300 uppercase">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-metric">
+                  <span className="rounded-badge border border-cube-blue-border bg-cube-blue-tint px-2 py-0.5 font-bold text-cube-blue-text uppercase">
                     {t.domains.short[item.domain]}
                   </span>
-                  <span className="text-slate-300">{item.moduleId}</span>
-                  <span className="text-amber-300">#{item.topicTag}</span>
+                  <span className="font-semibold text-ink-primary">
+                    {item.moduleId}
+                  </span>
+                  <span className="rounded-badge border border-sunny-amber-border bg-sunny-amber-tint px-2 py-0.5 font-semibold text-sunny-amber-text">
+                    #{item.topicTag}
+                  </span>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-mono text-slate-500">
+                  <span className="text-[11px] font-metric text-ink-muted">
                     {t.mistakesPage.reviewsCount(item.reviewCnt)}
                   </span>
                   <button
                     type="button"
                     onClick={() => void handleReview(item.id)}
-                    className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/20"
+                    className="inline-flex items-center gap-1 rounded-control border-[1.5px] border-voxel-green-border bg-voxel-green-tint px-2.5 py-1 text-[11px] font-bold text-voxel-green-text hover:brightness-95 transition-all"
                   >
                     <Check className="h-3 w-3" />
                     {t.mistakesPage.markReviewed}
@@ -306,7 +311,7 @@ export function MistakesPage() {
                     type="button"
                     onClick={() => void handleDelete(item.id)}
                     aria-label={t.mistakesPage.deleteAria(item.id)}
-                    className="rounded border border-slate-800 bg-slate-950 p-1 text-slate-400 hover:text-rose-300 hover:border-rose-500/40"
+                    className="voxel-btn-secondary p-1.5 hover:border-lava-coral-border hover:bg-lava-coral-tint hover:text-lava-coral-text"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -314,23 +319,29 @@ export function MistakesPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                <div className="rounded-lg border border-slate-800/90 bg-slate-950/70 p-3">
-                  <div className="font-mono text-[10px] uppercase text-slate-500 mb-1">
+                <div className="rounded-control border-[1.5px] border-border-voxel bg-surface-subtle p-3">
+                  <div className="font-heading font-extrabold text-[10px] uppercase text-ink-muted mb-1">
                     {t.mistakesPage.symptomLabel}
                   </div>
-                  <p className="text-slate-200">{item.symptom}</p>
+                  <p className="text-ink-primary leading-relaxed">
+                    {item.symptom}
+                  </p>
                 </div>
-                <div className="rounded-lg border border-slate-800/90 bg-slate-950/70 p-3">
-                  <div className="font-mono text-[10px] uppercase text-rose-300 mb-1">
+                <div className="rounded-control border-[1.5px] border-lava-coral-border bg-lava-coral-tint/40 p-3">
+                  <div className="font-heading font-extrabold text-[10px] uppercase text-lava-coral-text mb-1">
                     {t.mistakesPage.rootCauseLabel}
                   </div>
-                  <p className="text-slate-200">{item.rootCause}</p>
+                  <p className="text-ink-primary leading-relaxed">
+                    {item.rootCause}
+                  </p>
                 </div>
-                <div className="rounded-lg border border-slate-800/90 bg-slate-950/70 p-3">
-                  <div className="font-mono text-[10px] uppercase text-emerald-300 mb-1">
+                <div className="rounded-control border-[1.5px] border-voxel-green-border bg-voxel-green-tint/40 p-3">
+                  <div className="font-heading font-extrabold text-[10px] uppercase text-voxel-green-text mb-1">
                     {t.mistakesPage.takeawayLabel}
                   </div>
-                  <p className="text-slate-200">{item.takeaway}</p>
+                  <p className="text-ink-primary leading-relaxed">
+                    {item.takeaway}
+                  </p>
                 </div>
               </div>
             </article>

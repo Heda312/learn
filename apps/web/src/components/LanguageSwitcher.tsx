@@ -1,4 +1,3 @@
-import { Globe } from "lucide-react";
 import type { Locale } from "@learnforge/shared";
 import { useI18n } from "../context/I18nContext";
 
@@ -14,11 +13,8 @@ export function LanguageSwitcher() {
     <div
       role="group"
       aria-label={t.common.switchLanguageAria}
-      className="inline-flex items-center rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-[11px] font-mono"
+      className="voxel-pill-group text-[11px] font-metric font-bold uppercase"
     >
-      <span className="px-1.5 text-slate-500" aria-hidden="true">
-        <Globe className="h-3 w-3" />
-      </span>
       {LOCALE_OPTIONS.map((opt) => {
         const active = locale === opt.id;
         return (
@@ -27,10 +23,10 @@ export function LanguageSwitcher() {
             type="button"
             onClick={() => setLocale(opt.id)}
             aria-pressed={active}
-            className={`rounded-md px-2 py-0.5 transition-colors ${
+            className={`rounded-[5px] px-2 py-0.5 transition-colors ${
               active
-                ? "bg-sky-500/20 text-sky-200 border border-sky-500/40 font-semibold"
-                : "text-slate-400 hover:text-slate-200 border border-transparent"
+                ? "bg-voxel-green text-[#FFFDF9]"
+                : "text-ink-secondary hover:text-ink-primary hover:bg-surface-muted/70"
             }`}
           >
             {opt.label}

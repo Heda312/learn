@@ -17,10 +17,12 @@ import type {
   SkillNodeState,
 } from "@learnforge/shared";
 import { useI18n } from "../context/I18nContext";
+import { useTheme } from "../context/ThemeContext";
 import {
   buildSkillMapLayout,
   type SkillFlowNode,
 } from "../lib/skillMapLayout";
+import { getSkillMapThemePalette } from "../lib/theme";
 
 const STATE_STYLES: Record<
   SkillNodeState,
@@ -31,43 +33,46 @@ const STATE_STYLES: Record<
   }
 > = {
   locked: {
-    card: "border-slate-700/90 bg-slate-900/95 text-slate-400 hover:border-slate-600",
-    badge: "bg-slate-800 text-slate-400 border-slate-700",
-    bar: "bg-slate-600",
+    card: "border-border-voxel bg-surface-subtle text-ink-secondary shadow-[0_3px_0_var(--shadow-voxel)] hover:border-ink-muted",
+    badge: "bg-surface-muted text-ink-secondary border-border-voxel",
+    bar: "bg-ink-muted/60",
   },
   in_progress: {
-    card: "border-sky-500/70 bg-slate-900 text-slate-100 hover:border-sky-400 shadow-lg shadow-sky-950/40",
-    badge: "bg-sky-500/15 text-sky-300 border-sky-500/40",
-    bar: "bg-sky-400",
+    card: "border-cube-blue bg-surface text-ink-primary shadow-[0_3px_0_var(--cube-blue-border)] hover:-translate-y-0.5",
+    badge: "bg-cube-blue-tint text-cube-blue-text border-cube-blue-border",
+    bar: "bg-cube-blue",
   },
   passed: {
-    card: "border-emerald-500/70 bg-emerald-950/35 text-emerald-50 hover:border-emerald-400 shadow-lg shadow-emerald-950/40",
-    badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
-    bar: "bg-emerald-400",
+    card: "border-voxel-green bg-surface text-ink-primary shadow-[0_3px_0_var(--green-border)] hover:-translate-y-0.5",
+    badge:
+      "bg-voxel-green-tint text-voxel-green-text border-voxel-green-border",
+    bar: "bg-voxel-green",
   },
   mastered: {
-    card: "border-violet-500/80 bg-violet-950/35 text-violet-50 hover:border-violet-400 shadow-lg shadow-violet-950/40",
-    badge: "bg-violet-500/20 text-violet-200 border-violet-500/50",
-    bar: "bg-violet-400",
+    card: "border-voxel-violet bg-surface text-ink-primary shadow-[0_3px_0_var(--voxel-violet-border)] hover:-translate-y-0.5",
+    badge:
+      "bg-voxel-violet-tint text-voxel-violet-text border-voxel-violet-border",
+    bar: "bg-voxel-violet",
   },
 };
 
 const DOMAIN_BADGE: Record<Domain, string> = {
-  web: "bg-cyan-500/10 text-cyan-300 border-cyan-500/30",
-  network: "bg-amber-500/10 text-amber-300 border-amber-500/30",
-  ml: "bg-fuchsia-500/10 text-fuchsia-300 border-fuchsia-500/30",
+  web: "bg-cube-blue-tint text-cube-blue-text border-cube-blue-border",
+  network:
+    "bg-sunny-amber-tint text-sunny-amber-text border-sunny-amber-border",
+  ml: "bg-voxel-violet-tint text-voxel-violet-text border-voxel-violet-border",
 };
 
 function StateIcon({ state }: { state: SkillNodeState }) {
   switch (state) {
     case "locked":
-      return <Lock className="h-3.5 w-3.5 text-slate-500" />;
+      return <Lock className="h-3.5 w-3.5 text-ink-muted" />;
     case "in_progress":
-      return <CircleDot className="h-3.5 w-3.5 text-sky-400" />;
+      return <CircleDot className="h-3.5 w-3.5 text-cube-blue" />;
     case "passed":
-      return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />;
+      return <CheckCircle2 className="h-3.5 w-3.5 text-voxel-green" />;
     case "mastered":
-      return <ShieldCheck className="h-3.5 w-3.5 text-violet-300" />;
+      return <ShieldCheck className="h-3.5 w-3.5 text-voxel-violet" />;
   }
 }
 
@@ -78,38 +83,38 @@ function SkillModuleNode({ data }: NodeProps<SkillFlowNode>) {
 
   return (
     <div
-      className={`w-[260px] rounded-xl border p-3.5 transition-all cursor-pointer ${style.card}`}
+      className={`w-[265px] rounded-card border-[1.5px] p-3.5 transition-all cursor-pointer ${style.card}`}
     >
       <Handle
         type="target"
         position={Position.Left}
-        className="!h-2.5 !w-2.5 !bg-slate-600 !border-slate-900"
+        className="!h-2.5 !w-2.5 !bg-voxel-green !border-[1.5px] !border-surface"
       />
 
       <div className="flex items-center justify-between gap-2 mb-2">
         <span
-          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-mono uppercase border ${domainStyle}`}
+          className={`inline-flex items-center rounded-badge px-2 py-0.5 text-[10px] font-metric font-bold uppercase border ${domainStyle}`}
         >
           {t.domains.short[data.domain]}
         </span>
         <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium border ${style.badge}`}
+          className={`inline-flex items-center gap-1 rounded-badge px-2 py-0.5 text-[10px] font-semibold border ${style.badge}`}
         >
           <StateIcon state={data.state} />
           {t.skillStates[data.state]}
         </span>
       </div>
 
-      <h3 className="text-sm font-semibold leading-snug line-clamp-2 mb-2">
+      <h3 className="font-heading text-sm font-extrabold leading-snug line-clamp-2 mb-2 text-ink-primary">
         {data.title}
       </h3>
 
-      <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1.5">
+      <div className="flex items-center justify-between text-[11px] font-metric text-ink-secondary mb-1.5">
         <span className="truncate">{data.moduleId}</span>
-        <span>{data.percentDone}%</span>
+        <span className="font-bold text-ink-primary">{data.percentDone}%</span>
       </div>
 
-      <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+      <div className="voxel-progress-track h-2 w-full">
         <div
           className={`h-full rounded-full transition-all ${style.bar}`}
           style={{ width: `${Math.min(100, Math.max(0, data.percentDone))}%` }}
@@ -119,7 +124,7 @@ function SkillModuleNode({ data }: NodeProps<SkillFlowNode>) {
       <Handle
         type="source"
         position={Position.Right}
-        className="!h-2.5 !w-2.5 !bg-slate-600 !border-slate-900"
+        className="!h-2.5 !w-2.5 !bg-voxel-green !border-[1.5px] !border-surface"
       />
     </div>
   );
@@ -136,32 +141,41 @@ interface SkillMapProps {
 
 export function SkillMap({ skillMap, edges }: SkillMapProps) {
   const { t } = useI18n();
+  const { theme } = useTheme();
   const navigate = useNavigate();
 
+  const palette = useMemo(() => getSkillMapThemePalette(theme), [theme]);
+
   const layout = useMemo(
-    () => buildSkillMapLayout(skillMap, edges),
-    [skillMap, edges],
+    () =>
+      buildSkillMapLayout(skillMap, edges, {
+        completedStroke: palette.completedEdgeStroke,
+        pendingStroke: palette.pendingEdgeStroke,
+      }),
+    [skillMap, edges, palette],
   );
 
   if (skillMap.length === 0) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-10 text-center text-sm text-slate-400">
+      <div className="voxel-card p-10 text-center text-sm text-ink-secondary">
         {t.skillMap.empty}
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/70 overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-800 bg-slate-950/60">
-        <div className="text-xs text-slate-400">{t.skillMap.instruction}</div>
-        <div className="flex flex-wrap items-center gap-3 text-[11px]">
+    <div className="voxel-card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b-[1.5px] border-border-voxel bg-surface-subtle">
+        <div className="text-xs font-medium text-ink-secondary">
+          {t.skillMap.instruction}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
           {(
             ["locked", "in_progress", "passed", "mastered"] as SkillNodeState[]
           ).map((state) => (
             <span
               key={state}
-              className="inline-flex items-center gap-1.5 text-slate-300"
+              className="inline-flex items-center gap-1.5 text-ink-primary"
             >
               <StateIcon state={state} />
               {t.skillStates[state]}
@@ -170,7 +184,7 @@ export function SkillMap({ skillMap, edges }: SkillMapProps) {
         </div>
       </div>
 
-      <div className="h-[520px] w-full bg-slate-950">
+      <div className="h-[520px] w-full bg-canvas">
         <ReactFlow
           nodes={layout.nodes}
           edges={layout.edges}
@@ -185,7 +199,7 @@ export function SkillMap({ skillMap, edges }: SkillMapProps) {
           }}
           proOptions={{ hideAttribution: true }}
         >
-          <Background color="#1e293b" gap={22} size={1} />
+          <Background color={palette.gridDotColor} gap={20} size={1.5} />
           <Controls showInteractive={false} />
         </ReactFlow>
       </div>

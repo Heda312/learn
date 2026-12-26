@@ -71,6 +71,14 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   snapshot_meta TEXT,
   created_at    INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS owner_auth (
+  id              INTEGER PRIMARY KEY CHECK (id = 1),
+  username        TEXT NOT NULL,
+  password_hash   TEXT NOT NULL,
+  session_version INTEGER NOT NULL DEFAULT 1,
+  updated_at      INTEGER NOT NULL
+);
 `;
 
 export function initializeSchema(sqlite: SqliteDatabase): void {

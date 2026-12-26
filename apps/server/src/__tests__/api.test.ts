@@ -21,6 +21,8 @@ import { buildApp } from "../app.js";
 import { resolveDefaultCurriculumDir } from "../curriculum/loader.js";
 
 const TEST_TOKEN = "test-super-secret-token";
+const TEST_USERNAME = "owner";
+const TEST_PASSWORD = "InitialPassword123!";
 const cleanups: Array<{ app: FastifyInstance; tmpDir: string }> = [];
 
 async function createTestServer(): Promise<FastifyInstance> {
@@ -28,6 +30,8 @@ async function createTestServer(): Promise<FastifyInstance> {
   const dbPath = path.join(tmpDir, "learnforge.db");
   const app = await buildApp({
     authToken: TEST_TOKEN,
+    authUsername: TEST_USERNAME,
+    authPassword: TEST_PASSWORD,
     dbPath,
     curriculumDir: resolveDefaultCurriculumDir(),
     runGitPullOnSync: false,
@@ -52,7 +56,7 @@ const bearerHeaders = {
 };
 
 describe("Fastify Server Core API (Phase 2A)", () => {
-  it("serves /api/health publicly and enforces static cookie + Bearer auth on protected routes", async () => {
+  it("serves /api/health publicly and enforces username/password cookie + Bearer auth + password change", async () => {
     const app = await createTestServer();
 
     const healthRes = await app.inject({ method: "GET", url: "/api/health" });
@@ -78,41 +82,55 @@ describe("Fastify Server Core API (Phase 2A)", () => {
     });
     expect(wrongBearer.statusCode).toBe(401);
 
-    // Invalid login -> 401
-    const badLogin = await app.inject({
+    // Invalid username / password -> 401
+    const badUsername = await app.inject({
       method: "POST",
       url: "/api/auth/login",
-      payload: { token: "nope" },
+      payload: { username: "wrong-user", password: TEST_PASSWORD },
     });
-    expect(badLogin.statusCode).toBe(401);
+    expect(badUsername.statusCode).toBe(401);
 
-    // Valid login sets HttpOnly SameSite=Lax cookie
+    const badPassword = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { username: TEST_USERNAME, password: "wrong-password" },
+    });
+    expect(badPassword.statusCode).toBe(401);
+
+    // Valid username + password login sets signed HttpOnly SameSite=Lax cookie
     const loginRes = await app.inject({
       method: "POST",
       url: "/api/auth/login",
-      payload: { token: TEST_TOKEN },
+      payload: { username: TEST_USERNAME, password: TEST_PASSWORD },
     });
     expect(loginRes.statusCode).toBe(200);
-    expect(loginRes.json()).toEqual({ authenticated: true });
+    expect(loginRes.json()).toEqual({
+      authenticated: true,
+      username: TEST_USERNAME,
+    });
 
     const setCookieHeader = loginRes.headers["set-cookie"];
     const cookieStr = Array.isArray(setCookieHeader)
       ? setCookieHeader[0]
       : setCookieHeader;
     expect(cookieStr).toBeDefined();
-    expect(cookieStr).toContain("learnforge_token=");
+    expect(cookieStr).toContain("learnforge_token=lf1.");
     expect(cookieStr).toContain("HttpOnly");
     expect(cookieStr).toContain("SameSite=Lax");
+    expect(cookieStr).not.toContain(TEST_PASSWORD);
 
     const cookiePair = cookieStr?.split(";")[0] ?? "";
 
-    // Auth status + protected route work with cookie
+    // Auth status + protected route work with signed session cookie
     const statusWithCookie = await app.inject({
       method: "GET",
       url: "/api/auth/status",
       headers: { cookie: cookiePair },
     });
-    expect(statusWithCookie.json()).toEqual({ authenticated: true });
+    expect(statusWithCookie.json()).toEqual({
+      authenticated: true,
+      username: TEST_USERNAME,
+    });
 
     const pathsWithCookie = await app.inject({
       method: "GET",
@@ -121,13 +139,99 @@ describe("Fastify Server Core API (Phase 2A)", () => {
     });
     expect(pathsWithCookie.statusCode).toBe(200);
 
-    // Bearer header works too
+    // Bearer header works too (for VS Code extension & API clients)
     const pathsWithBearer = await app.inject({
       method: "GET",
       url: "/api/paths",
       headers: bearerHeaders,
     });
     expect(pathsWithBearer.statusCode).toBe(200);
+
+    // Change password rejects wrong current password (401) & short/identical new password (400)
+    const wrongCurrentRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/change-password",
+      headers: { cookie: cookiePair },
+      payload: {
+        currentPassword: "WrongCurrentPassword",
+        newPassword: "BrandNewPassword99!",
+      },
+    });
+    expect(wrongCurrentRes.statusCode).toBe(401);
+
+    const shortNewRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/change-password",
+      headers: { cookie: cookiePair },
+      payload: {
+        currentPassword: TEST_PASSWORD,
+        newPassword: "short",
+      },
+    });
+    expect(shortNewRes.statusCode).toBe(400);
+
+    const samePasswordRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/change-password",
+      headers: { cookie: cookiePair },
+      payload: {
+        currentPassword: TEST_PASSWORD,
+        newPassword: TEST_PASSWORD,
+      },
+    });
+    expect(samePasswordRes.statusCode).toBe(400);
+
+    // Valid password change updates SQLite hash, rotates session_version, and issues a fresh cookie
+    const newPassword = "UpdatedOwnerPassword#2026";
+    const changeRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/change-password",
+      headers: { cookie: cookiePair },
+      payload: {
+        currentPassword: TEST_PASSWORD,
+        newPassword,
+      },
+    });
+    expect(changeRes.statusCode).toBe(200);
+    expect(changeRes.json()).toEqual({ ok: true, username: TEST_USERNAME });
+
+    const rotatedSetCookie = changeRes.headers["set-cookie"];
+    const rotatedCookieStr = Array.isArray(rotatedSetCookie)
+      ? rotatedSetCookie[0]
+      : rotatedSetCookie;
+    expect(rotatedCookieStr).toBeDefined();
+    const rotatedCookiePair = rotatedCookieStr?.split(";")[0] ?? "";
+
+    // Old session cookie is now invalidated -> 401
+    const staleCookieRes = await app.inject({
+      method: "GET",
+      url: "/api/paths",
+      headers: { cookie: cookiePair },
+    });
+    expect(staleCookieRes.statusCode).toBe(401);
+
+    // New rotated cookie remains authenticated -> 200
+    const freshCookieRes = await app.inject({
+      method: "GET",
+      url: "/api/paths",
+      headers: { cookie: rotatedCookiePair },
+    });
+    expect(freshCookieRes.statusCode).toBe(200);
+
+    // Old password no longer logs in; new password logs in cleanly
+    const oldPassLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { username: TEST_USERNAME, password: TEST_PASSWORD },
+    });
+    expect(oldPassLogin.statusCode).toBe(401);
+
+    const newPassLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { username: TEST_USERNAME, password: newPassword },
+    });
+    expect(newPassLogin.statusCode).toBe(200);
 
     // Logout clears cookie
     const logoutRes = await app.inject({

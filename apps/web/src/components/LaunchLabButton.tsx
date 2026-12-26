@@ -86,11 +86,11 @@ export function LaunchLabButton({
               ? t.launchLab.launchTooltip(title, runtimeLabel)
               : t.launchLab.offlineTooltip
           }
-          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors border ${
+          className={
             vsCodeConnected
-              ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-60"
-              : "bg-slate-900 border-slate-800 text-slate-400 opacity-75 cursor-not-allowed"
-          }`}
+              ? "voxel-btn-primary px-3.5 py-2 text-xs"
+              : "voxel-btn-secondary px-3.5 py-2 text-xs opacity-70 cursor-not-allowed"
+          }
         >
           {launching ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -99,10 +99,10 @@ export function LaunchLabButton({
           )}
           {launching ? t.launchLab.launching : t.launchLab.launchButton}
           <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-mono ${
+            className={`inline-flex items-center gap-1 rounded-badge px-1.5 py-0.5 text-[10px] font-metric font-bold ${
               vsCodeConnected
-                ? "bg-emerald-500/20 text-emerald-300"
-                : "bg-slate-950 text-amber-300"
+                ? "bg-white/20 text-[#FFFDF9]"
+                : "bg-sunny-amber-tint text-sunny-amber-text border border-sunny-amber-border"
             }`}
           >
             {vsCodeConnected ? (
@@ -119,20 +119,20 @@ export function LaunchLabButton({
           </span>
         </button>
 
-        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
-          <Terminal className="h-3 w-3 text-slate-500" />
+        <span className="inline-flex items-center gap-1 font-metric text-[11px] text-ink-secondary">
+          <Terminal className="h-3.5 w-3.5 text-ink-muted" />
           {runtimeLabel}
         </span>
       </div>
 
       {!vsCodeConnected && (
-        <p className="text-[11px] text-amber-300/80">
+        <p className="text-[11px] text-sunny-amber-text leading-relaxed">
           {t.launchLab.offlineHelperPrefix}{" "}
-          <code className="font-mono">apps/vscode-ext</code>{" "}
+          <code className="font-mono font-semibold">apps/vscode-ext</code>{" "}
           {t.launchLab.offlineHelperMid}{" "}
-          <code className="font-mono">starter/</code>{" "}
+          <code className="font-mono font-semibold">starter/</code>{" "}
           {t.launchLab.offlineHelperInto}{" "}
-          <code className="font-mono">
+          <code className="font-mono font-semibold">
             modules/{moduleId}/{labId}/
           </code>
           {labRuntime === "network" ? ` ${t.launchLab.offlineHelperDocker}` : ""}
@@ -142,16 +142,16 @@ export function LaunchLabButton({
 
       {resultState && (
         <div
-          className={`rounded-lg border px-3 py-2 text-xs flex items-start gap-2 ${
+          className={`rounded-control border-[1.5px] px-3 py-2 text-xs font-medium flex items-start gap-2 ${
             resultState.kind === "success"
-              ? "border-emerald-500/40 bg-emerald-950/30 text-emerald-200"
-              : "border-rose-500/40 bg-rose-950/30 text-rose-200"
+              ? "border-voxel-green-border bg-voxel-green-tint text-voxel-green-text"
+              : "border-lava-coral-border bg-lava-coral-tint text-lava-coral-text"
           }`}
         >
           {resultState.kind === "success" ? (
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
           ) : (
-            <AlertCircle className="h-3.5 w-3.5 text-rose-400 shrink-0 mt-0.5" />
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
           )}
           <span>{resultState.message}</span>
         </div>

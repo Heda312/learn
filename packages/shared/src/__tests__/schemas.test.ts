@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   AssessmentFileSchema,
   AssessmentQuestionSchema,
+  AuthLoginRequestSchema,
+  AuthStatusResponseSchema,
   BridgeSnapshotResponseSchema,
   BridgeToolCallRequestSchema,
   BridgeToolCallResponseSchema,
   CapstoneRubricSchema,
+  ChangePasswordRequestSchema,
+  ChangePasswordResponseSchema,
   ChatMessageRequestSchema,
   CreateMistakeLogRequestSchema,
   DEFAULT_LOCALE,
@@ -771,6 +775,43 @@ describe("API Payload Schemas", () => {
         mode: "tutor",
         message: "Kenapa error?",
         locale: "id",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      AuthLoginRequestSchema.safeParse({
+        username: "admin",
+        password: "secret-password",
+      }).success,
+    ).toBe(true);
+    expect(
+      AuthLoginRequestSchema.safeParse({
+        username: "   ",
+        password: "secret",
+      }).success,
+    ).toBe(false);
+    expect(
+      AuthStatusResponseSchema.safeParse({
+        authenticated: true,
+        username: "admin",
+      }).success,
+    ).toBe(true);
+    expect(
+      ChangePasswordRequestSchema.safeParse({
+        currentPassword: "old-password",
+        newPassword: "new-password-123",
+      }).success,
+    ).toBe(true);
+    expect(
+      ChangePasswordRequestSchema.safeParse({
+        currentPassword: "old-password",
+        newPassword: "short",
+      }).success,
+    ).toBe(false);
+    expect(
+      ChangePasswordResponseSchema.safeParse({
+        ok: true,
+        username: "admin",
       }).success,
     ).toBe(true);
   });

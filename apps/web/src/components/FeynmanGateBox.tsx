@@ -75,44 +75,48 @@ export function FeynmanGateBox({
     status === "passed" || status === "skipped" || status === "mastered";
 
   return (
-    <div className="mt-6 rounded-xl border border-amber-500/35 bg-amber-950/15 p-5 space-y-4">
+    <div className="mt-6 rounded-card border-[1.5px] border-sunny-amber-border bg-sunny-amber-tint/55 p-5 shadow-[0_3px_0_var(--sunny-amber-border)] space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <MessageSquareText className="h-4 w-4 text-amber-400" />
-          <h3 className="text-sm font-semibold text-amber-100">
+          <span className="h-7 w-7 rounded-badge bg-surface border border-sunny-amber-border flex items-center justify-center text-sunny-amber-text">
+            <MessageSquareText className="h-4 w-4" />
+          </span>
+          <h3 className="font-heading text-base font-extrabold text-ink-primary">
             {t.feynman.title}
           </h3>
         </div>
 
         {isUnlocked ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-mono text-emerald-300">
-            <CheckCircle2 className="h-3 w-3" />
+          <span className="inline-flex items-center gap-1 rounded-badge border border-voxel-green-border bg-voxel-green-tint px-2.5 py-0.5 text-[11px] font-metric font-bold text-voxel-green-text">
+            <CheckCircle2 className="h-3.5 w-3.5" />
             {status === "skipped"
               ? t.feynman.skippedBadge
               : t.feynman.passedBadge}
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-mono text-amber-200">
+          <span className="inline-flex items-center gap-1 rounded-badge border border-sunny-amber-border bg-surface px-2.5 py-0.5 text-[11px] font-metric font-bold text-sunny-amber-text">
             {t.feynman.awaitingBadge}
           </span>
         )}
       </div>
 
-      <p className="text-sm text-slate-200 leading-relaxed bg-slate-950/70 rounded-lg border border-slate-800 p-3.5">
+      <p className="text-sm text-ink-primary leading-relaxed bg-surface rounded-control border-[1.5px] border-border-voxel p-3.5">
         {prompt}
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-3">
         <textarea
+          id={`feynman-${moduleId}-${unitId}`}
+          name="feynmanExplanation"
           rows={4}
           value={explanation}
           onChange={(e) => handleChange(e.target.value)}
           placeholder={t.feynman.placeholder}
-          className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+          className="voxel-input p-3"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] font-metric text-ink-secondary">
             {t.feynman.charsAutoSaved(explanation.trim().length)}
           </span>
 
@@ -126,15 +130,15 @@ export function FeynmanGateBox({
                   unitId,
                 })
               }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+              className="voxel-btn-secondary px-3 py-1.5 text-xs"
             >
-              <Bot className="h-3.5 w-3.5 text-sky-400" />
+              <Bot className="h-3.5 w-3.5 text-voxel-green" />
               {t.feynman.openInTutor}
             </button>
 
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300"
+              className="voxel-btn-amber px-3.5 py-1.5 text-xs"
             >
               <Sparkles className="h-3.5 w-3.5" />
               {t.feynman.checkExplanation}
@@ -144,7 +148,7 @@ export function FeynmanGateBox({
       </form>
 
       {feedback && (
-        <div className="rounded-lg border border-sky-500/30 bg-sky-950/25 px-3.5 py-2.5 text-xs text-sky-200 leading-relaxed">
+        <div className="rounded-control border-[1.5px] border-cube-blue-border bg-cube-blue-tint px-3.5 py-2.5 text-xs font-medium text-cube-blue-text leading-relaxed">
           {feedback}
         </div>
       )}

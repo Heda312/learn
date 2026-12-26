@@ -12,10 +12,11 @@ import {
 } from "@learnforge/shared";
 import {
   extractBearerToken,
-  extractRequestToken,
+  isRequestAuthenticated,
   verifyAuthToken,
 } from "../auth.js";
 import type { CurriculumLoader } from "../curriculum/loader.js";
+import type { DatabaseHandle } from "../db/index.js";
 import { buildLabStarterArchive } from "../services/starterArchive.js";
 import type { WsHub } from "../ws/hub.js";
 
@@ -26,6 +27,7 @@ const StarterParamsSchema = z.object({
 
 export interface WsBridgeRoutesDeps {
   authToken: string;
+  dbHandle: DatabaseHandle;
   wsHub: WsHub;
   curriculumLoader: CurriculumLoader;
 }
@@ -59,7 +61,7 @@ export function registerWsBridgeRoutes(
   app: FastifyInstance,
   deps: WsBridgeRoutesDeps,
 ): void {
-  const { authToken, wsHub, curriculumLoader } = deps;
+  const { authToken, dbHandle, wsHub, curriculumLoader } = deps;
 
   // VS Code Extension WebSocket endpoint — strictly enforces Authorization: Bearer <token>
   app.get(
@@ -78,14 +80,13 @@ export function registerWsBridgeRoutes(
     },
   );
 
-  // Web Portal live status & ASK_FROM_EDITOR stream — accepts cookie or Bearer auth
+  // Web Portal live status & ASK_FROM_EDITOR stream — accepts signed session cookie or Bearer auth
   app.get(
     "/ws/ui",
     {
       websocket: true,
       preValidation: async (request, reply) => {
-        const token = extractRequestToken(request);
-        if (!verifyAuthToken(token, authToken)) {
+        if (!isRequestAuthenticated(request, authToken, dbHandle)) {
           return reply.code(401).send({ error: "Unauthorized" });
         }
       },

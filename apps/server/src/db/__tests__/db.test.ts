@@ -56,6 +56,7 @@ describe("SQLite + Drizzle DB layer", () => {
       "chat_sessions",
       "learning_events",
       "mistake_logs",
+      "owner_auth",
       "test_attempts",
       "unit_progress",
     ]);

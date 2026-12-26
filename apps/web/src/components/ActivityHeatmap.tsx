@@ -9,11 +9,11 @@ import {
 } from "../lib/heatmap";
 
 const INTENSITY_CLASSES: Record<HeatmapIntensity, string> = {
-  0: "bg-slate-900 border-slate-800/90",
-  1: "bg-emerald-950 border-emerald-800/80",
-  2: "bg-emerald-800/85 border-emerald-700",
-  3: "bg-emerald-600 border-emerald-500",
-  4: "bg-emerald-400 border-emerald-300",
+  0: "bg-surface-muted/80 border-border-voxel",
+  1: "bg-[#C7EED6] border-[#9CDFB6] dark:bg-[#1E3B29] dark:border-[#2C593D]",
+  2: "bg-[#89DDA9] border-[#5DC987] dark:bg-[#275A3A] dark:border-[#35794E]",
+  3: "bg-[#43B869] border-[#2B8A4E] dark:bg-[#348E53] dark:border-[#43B869]",
+  4: "bg-[#2B8A4E] border-[#1F6A3A] dark:bg-[#69E0A3] dark:border-[#43B869]",
 };
 
 interface ActivityHeatmapProps {
@@ -30,28 +30,34 @@ export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
   const recentEvents = events.slice(0, 6);
 
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
+    <section className="voxel-card p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <CalendarDays className="h-4 w-4 text-emerald-400" />
-          <h2 className="text-sm font-semibold text-slate-100">
+          <span className="h-7 w-7 rounded-badge bg-voxel-green-tint border border-voxel-green-border flex items-center justify-center text-voxel-green-text">
+            <CalendarDays className="h-4 w-4" />
+          </span>
+          <h2 className="font-heading text-base font-extrabold text-ink-primary">
             {t.heatmap.title}
           </h2>
         </div>
-        <div className="flex items-center gap-4 text-xs text-slate-400 font-mono">
-          <span>{t.heatmap.eventsCount(grid.totalEventsInRange)}</span>
-          <span>{t.heatmap.activeDaysCount(grid.activeDays)}</span>
+        <div className="flex items-center gap-3 text-xs text-ink-secondary font-metric">
+          <span className="rounded-badge border border-border-voxel bg-surface-subtle px-2.5 py-0.5 font-semibold text-ink-primary">
+            {t.heatmap.eventsCount(grid.totalEventsInRange)}
+          </span>
+          <span className="rounded-badge border border-border-voxel bg-surface-subtle px-2.5 py-0.5 font-semibold text-ink-primary">
+            {t.heatmap.activeDaysCount(grid.activeDays)}
+          </span>
         </div>
       </div>
 
       <div className="overflow-x-auto pb-1">
         <div className="inline-flex flex-col gap-1.5 min-w-max">
           {/* Month header row */}
-          <div className="flex gap-1 pl-7">
+          <div className="flex gap-1 pl-8">
             {grid.weeks.map((week) => (
               <div
                 key={week.weekIndex}
-                className="w-3.5 text-[10px] text-slate-500 font-mono"
+                className="w-3.5 text-[10px] text-ink-muted font-metric font-semibold"
               >
                 {week.monthLabel ?? ""}
               </div>
@@ -60,7 +66,7 @@ export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
 
           <div className="flex gap-1">
             {/* Weekday labels */}
-            <div className="flex flex-col justify-between pr-1.5 text-[10px] font-mono text-slate-500 py-0.5">
+            <div className="flex flex-col justify-between pr-2 text-[10px] font-metric font-semibold text-ink-muted py-0.5">
               {t.heatmap.weekdays.map((dayLabel) => (
                 <span key={dayLabel}>{dayLabel}</span>
               ))}
@@ -79,7 +85,7 @@ export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
                     }
                     className={`h-3.5 w-3.5 rounded-[3px] border transition-colors ${
                       cell.isFuture
-                        ? "bg-transparent border-slate-900/40"
+                        ? "bg-transparent border-border-voxel/30"
                         : INTENSITY_CLASSES[cell.intensity]
                     }`}
                   />
@@ -89,12 +95,12 @@ export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
           </div>
 
           {/* Intensity scale legend */}
-          <div className="flex items-center justify-end gap-1.5 pt-1 text-[10px] text-slate-500">
+          <div className="flex items-center justify-end gap-1.5 pt-1 text-[10px] font-medium text-ink-muted">
             <span>{t.heatmap.less}</span>
             {([0, 1, 2, 3, 4] as HeatmapIntensity[]).map((level) => (
               <span
                 key={level}
-                className={`h-3 w-3 rounded-[2px] border ${INTENSITY_CLASSES[level]}`}
+                className={`h-3 w-3 rounded-[3px] border ${INTENSITY_CLASSES[level]}`}
               />
             ))}
             <span>{t.heatmap.more}</span>
@@ -103,32 +109,32 @@ export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
       </div>
 
       {recentEvents.length > 0 && (
-        <div className="border-t border-slate-800 pt-3.5">
-          <h3 className="text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-2">
+        <div className="border-t border-border-voxel pt-3.5">
+          <h3 className="text-[11px] font-heading font-extrabold uppercase tracking-wider text-ink-secondary mb-2">
             {t.heatmap.recentEvents}
           </h3>
-          <ul className="divide-y divide-slate-800/80 text-xs">
+          <ul className="divide-y divide-border-voxel text-xs">
             {recentEvents.map((event) => (
               <li
                 key={event.id}
                 className="py-2 flex flex-wrap items-center justify-between gap-2"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
-                  <span className="font-medium text-slate-200">
+                  <span className="h-2 w-2 rounded-full bg-voxel-green shrink-0" />
+                  <span className="font-semibold text-ink-primary">
                     {t.eventLabels[event.eventType]}
                   </span>
                   <Link
                     to={`/modules/${encodeURIComponent(event.moduleId)}`}
-                    className="font-mono text-sky-400 hover:underline truncate"
+                    className="font-metric font-semibold text-cube-blue-text hover:underline truncate"
                   >
                     {event.moduleId}
                   </Link>
-                  <span className="font-mono text-slate-500 truncate">
+                  <span className="font-metric text-ink-muted truncate">
                     ({event.unitId})
                   </span>
                 </div>
-                <span className="font-mono text-[11px] text-slate-500">
+                <span className="font-metric text-[11px] text-ink-muted">
                   {formatDateTime(event.createdAt)}
                 </span>
               </li>

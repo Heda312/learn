@@ -5,10 +5,145 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
+
+  /* Typography */
   --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-heading: "Nunito", "Geist", ui-sans-serif, system-ui, -apple-system,
+    sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
     monospace;
+
+  /* Surfaces & Canvas — Warm Tactile Voxel (Light) */
+  --bg-canvas: #F4EFE6;
+  --dot-color: rgba(122, 103, 86, 0.16);
+  --bg-surface: #FFFDF9;
+  --bg-surface-muted: #EBE3D5;
+  --bg-surface-subtle: #F9F5ED;
+  --border-voxel: #D8CEBC;
+  --shadow-voxel: #C9BDAA;
+  --ambient-shadow: rgba(74, 55, 40, 0.06);
+  --ambient-shadow-lg: rgba(74, 55, 40, 0.12);
+  --scrim: rgba(74, 55, 40, 0.38);
+
+  /* Ink */
+  --text-primary: #4A3728;
+  --text-secondary: #7A6756;
+  --text-muted: #9A8876;
+
+  /* Semantic Accents — Green (Primary / Active / Passed) */
+  --green-primary: #43B869;
+  --green-mint: #69E0A3;
+  --green-deep: #2B8A4E;
+  --green-tint: #E4F7EC;
+  --green-border: #B8E8CB;
+  --green-text: #2B8A4E;
+
+  /* Semantic Accents — Cube Blue (Info / In Progress / Web) */
+  --cube-blue: #4D8BF5;
+  --cube-blue-deep: #316FD6;
+  --cube-blue-tint: #E8F1FE;
+  --cube-blue-border: #BFD6FB;
+  --cube-blue-text: #255FC4;
+
+  /* Semantic Accents — Sunny Amber (Warning / Warmup / Feynman / Network) */
+  --sunny-amber: #F5A623;
+  --sunny-amber-deep: #C98311;
+  --sunny-amber-tint: #FEF4E2;
+  --sunny-amber-border: #F5D49B;
+  --sunny-amber-text: #8A5605;
+
+  /* Semantic Accents — Lava Coral (Danger / Mistakes / Production Fire) */
+  --lava-coral: #F26A4B;
+  --lava-coral-deep: #C84E34;
+  --lava-coral-tint: #FDECE8;
+  --lava-coral-border: #F6BEB1;
+  --lava-coral-text: #B83D22;
+
+  /* Semantic Accents — Voxel Violet (Mastered / Capstone / ML) */
+  --voxel-violet: #8B68D8;
+  --voxel-violet-deep: #6544B4;
+  --voxel-violet-tint: #F2ECFE;
+  --voxel-violet-border: #D5C5FA;
+  --voxel-violet-text: #5B3FA6;
+
+  /* Dark Espresso Console (authentic Ops Panel terminal surface) */
+  --bg-console: #2C2119;
+  --bg-console-header: #221913;
+  --border-console: #4A3728;
+  --text-console: #F4EFE6;
+  --text-console-muted: #C9BDAA;
+
+  /* Radii */
+  --radius-card: 10px;
+  --radius-control: 8px;
+  --radius-badge: 6px;
+}
+
+:root.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces & Canvas — Warm Espresso Voxel (Dark) */
+  --bg-canvas: #1B140F;
+  --dot-color: rgba(201, 189, 170, 0.11);
+  --bg-surface: #261D16;
+  --bg-surface-muted: #34281F;
+  --bg-surface-subtle: #201812;
+  --border-voxel: #4D3C2F;
+  --shadow-voxel: #100B08;
+  --ambient-shadow: rgba(0, 0, 0, 0.3);
+  --ambient-shadow-lg: rgba(0, 0, 0, 0.48);
+  --scrim: rgba(12, 8, 5, 0.65);
+
+  /* Ink */
+  --text-primary: #F4EFE6;
+  --text-secondary: #C5B6A3;
+  --text-muted: #978572;
+
+  /* Semantic Accents — Green */
+  --green-primary: #43B869;
+  --green-mint: #69E0A3;
+  --green-deep: #247541;
+  --green-tint: rgba(67, 184, 105, 0.16);
+  --green-border: #2F6E45;
+  --green-text: #7BE8AE;
+
+  /* Semantic Accents — Cube Blue */
+  --cube-blue: #5A96FA;
+  --cube-blue-deep: #2C64C2;
+  --cube-blue-tint: rgba(77, 139, 245, 0.16);
+  --cube-blue-border: #315B9E;
+  --cube-blue-text: #8FBCFF;
+
+  /* Semantic Accents — Sunny Amber */
+  --sunny-amber: #F5A623;
+  --sunny-amber-deep: #B5740A;
+  --sunny-amber-tint: rgba(245, 166, 35, 0.16);
+  --sunny-amber-border: #7F5818;
+  --sunny-amber-text: #FFD17A;
+
+  /* Semantic Accents — Lava Coral */
+  --lava-coral: #F26A4B;
+  --lava-coral-deep: #B54229;
+  --lava-coral-tint: rgba(242, 106, 75, 0.16);
+  --lava-coral-border: #823928;
+  --lava-coral-text: #FF957D;
+
+  /* Semantic Accents — Voxel Violet */
+  --voxel-violet: #A382EA;
+  --voxel-violet-deep: #6B48B8;
+  --voxel-violet-tint: rgba(163, 130, 234, 0.18);
+  --voxel-violet-border: #5C4296;
+  --voxel-violet-text: #CEBAFF;
+
+  /* Console (deeper sunken espresso) */
+  --bg-console: #15100C;
+  --bg-console-header: #1C1510;
+  --border-console: #3E2F24;
+  --text-console: #F4EFE6;
+  --text-console-muted: #A89A87;
 }
 
 @layer base {
@@ -21,7 +156,25 @@
   }
 
   body {
-    @apply bg-slate-950 text-slate-100 font-sans;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    line-height: 1.6;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  ::selection {
+    background-color: rgba(67, 184, 105, 0.26);
+    color: var(--text-primary);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
   }
 
   button,
@@ -41,6 +194,312 @@
   }
 }
 
+@layer components {
+  .voxel-canvas-bg {
+    background-color: var(--bg-canvas);
+    background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  .font-metric {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .voxel-card {
+    min-width: 0;
+    background-color: var(--bg-surface);
+    border: 1.5px solid var(--border-voxel);
+    border-radius: var(--radius-card);
+    box-shadow: 0 4px 0 var(--shadow-voxel), 0 8px 20px var(--ambient-shadow);
+  }
+
+  .voxel-card-flat {
+    min-width: 0;
+    background-color: var(--bg-surface);
+    border: 1.5px solid var(--border-voxel);
+    border-radius: var(--radius-card);
+  }
+
+  .voxel-card-muted {
+    min-width: 0;
+    background-color: var(--bg-surface-subtle);
+    border: 1.5px solid var(--border-voxel);
+    border-radius: var(--radius-control);
+  }
+
+  .voxel-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-color: var(--green-primary);
+    color: #FFFDF9;
+    font-family: var(--font-heading);
+    font-weight: 800;
+    border: 1.5px solid var(--green-deep);
+    border-radius: var(--radius-control);
+    box-shadow: 0 3px 0 var(--green-deep);
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+  }
+  .voxel-btn-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+  }
+  .voxel-btn-primary:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--green-deep);
+  }
+  .voxel-btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .voxel-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    font-weight: 600;
+    border: 1.5px solid var(--border-voxel);
+    border-radius: var(--radius-control);
+    box-shadow: 0 2px 0 var(--shadow-voxel);
+    transition: transform 0.14s ease, background-color 0.14s ease,
+      box-shadow 0.14s ease;
+  }
+  .voxel-btn-secondary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    background-color: var(--bg-surface-muted);
+  }
+  .voxel-btn-secondary:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 0 0 var(--shadow-voxel);
+  }
+  .voxel-btn-secondary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .voxel-btn-blue {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    background-color: var(--cube-blue);
+    color: #FFFDF9;
+    font-family: var(--font-heading);
+    font-weight: 800;
+    border: 1.5px solid var(--cube-blue-deep);
+    border-radius: var(--radius-control);
+    box-shadow: 0 3px 0 var(--cube-blue-deep);
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+  }
+  .voxel-btn-blue:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.05);
+  }
+  .voxel-btn-blue:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--cube-blue-deep);
+  }
+  .voxel-btn-blue:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .voxel-btn-amber {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    background-color: var(--sunny-amber);
+    color: #2C2119;
+    font-family: var(--font-heading);
+    font-weight: 800;
+    border: 1.5px solid var(--sunny-amber-deep);
+    border-radius: var(--radius-control);
+    box-shadow: 0 3px 0 var(--sunny-amber-deep);
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+  }
+  .voxel-btn-amber:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+  }
+  .voxel-btn-amber:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--sunny-amber-deep);
+  }
+  .voxel-btn-amber:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .voxel-btn-violet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    background-color: var(--voxel-violet);
+    color: #FFFDF9;
+    font-family: var(--font-heading);
+    font-weight: 800;
+    border: 1.5px solid var(--voxel-violet-deep);
+    border-radius: var(--radius-control);
+    box-shadow: 0 3px 0 var(--voxel-violet-deep);
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+  }
+  .voxel-btn-violet:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.05);
+  }
+  .voxel-btn-violet:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--voxel-violet-deep);
+  }
+  .voxel-btn-violet:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .voxel-btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    background-color: var(--lava-coral);
+    color: #FFFDF9;
+    font-family: var(--font-heading);
+    font-weight: 800;
+    border: 1.5px solid var(--lava-coral-deep);
+    border-radius: var(--radius-control);
+    box-shadow: 0 3px 0 var(--lava-coral-deep);
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+  }
+  .voxel-btn-danger:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+  }
+  .voxel-btn-danger:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--lava-coral-deep);
+  }
+  .voxel-btn-danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .voxel-input {
+    width: 100%;
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1.5px solid var(--border-voxel);
+    border-radius: var(--radius-control);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .voxel-input:focus {
+    border-color: var(--green-primary);
+    box-shadow: 0 0 0 3px rgba(67, 184, 105, 0.2);
+  }
+  .voxel-input::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.7;
+  }
+  select.voxel-input,
+  select.voxel-input option {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+  }
+
+  .voxel-console {
+    background-color: var(--bg-console);
+    color: var(--text-console);
+    border: 1.5px solid var(--border-console);
+    border-radius: var(--radius-control);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .voxel-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: var(--radius-badge);
+    padding: 0.25rem 0.625rem;
+    font-family: var(--font-heading);
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .voxel-pill-group {
+    display: inline-flex;
+    align-items: center;
+    border: 1.5px solid var(--border-voxel);
+    background-color: var(--bg-surface);
+    border-radius: var(--radius-control);
+    padding: 2px;
+    box-shadow: 0 2px 0 var(--shadow-voxel);
+  }
+
+  .voxel-progress-track {
+    background-color: var(--bg-surface-muted);
+    border: 1.5px solid var(--border-voxel);
+    border-radius: 9999px;
+    overflow: hidden;
+  }
+
+  .voxel-enter {
+    animation: 0.36s ease-out backwards voxelFadeUp;
+  }
+
+  .voxel-skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--bg-surface-muted);
+    border-radius: var(--radius-control);
+  }
+  .voxel-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(255, 253, 249, 0),
+      rgba(255, 253, 249, 0.45),
+      rgba(255, 253, 249, 0)
+    );
+    animation: 1.4s ease-in-out infinite voxelShimmer;
+  }
+}
+
+@keyframes voxelFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes voxelShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* React Flow Warm Tactile Voxel overrides */
 .react-flow {
   font-family: var(--font-sans);
 }
@@ -49,14 +508,23 @@
   font-family: var(--font-mono);
 }
 
-/* Dark theme overrides for React Flow controls */
 .react-flow__controls {
-  @apply border border-slate-700/80 bg-slate-900/95 shadow-lg rounded-lg overflow-hidden;
+  border: 1.5px solid var(--border-voxel) !important;
+  background-color: var(--bg-surface) !important;
+  border-radius: var(--radius-control) !important;
+  box-shadow: 0 3px 0 var(--shadow-voxel) !important;
+  overflow: hidden;
 }
 
 .react-flow__controls-button {
-  @apply bg-slate-900 text-slate-200 border-b border-slate-800 hover:bg-slate-800 !important;
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-bottom: 1px solid var(--border-voxel) !important;
   fill: currentColor !important;
+}
+
+.react-flow__controls-button:hover {
+  background-color: var(--bg-surface-muted) !important;
 }
 
 .react-flow__controls-button:last-child {

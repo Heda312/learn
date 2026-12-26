@@ -26,30 +26,38 @@ import { useI18n } from "../context/I18nContext";
 import { useWorkspaceStatus } from "../context/WorkspaceStatusContext";
 
 const LEVEL_BADGE_STYLES: Record<LabLevel, string> = {
-  under_the_hood: "bg-sky-500/15 text-sky-300 border-sky-500/35",
-  clean_build: "bg-emerald-500/15 text-emerald-300 border-emerald-500/35",
-  messy_reality: "bg-amber-500/15 text-amber-300 border-amber-500/35",
-  production_fire: "bg-rose-500/15 text-rose-300 border-rose-500/35",
+  under_the_hood:
+    "bg-cube-blue-tint text-cube-blue-text border-cube-blue-border",
+  clean_build:
+    "bg-voxel-green-tint text-voxel-green-text border-voxel-green-border",
+  messy_reality:
+    "bg-sunny-amber-tint text-sunny-amber-text border-sunny-amber-border",
+  production_fire:
+    "bg-lava-coral-tint text-lava-coral-text border-lava-coral-border",
 };
 
 function UnitStatusBadge({ status }: { status?: UnitStatus }) {
   const { t } = useI18n();
   if (!status) {
     return (
-      <span className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 text-[11px] font-mono text-slate-400">
+      <span className="rounded-badge border border-border-voxel bg-surface-muted px-2.5 py-0.5 text-[11px] font-metric font-semibold text-ink-secondary">
         {t.unitStatuses.notStarted}
       </span>
     );
   }
   const styles: Record<UnitStatus, string> = {
-    in_progress: "border-sky-500/40 bg-sky-500/15 text-sky-300",
-    passed: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
-    skipped: "border-amber-500/40 bg-amber-500/15 text-amber-200",
-    mastered: "border-violet-500/40 bg-violet-500/15 text-violet-200",
+    in_progress:
+      "border-cube-blue-border bg-cube-blue-tint text-cube-blue-text",
+    passed:
+      "border-voxel-green-border bg-voxel-green-tint text-voxel-green-text",
+    skipped:
+      "border-sunny-amber-border bg-sunny-amber-tint text-sunny-amber-text",
+    mastered:
+      "border-voxel-violet-border bg-voxel-violet-tint text-voxel-violet-text",
   };
   return (
     <span
-      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-mono ${styles[status]}`}
+      className={`rounded-badge border px-2.5 py-0.5 text-[11px] font-metric font-semibold ${styles[status]}`}
     >
       {t.unitStatuses[status]}
     </span>
@@ -98,8 +106,8 @@ export function ModulePage() {
 
   if (loading && !detail) {
     return (
-      <div className="flex items-center justify-center py-24 text-slate-400 gap-2 text-sm">
-        <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+      <div className="voxel-card p-12 flex items-center justify-center text-ink-secondary gap-2.5 text-sm font-medium">
+        <Loader2 className="h-4 w-4 animate-spin text-voxel-green" />
         {t.modulePage.loading}
       </div>
     );
@@ -110,12 +118,12 @@ export function ModulePage() {
       <div className="space-y-4">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-xs text-sky-400 hover:underline"
+          className="voxel-btn-secondary px-3 py-1.5 text-xs"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           {t.common.backToDashboard}
         </Link>
-        <div className="rounded-xl border border-rose-500/40 bg-rose-950/20 p-5 text-sm text-rose-200">
+        <div className="voxel-card border-lava-coral-border bg-lava-coral-tint p-5 text-sm font-medium text-lava-coral-text">
           {error ?? t.modulePage.notFound}
         </div>
       </div>
@@ -130,51 +138,51 @@ export function ModulePage() {
   const activeLesson = lessons[activeLessonIndex] ?? lessons[0] ?? null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 voxel-enter">
       {/* Breadcrumb & Module Header */}
       <div className="space-y-4">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-sky-300"
+          className="voxel-btn-secondary px-3 py-1.5 text-xs"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           {t.common.backToSkillMap}
         </Link>
 
-        <header className="rounded-xl border border-slate-800 bg-slate-900/80 p-5 space-y-4">
+        <header className="voxel-card p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                <span className="rounded border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-sky-300 uppercase">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-metric">
+                <span className="rounded-badge border border-cube-blue-border bg-cube-blue-tint px-2 py-0.5 text-cube-blue-text font-bold uppercase">
                   {t.domains.short[mod.domain]}
                 </span>
-                <span className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-slate-300">
+                <span className="rounded-badge border border-border-voxel bg-surface-subtle px-2 py-0.5 text-ink-secondary font-semibold">
                   {t.difficulties[mod.difficulty]}
                 </span>
-                <span className="inline-flex items-center gap-1 text-slate-400">
-                  <Clock className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1 text-ink-secondary font-medium">
+                  <Clock className="h-3.5 w-3.5" />
                   {t.modulePage.hoursShort(mod.estimated_hours)}
                 </span>
-                <span className="text-slate-500">{mod.id}</span>
+                <span className="text-ink-muted">{mod.id}</span>
               </div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-100">
+              <h1 className="font-heading text-2xl font-extrabold tracking-tight text-ink-primary">
                 {mod.title}
               </h1>
             </div>
 
-            <div className="text-right font-mono">
-              <div className="text-2xl font-bold text-emerald-300">
+            <div className="text-right">
+              <div className="font-heading text-3xl font-extrabold font-metric text-voxel-green-text">
                 {detail.percentDone}%
               </div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[11px] font-metric text-ink-muted">
                 {t.modulePage.weightLegend}
               </div>
             </div>
           </div>
 
-          <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+          <div className="voxel-progress-track h-2.5">
             <div
-              className="h-full rounded-full bg-emerald-400 transition-all"
+              className="h-full rounded-full bg-gradient-to-r from-voxel-green to-voxel-green-mint transition-all"
               style={{
                 width: `${Math.min(100, Math.max(0, detail.percentDone))}%`,
               }}
@@ -184,28 +192,30 @@ export function ModulePage() {
       </div>
 
       {/* Diagnostic Pre-test Card */}
-      <section className="rounded-xl border border-sky-500/30 bg-sky-950/15 p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <ClipboardCheck className="h-4 w-4 text-sky-400" />
-            <h2 className="text-sm font-semibold text-slate-100">
+      <section className="voxel-card border-cube-blue-border bg-cube-blue-tint/55 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1.5 min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="h-7 w-7 rounded-badge bg-surface border border-cube-blue-border flex items-center justify-center text-cube-blue-text">
+              <ClipboardCheck className="h-4 w-4" />
+            </span>
+            <h2 className="font-heading text-base font-extrabold text-ink-primary">
               {t.modulePage.pretestTitle}
             </h2>
             <UnitStatusBadge status={pretestProgress?.status} />
             {pretestProgress?.score !== null &&
               pretestProgress?.score !== undefined && (
-                <span className="text-xs font-mono text-sky-300">
+                <span className="text-xs font-metric font-bold text-cube-blue-text">
                   {t.modulePage.bestScore(pretestProgress.score)}
                 </span>
               )}
           </div>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-ink-secondary leading-relaxed">
             {t.modulePage.pretestDescPrefix}{" "}
-            <strong className="text-sky-200">
+            <strong className="text-cube-blue-text font-bold">
               &ge; {mod.pass_thresholds.pretest_skip_score}%
             </strong>{" "}
             {t.modulePage.pretestDescMid}{" "}
-            <code className="font-mono text-amber-200">
+            <code className="rounded-badge border border-sunny-amber-border bg-sunny-amber-tint px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sunny-amber-text">
               {t.unitStatuses.skipped}
             </code>
             {t.modulePage.pretestDescSuffix}
@@ -214,7 +224,7 @@ export function ModulePage() {
 
         <Link
           to={`/modules/${encodeURIComponent(mod.id)}/assessments/pretest`}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+          className="voxel-btn-blue px-4 py-2 text-xs shrink-0"
         >
           {pretestProgress
             ? t.modulePage.retakePretest
@@ -224,11 +234,13 @@ export function ModulePage() {
 
       {/* Theory Lessons + Mermaid + Step-Through + Feynman Gate */}
       {lessons.length > 0 && activeLesson && (
-        <section className="rounded-xl border border-slate-800 bg-slate-900/75 p-5 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <section className="voxel-card p-5 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-border-voxel pb-4">
             <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-sky-400" />
-              <h2 className="text-base font-semibold text-slate-100">
+              <span className="h-7 w-7 rounded-badge bg-cube-blue-tint border border-cube-blue-border flex items-center justify-center text-cube-blue-text">
+                <BookOpen className="h-4 w-4" />
+              </span>
+              <h2 className="font-heading text-lg font-extrabold text-ink-primary">
                 {t.modulePage.theoryHeading}
               </h2>
             </div>
@@ -240,10 +252,10 @@ export function ModulePage() {
                     key={lesson.unitId}
                     type="button"
                     onClick={() => setActiveLessonIndex(idx)}
-                    className={`rounded-lg px-3 py-1 text-xs border transition-colors ${
+                    className={`rounded-control px-3 py-1 text-xs font-semibold border-[1.5px] transition-all ${
                       idx === activeLessonIndex
-                        ? "border-sky-500/60 bg-sky-500/15 text-sky-200"
-                        : "border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200"
+                        ? "border-voxel-green-border bg-voxel-green-tint text-voxel-green-text shadow-[0_2px_0_var(--green-border)]"
+                        : "border-border-voxel bg-surface-subtle text-ink-secondary hover:text-ink-primary hover:bg-surface-muted"
                     }`}
                   >
                     {lesson.title}
@@ -270,39 +282,41 @@ export function ModulePage() {
 
       {/* Real-Case Labs Section */}
       {labUnits.length > 0 && (
-        <section className="rounded-xl border border-slate-800 bg-slate-900/75 p-5 space-y-4">
+        <section className="voxel-card p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2">
-            <FlaskConical className="h-4 w-4 text-emerald-400" />
-            <h2 className="text-base font-semibold text-slate-100">
+            <span className="h-7 w-7 rounded-badge bg-voxel-green-tint border border-voxel-green-border flex items-center justify-center text-voxel-green-text">
+              <FlaskConical className="h-4 w-4" />
+            </span>
+            <h2 className="font-heading text-lg font-extrabold text-ink-primary">
               {t.modulePage.labsHeading}
             </h2>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {labUnits.map((lab) => {
               const unitProg = progressByUnit.get(lab.id);
               return (
                 <div
                   key={lab.id}
-                  className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-3"
+                  className="rounded-control border-[1.5px] border-border-voxel bg-surface-subtle p-4 shadow-[0_2px_0_var(--shadow-voxel)] space-y-3"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="space-y-1">
+                  <div className="flex flex-wrap items-start justify-between gap-2.5">
+                    <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`rounded-full border px-2 py-0.5 text-[10px] font-mono ${LEVEL_BADGE_STYLES[lab.level]}`}
+                          className={`rounded-badge border px-2 py-0.5 text-[10px] font-metric font-bold ${LEVEL_BADGE_STYLES[lab.level]}`}
                         >
                           {t.labLevels[lab.level]}
                         </span>
-                        <span className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 text-[10px] font-mono text-slate-400">
+                        <span className="rounded-badge border border-border-voxel bg-surface px-2 py-0.5 text-[10px] font-metric text-ink-secondary">
                           {t.modulePage.runtimePrefix} {lab.lab_runtime}
                         </span>
                         <UnitStatusBadge status={unitProg?.status} />
                       </div>
-                      <h3 className="text-sm font-semibold text-slate-100">
+                      <h3 className="font-heading text-base font-extrabold text-ink-primary">
                         {lab.title}
                       </h3>
-                      <div className="text-[11px] font-mono text-slate-500">
+                      <div className="text-[11px] font-metric text-ink-muted">
                         {lab.id}
                         {unitProg?.commitSha
                           ? ` • ${t.modulePage.commitPrefix} ${unitProg.commitSha.slice(0, 7)}`
@@ -320,9 +334,9 @@ export function ModulePage() {
                           title: lab.title,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
+                      className="voxel-btn-secondary px-3 py-1.5 text-xs"
                     >
-                      <Bot className="h-3.5 w-3.5 text-sky-400" />
+                      <Bot className="h-3.5 w-3.5 text-voxel-green" />
                       {t.modulePage.askTutor}
                     </button>
                   </div>
@@ -341,24 +355,26 @@ export function ModulePage() {
       )}
 
       {/* Interactive Post-test Card */}
-      <section className="rounded-xl border border-emerald-500/30 bg-emerald-950/15 p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Wrench className="h-4 w-4 text-emerald-400" />
-            <h2 className="text-sm font-semibold text-slate-100">
+      <section className="voxel-card border-voxel-green-border bg-voxel-green-tint/55 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1.5 min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="h-7 w-7 rounded-badge bg-surface border border-voxel-green-border flex items-center justify-center text-voxel-green-text">
+              <Wrench className="h-4 w-4" />
+            </span>
+            <h2 className="font-heading text-base font-extrabold text-ink-primary">
               {t.modulePage.posttestTitle}
             </h2>
             <UnitStatusBadge status={posttestProgress?.status} />
             {posttestProgress?.score !== null &&
               posttestProgress?.score !== undefined && (
-                <span className="text-xs font-mono text-emerald-300">
+                <span className="text-xs font-metric font-bold text-voxel-green-text">
                   {t.modulePage.bestScore(posttestProgress.score)}
                 </span>
               )}
           </div>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-ink-secondary leading-relaxed">
             {t.modulePage.posttestDescPrefix}{" "}
-            <strong className="text-emerald-200">
+            <strong className="text-voxel-green-text font-bold">
               &ge; {mod.pass_thresholds.posttest_pass_score}%
             </strong>
             {t.modulePage.posttestDescSuffix}
@@ -367,7 +383,7 @@ export function ModulePage() {
 
         <Link
           to={`/modules/${encodeURIComponent(mod.id)}/assessments/posttest`}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+          className="voxel-btn-primary px-4 py-2 text-xs shrink-0"
         >
           {posttestProgress
             ? t.modulePage.retakePosttest
@@ -377,23 +393,25 @@ export function ModulePage() {
 
       {/* Mini Capstone + Grill Me Section */}
       {capstoneUnits.length > 0 && (
-        <section className="rounded-xl border border-violet-500/30 bg-violet-950/10 p-5 sm:p-6 space-y-5">
+        <section className="voxel-card border-voxel-violet-border bg-voxel-violet-tint/45 p-5 sm:p-6 space-y-5">
           {capstoneUnits.map((capstone) => {
             const capProg = progressByUnit.get(capstone.id);
             return (
               <div key={capstone.id} className="space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <ShieldCheck className="h-4 w-4 text-violet-300" />
-                      <h2 className="text-base font-semibold text-slate-100">
+                      <span className="h-7 w-7 rounded-badge bg-surface border border-voxel-violet-border flex items-center justify-center text-voxel-violet-text">
+                        <ShieldCheck className="h-4 w-4" />
+                      </span>
+                      <h2 className="font-heading text-lg font-extrabold text-ink-primary">
                         {capstone.title}
                       </h2>
                       <UnitStatusBadge status={capProg?.status} />
                     </div>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-ink-secondary">
                       {t.modulePage.capstoneDescPrefix}{" "}
-                      <code className="font-mono text-violet-300">
+                      <code className="rounded-badge border border-voxel-violet-border bg-surface px-1.5 py-0.5 font-mono text-[11px] font-semibold text-voxel-violet-text">
                         {t.unitStatuses.mastered}
                       </code>
                       {t.modulePage.capstoneDescSuffix}
@@ -410,7 +428,7 @@ export function ModulePage() {
                         title: capstone.title,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/15 px-3.5 py-2 text-xs font-medium text-violet-200 hover:bg-violet-500/25"
+                    className="voxel-btn-violet px-3.5 py-2 text-xs"
                   >
                     <Bot className="h-3.5 w-3.5" />
                     {t.modulePage.openGrillMe}
@@ -425,14 +443,14 @@ export function ModulePage() {
                 />
 
                 {capstoneRubric && (
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/75 p-4 space-y-2.5">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-violet-300">
+                  <div className="rounded-control border-[1.5px] border-border-voxel bg-surface p-4 space-y-2.5">
+                    <h3 className="text-xs font-heading font-extrabold uppercase tracking-wider text-voxel-violet-text">
                       {t.modulePage.rubricHeading}
                     </h3>
-                    <ul className="space-y-1.5 text-xs text-slate-300">
+                    <ul className="space-y-2 text-xs text-ink-primary">
                       {capstoneRubric.pass_criteria.map((criterion, idx) => (
                         <li key={idx} className="flex items-start gap-2">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-violet-400 shrink-0 mt-0.5" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-voxel-violet shrink-0 mt-0.5" />
                           <span>{criterion}</span>
                         </li>
                       ))}
@@ -441,7 +459,7 @@ export function ModulePage() {
                 )}
 
                 {capstoneReadme && (
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-4">
+                  <div className="rounded-control border-[1.5px] border-border-voxel bg-surface p-4 sm:p-5">
                     <LessonMarkdown markdown={capstoneReadme} />
                   </div>
                 )}

@@ -10,6 +10,7 @@ import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   CheckCircle2,
+  ClipboardCheck,
   Loader2,
   RotateCcw,
   Send,
@@ -154,8 +155,8 @@ export function AssessmentPage() {
 
   if (loading && !assessment) {
     return (
-      <div className="flex items-center justify-center py-24 text-slate-400 gap-2 text-sm">
-        <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+      <div className="voxel-card p-12 flex items-center justify-center text-ink-secondary gap-2.5 text-sm font-medium">
+        <Loader2 className="h-4 w-4 animate-spin text-voxel-green" />
         {t.assessmentPage.loading}
       </div>
     );
@@ -164,14 +165,11 @@ export function AssessmentPage() {
   if (!assessment || !validTestType || !moduleId) {
     return (
       <div className="space-y-4">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-xs text-sky-400 hover:underline"
-        >
+        <Link to="/" className="voxel-btn-secondary px-3 py-1.5 text-xs">
           <ArrowLeft className="h-3.5 w-3.5" />
           {t.common.backToDashboard}
         </Link>
-        <div className="rounded-xl border border-rose-500/40 bg-rose-950/20 p-5 text-sm text-rose-200">
+        <div className="voxel-card border-lava-coral-border bg-lava-coral-tint p-5 text-sm font-medium text-lava-coral-text">
           {error ?? t.assessmentPage.unavailable}
         </div>
       </div>
@@ -186,16 +184,16 @@ export function AssessmentPage() {
   const allAnswered = answeredCount === assessment.questions.length;
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
+    <div className="space-y-6 max-w-4xl mx-auto voxel-enter">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to={`/modules/${encodeURIComponent(moduleId)}`}
-          className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-sky-300"
+          className="voxel-btn-secondary px-3 py-1.5 text-xs"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           {t.assessmentPage.backTo(moduleDetail?.module.title ?? moduleId)}
         </Link>
-        <span className="font-mono text-xs text-slate-400">
+        <span className="rounded-badge border border-border-voxel bg-surface px-2.5 py-1 font-metric text-xs font-bold text-ink-primary shadow-[0_2px_0_var(--shadow-voxel)]">
           {t.assessmentPage.answeredCount(
             answeredCount,
             assessment.questions.length,
@@ -203,16 +201,23 @@ export function AssessmentPage() {
         </span>
       </div>
 
-      <header className="rounded-xl border border-slate-800 bg-slate-900/80 p-5 space-y-1.5">
-        <div className="text-xs font-mono uppercase tracking-wider text-sky-400">
+      <header className="voxel-card p-5 sm:p-6 space-y-2">
+        <span
+          className={`voxel-eyebrow border ${
+            validTestType === "pretest"
+              ? "bg-cube-blue-tint text-cube-blue-text border-cube-blue-border"
+              : "bg-voxel-green-tint text-voxel-green-text border-voxel-green-border"
+          }`}
+        >
+          <ClipboardCheck className="h-3.5 w-3.5" />
           {validTestType === "pretest"
             ? t.assessmentPage.pretestLabel
             : t.assessmentPage.posttestLabel}
-        </div>
-        <h1 className="text-xl font-bold text-slate-100">
+        </span>
+        <h1 className="font-heading text-2xl font-extrabold text-ink-primary">
           {moduleDetail?.module.title ?? moduleId}
         </h1>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-ink-secondary leading-relaxed">
           {validTestType === "pretest"
             ? t.assessmentPage.pretestDesc(threshold)
             : t.assessmentPage.posttestDesc(threshold)}
@@ -222,27 +227,27 @@ export function AssessmentPage() {
       {/* Graded Results Banner */}
       {submission && (
         <section
-          className={`rounded-xl border p-5 space-y-3 ${
+          className={`voxel-card p-5 space-y-3 ${
             submission.passed
-              ? "border-emerald-500/45 bg-emerald-950/20"
-              : "border-amber-500/45 bg-amber-950/20"
+              ? "border-voxel-green-border bg-voxel-green-tint/55"
+              : "border-sunny-amber-border bg-sunny-amber-tint/55"
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-3">
               {submission.passed ? (
-                <CheckCircle2 className="h-6 w-6 text-emerald-400" />
+                <CheckCircle2 className="h-6 w-6 text-voxel-green shrink-0" />
               ) : (
-                <XCircle className="h-6 w-6 text-amber-400" />
+                <XCircle className="h-6 w-6 text-sunny-amber shrink-0" />
               )}
               <div>
-                <h2 className="text-base font-bold text-slate-100">
+                <h2 className="font-heading text-lg font-extrabold text-ink-primary">
                   {t.assessmentPage.scoreHeader(
                     submission.score,
                     submission.passed,
                   )}
                 </h2>
-                <p className="text-xs text-slate-300">
+                <p className="text-xs text-ink-secondary">
                   {t.assessmentPage.correctCount(
                     submission.results.filter((r) => r.correct).length,
                     submission.results.length,
@@ -256,14 +261,14 @@ export function AssessmentPage() {
               <button
                 type="button"
                 onClick={() => void loadAssessment(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+                className="voxel-btn-secondary px-3 py-1.5 text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 {t.assessmentPage.retake}
               </button>
               <Link
                 to={`/modules/${encodeURIComponent(moduleId)}`}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+                className="voxel-btn-primary px-3.5 py-1.5 text-xs"
               >
                 {t.assessmentPage.returnToModule}
               </Link>
@@ -271,11 +276,11 @@ export function AssessmentPage() {
           </div>
 
           {submission.skippedBasicUnits && (
-            <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200">
-              <Sparkles className="h-4 w-4 text-emerald-300 shrink-0" />
+            <div className="flex items-center gap-2 rounded-control border-[1.5px] border-voxel-green-border bg-surface px-3.5 py-2 text-xs font-medium text-voxel-green-text">
+              <Sparkles className="h-4 w-4 text-voxel-green shrink-0" />
               <span>
                 {t.assessmentPage.skippedBannerPrefix(threshold)}{" "}
-                <code className="font-mono font-semibold">
+                <code className="font-mono font-bold">
                   {t.unitStatuses.skipped}
                 </code>{" "}
                 {t.assessmentPage.skippedBannerSuffix}
@@ -288,7 +293,7 @@ export function AssessmentPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-4 py-3 text-xs text-rose-200"
+          className="rounded-control border-[1.5px] border-lava-coral-border bg-lava-coral-tint px-4 py-3 text-xs font-medium text-lava-coral-text"
         >
           {error}
         </div>
@@ -317,8 +322,8 @@ export function AssessmentPage() {
         })}
 
         {!submission && (
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <span className="text-xs text-slate-400">
+          <div className="voxel-card p-4 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-medium text-ink-secondary">
               {allAnswered
                 ? t.assessmentPage.readyToGrade
                 : t.assessmentPage.remainingQuestions(
@@ -329,7 +334,7 @@ export function AssessmentPage() {
             <button
               type="submit"
               disabled={!allAnswered || submitting}
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="voxel-btn-primary px-5 py-2.5 text-sm"
             >
               <Send className="h-4 w-4" />
               {submitting

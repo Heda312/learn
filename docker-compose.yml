@@ -16,6 +16,8 @@ services:
       CURRICULUM_DIR: ${CURRICULUM_DIR:-/data/curriculum-repo/curriculum}
       WEB_DIST_DIR: ${WEB_DIST_DIR:-/app/public}
       APP_AUTH_TOKEN: ${APP_AUTH_TOKEN:?APP_AUTH_TOKEN must be set in .env or environment}
+      AUTH_USERNAME: ${AUTH_USERNAME:-admin}
+      AUTH_PASSWORD: ${AUTH_PASSWORD:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       GITHUB_WORKSPACE_REPO: ${GITHUB_WORKSPACE_REPO:-}
       GITHUB_READ_TOKEN: ${GITHUB_READ_TOKEN:-}

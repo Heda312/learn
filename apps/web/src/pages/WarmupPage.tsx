@@ -148,25 +148,25 @@ export function WarmupPage() {
 
   if (loading && !warmup) {
     return (
-      <div className="flex items-center justify-center py-24 text-slate-400 gap-2 text-sm">
-        <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+      <div className="voxel-card p-12 flex items-center justify-center text-ink-secondary gap-2.5 text-sm font-medium">
+        <Loader2 className="h-4 w-4 animate-spin text-sunny-amber" />
         {t.warmupPage.loading}
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      <header className="rounded-xl border border-amber-500/30 bg-slate-900/80 p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-amber-300 text-xs font-mono uppercase tracking-wider">
-            <Flame className="h-4 w-4" />
+    <div className="space-y-6 max-w-4xl mx-auto voxel-enter">
+      <header className="voxel-card border-sunny-amber-border p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <span className="voxel-eyebrow bg-sunny-amber-tint text-sunny-amber-text border border-sunny-amber-border">
+            <Flame className="h-3.5 w-3.5" />
             {t.warmupPage.badge}
-          </div>
-          <h1 className="text-xl font-bold text-slate-100">
+          </span>
+          <h1 className="font-heading text-2xl font-extrabold text-ink-primary">
             {t.warmupPage.title}
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-ink-secondary">
             {t.warmupPage.subtitle(warmup?.totalAvailable ?? 0)}
           </p>
         </div>
@@ -174,7 +174,7 @@ export function WarmupPage() {
         <button
           type="button"
           onClick={() => void loadWarmup(false)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+          className="voxel-btn-secondary px-3.5 py-2 text-xs"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           {t.warmupPage.refreshSet}
@@ -182,18 +182,20 @@ export function WarmupPage() {
       </header>
 
       {submission && (
-        <section className="rounded-xl border border-emerald-500/40 bg-emerald-950/20 p-5 flex flex-wrap items-center justify-between gap-3">
+        <section className="voxel-card border-voxel-green-border bg-voxel-green-tint/55 p-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-            <div className="text-sm text-emerald-100">
+            <CheckCircle2 className="h-5 w-5 text-voxel-green shrink-0" />
+            <div className="text-sm text-ink-primary">
               {t.warmupPage.recordedPrefix}{" "}
-              <strong>{submission.reviewedCount}</strong>{" "}
+              <strong className="font-bold">{submission.reviewedCount}</strong>{" "}
               {t.warmupPage.mistakesReviewed}
               {submission.score !== null && (
                 <>
                   {" "}
                   &bull; {t.warmupPage.questionScore}{" "}
-                  <strong>{submission.score}%</strong>
+                  <strong className="font-metric font-bold text-voxel-green-text">
+                    {submission.score}%
+                  </strong>
                 </>
               )}
               .
@@ -203,7 +205,7 @@ export function WarmupPage() {
           <button
             type="button"
             onClick={() => void loadWarmup(false)}
-            className="rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+            className="voxel-btn-primary px-4 py-1.5 text-xs"
           >
             {t.warmupPage.nextSet}
           </button>
@@ -213,14 +215,14 @@ export function WarmupPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-4 py-3 text-xs text-rose-200"
+          className="rounded-control border-[1.5px] border-lava-coral-border bg-lava-coral-tint px-4 py-3 text-xs font-medium text-lava-coral-text"
         >
           {error}
         </div>
       )}
 
       {!warmup || warmup.items.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-8 text-center text-sm text-slate-400">
+        <div className="voxel-card p-8 text-center text-sm text-ink-secondary">
           {t.warmupPage.empty}
         </div>
       ) : (
@@ -234,43 +236,49 @@ export function WarmupPage() {
               return (
                 <article
                   key={item.itemId}
-                  className="rounded-xl border border-amber-500/30 bg-slate-900/75 p-5 space-y-3"
+                  className="voxel-card border-sunny-amber-border p-5 space-y-3.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-mono">
-                      <span className="rounded bg-amber-500/15 border border-amber-500/35 px-2 py-0.5 text-amber-200">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-metric">
+                      <span className="rounded-badge bg-sunny-amber-tint border border-sunny-amber-border px-2 py-0.5 font-bold text-sunny-amber-text">
                         {t.warmupPage.mistakeRecallBadge}
                       </span>
-                      <span className="text-slate-400">{mistake.moduleId}</span>
-                      <span className="text-sky-300">#{mistake.topicTag}</span>
+                      <span className="text-ink-secondary font-semibold">
+                        {mistake.moduleId}
+                      </span>
+                      <span className="text-cube-blue-text font-semibold">
+                        #{mistake.topicTag}
+                      </span>
                     </div>
-                    <span className="text-[11px] font-mono text-slate-500">
+                    <span className="text-[11px] font-metric text-ink-muted">
                       {t.warmupPage.reviewedTimes(mistake.reviewCnt)}
                     </span>
                   </div>
 
-                  <div className="rounded-lg border border-slate-800 bg-slate-950 p-3.5 space-y-1">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500">
+                  <div className="rounded-control border-[1.5px] border-border-voxel bg-surface-subtle p-3.5 space-y-1">
+                    <div className="text-[10px] font-heading font-extrabold uppercase tracking-wider text-ink-muted">
                       {t.warmupPage.symptomPrompt}
                     </div>
-                    <p className="text-sm text-slate-100">{mistake.symptom}</p>
+                    <p className="text-sm font-medium text-ink-primary">
+                      {mistake.symptom}
+                    </p>
                   </div>
 
                   {isRevealed ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div className="rounded-lg border border-slate-800 bg-slate-950/80 p-3 space-y-1">
-                        <div className="font-mono uppercase text-[10px] text-rose-300">
+                      <div className="rounded-control border-[1.5px] border-lava-coral-border bg-lava-coral-tint/45 p-3 space-y-1">
+                        <div className="font-heading font-extrabold uppercase text-[10px] text-lava-coral-text">
                           {t.warmupPage.rootCause}
                         </div>
-                        <p className="text-slate-200 leading-relaxed">
+                        <p className="text-ink-primary leading-relaxed">
                           {mistake.rootCause}
                         </p>
                       </div>
-                      <div className="rounded-lg border border-slate-800 bg-slate-950/80 p-3 space-y-1">
-                        <div className="font-mono uppercase text-[10px] text-emerald-300">
+                      <div className="rounded-control border-[1.5px] border-voxel-green-border bg-voxel-green-tint/45 p-3 space-y-1">
+                        <div className="font-heading font-extrabold uppercase text-[10px] text-voxel-green-text">
                           {t.warmupPage.takeaway}
                         </div>
-                        <p className="text-slate-200 leading-relaxed">
+                        <p className="text-ink-primary leading-relaxed">
                           {mistake.takeaway}
                         </p>
                       </div>
@@ -279,20 +287,20 @@ export function WarmupPage() {
                     <button
                       type="button"
                       onClick={() => handleToggleReveal(mistake.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+                      className="voxel-btn-secondary px-3 py-1.5 text-xs"
                     >
-                      <Eye className="h-3.5 w-3.5 text-sky-400" />
+                      <Eye className="h-3.5 w-3.5 text-cube-blue" />
                       {t.warmupPage.revealButton}
                     </button>
                   )}
 
                   {!submission && (
-                    <label className="flex items-center gap-2 text-xs text-slate-300 pt-1 cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs font-medium text-ink-primary pt-1 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={isReviewed}
                         onChange={() => handleToggleReviewed(mistake.id)}
-                        className="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500"
+                        className="rounded border-border-voxel accent-[var(--green-primary)]"
                       />
                       {t.warmupPage.markReviewedCheckbox}
                     </label>
@@ -327,7 +335,7 @@ export function WarmupPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-40"
+                className="voxel-btn-amber px-5 py-2.5 text-sm"
               >
                 <Send className="h-4 w-4" />
                 {submitting ? t.common.saving : t.warmupPage.completeButton}

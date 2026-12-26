@@ -9,10 +9,19 @@ export {
 } from "./app.js";
 export {
   AUTH_COOKIE_NAME,
+  DEFAULT_AUTH_USERNAME,
+  createSessionCookieValue,
+  ensureOwnerAuth,
   extractBearerToken,
+  extractCookieToken,
   extractRequestToken,
+  getOwnerAuth,
+  hashPassword,
+  isRequestAuthenticated,
   registerAuth,
   verifyAuthToken,
+  verifyPassword,
+  verifySessionCookieValue,
 } from "./auth.js";
 export {
   CurriculumLoader,
@@ -85,6 +94,8 @@ async function startServer(): Promise<void> {
 
   const app = await buildApp({
     authToken,
+    authUsername: process.env.AUTH_USERNAME,
+    authPassword: process.env.AUTH_PASSWORD,
     dbPath: process.env.DB_PATH,
     curriculumDir: process.env.CURRICULUM_DIR,
     serveStatic,

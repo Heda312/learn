@@ -57,8 +57,10 @@ function SpotTheBugBody({
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
-        <span>{t.assessmentCard.language(question.language)}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-metric text-ink-secondary">
+        <span className="font-semibold">
+          {t.assessmentCard.language(question.language)}
+        </span>
         <span>
           {selectedLines.length > 0
             ? t.assessmentCard.selectedLines(selectedLines.join(", "))
@@ -66,8 +68,8 @@ function SpotTheBugBody({
         </span>
       </div>
 
-      <div className="rounded-lg border border-slate-800 bg-slate-950 overflow-x-auto">
-        <div className="divide-y divide-slate-900 min-w-max">
+      <div className="voxel-console overflow-x-auto shadow-[0_3px_0_var(--shadow-voxel)]">
+        <div className="divide-y divide-console-border/70 min-w-max">
           {lines.map((lineText, idx) => {
             const lineNum = idx + 1;
             const isSelected = selectedLines.includes(lineNum);
@@ -82,15 +84,15 @@ function SpotTheBugBody({
                 aria-pressed={isSelected}
                 className={`w-full flex items-stretch text-left font-mono text-xs transition-colors ${
                   isSelected
-                    ? "bg-amber-500/20 text-amber-100"
-                    : "hover:bg-slate-900 text-slate-300"
+                    ? "bg-[#F5A623]/25 text-[#FFFDF9]"
+                    : "hover:bg-white/5 text-console-text"
                 } ${disabled ? "cursor-default" : "cursor-pointer"}`}
               >
                 <span
                   className={`w-11 shrink-0 select-none px-3 py-1.5 text-right border-r ${
                     isSelected
-                      ? "border-amber-500/40 bg-amber-500/25 text-amber-200 font-semibold"
-                      : "border-slate-800 text-slate-500"
+                      ? "border-[#F5A623]/60 bg-[#F5A623]/30 text-[#FFD17A] font-bold"
+                      : "border-console-border text-console-muted"
                   }`}
                 >
                   {lineNum}
@@ -162,8 +164,8 @@ function ParsonsOrderBody({
   };
 
   return (
-    <div className="space-y-2">
-      <p className="text-[11px] font-mono text-slate-400">
+    <div className="space-y-2.5">
+      <p className="text-[11px] font-metric text-ink-secondary">
         {t.assessmentCard.parsonsInstruction}
       </p>
 
@@ -185,17 +187,17 @@ function ParsonsOrderBody({
                 setDragIndex(null);
                 setOverIndex(null);
               }}
-              className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors ${
+              className={`flex items-center gap-3 rounded-control border-[1.5px] px-3 py-2.5 transition-all ${
                 isDropTarget
-                  ? "border-sky-400 bg-sky-500/15"
-                  : "border-slate-800 bg-slate-950 hover:border-slate-700"
+                  ? "border-cube-blue bg-cube-blue-tint shadow-[0_3px_0_var(--cube-blue-border)]"
+                  : "border-border-voxel bg-surface-subtle shadow-[0_2px_0_var(--shadow-voxel)] hover:bg-surface-muted/60"
               } ${disabled ? "opacity-90" : "cursor-grab active:cursor-grabbing"}`}
             >
-              <GripVertical className="h-4 w-4 text-slate-600 shrink-0" />
-              <span className="h-6 w-6 rounded-md bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-mono text-sky-300 shrink-0">
+              <GripVertical className="h-4 w-4 text-ink-muted shrink-0" />
+              <span className="h-6 w-6 rounded-badge bg-cube-blue-tint border border-cube-blue-border flex items-center justify-center text-xs font-metric font-bold text-cube-blue-text shrink-0">
                 {idx + 1}
               </span>
-              <span className="flex-1 text-sm text-slate-200 leading-snug">
+              <span className="flex-1 text-sm text-ink-primary leading-snug">
                 {item.text}
               </span>
 
@@ -208,7 +210,7 @@ function ParsonsOrderBody({
                     onClick={() =>
                       onOrderChange(moveOrderedItem(orderedIds, idx, idx - 1))
                     }
-                    className="rounded border border-slate-700 bg-slate-900 p-1 text-slate-300 hover:bg-slate-800 disabled:opacity-30"
+                    className="voxel-btn-secondary p-1"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
@@ -219,7 +221,7 @@ function ParsonsOrderBody({
                     onClick={() =>
                       onOrderChange(moveOrderedItem(orderedIds, idx, idx + 1))
                     }
-                    className="rounded border border-slate-700 bg-slate-900 p-1 text-slate-300 hover:bg-slate-800 disabled:opacity-30"
+                    className="voxel-btn-secondary p-1"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </button>
@@ -250,12 +252,12 @@ function ConfigFixBody({
 
   return (
     <div className="space-y-3">
-      <div className="rounded-lg border border-slate-800 bg-slate-950 p-3.5 font-mono text-xs text-slate-200 overflow-x-auto whitespace-pre-wrap leading-relaxed">
+      <div className="voxel-console p-3.5 text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed shadow-[0_3px_0_var(--shadow-voxel)]">
         {parts.map((part, idx) =>
           blankRegex.test(part) ? (
             <span
               key={idx}
-              className="inline-block rounded px-1.5 py-0.5 mx-0.5 border border-sky-500/50 bg-sky-500/15 text-sky-200"
+              className="inline-block rounded-badge px-1.5 py-0.5 mx-0.5 border border-[#69E0A3]/60 bg-[#43B869]/25 text-[#69E0A3] font-bold"
             >
               {value.trim().length > 0 ? value : part}
             </span>
@@ -268,7 +270,7 @@ function ConfigFixBody({
       <div>
         <label
           htmlFor={`config-fix-${question.id}`}
-          className="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5"
+          className="block text-xs font-bold text-ink-primary mb-1.5"
         >
           {t.assessmentCard.fillBlankLabel}
         </label>
@@ -279,7 +281,7 @@ function ConfigFixBody({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={t.assessmentCard.fillBlankPlaceholder}
-          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm font-mono text-slate-100 placeholder:text-slate-600 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 disabled:opacity-70"
+          className="voxel-input font-mono disabled:opacity-70"
         />
       </div>
     </div>
@@ -310,17 +312,17 @@ function ScenarioChoiceBody({
             aria-checked={isSelected}
             disabled={disabled}
             onClick={() => onSelect(option.id)}
-            className={`w-full text-left flex items-start gap-3 rounded-lg border p-3.5 transition-colors ${
+            className={`w-full text-left flex items-start gap-3 rounded-control border-[1.5px] p-3.5 transition-all ${
               isSelected
-                ? "border-sky-400 bg-sky-500/15 text-sky-50"
-                : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700"
+                ? "border-voxel-green-deep bg-voxel-green-tint text-ink-primary shadow-[0_3px_0_var(--green-border)] -translate-y-0.5"
+                : "border-border-voxel bg-surface-subtle text-ink-primary hover:bg-surface-muted/70 shadow-[0_2px_0_var(--shadow-voxel)]"
             } ${disabled ? "cursor-default" : "cursor-pointer"}`}
           >
             <span
-              className={`h-6 w-6 rounded-full border flex items-center justify-center text-xs font-mono shrink-0 mt-0.5 ${
+              className={`h-6 w-6 rounded-badge border-[1.5px] flex items-center justify-center text-xs font-metric font-bold shrink-0 mt-0.5 ${
                 isSelected
-                  ? "border-sky-400 bg-sky-400 text-slate-950 font-bold"
-                  : "border-slate-700 text-slate-400"
+                  ? "border-voxel-green-deep bg-voxel-green text-[#FFFDF9]"
+                  : "border-border-voxel bg-surface text-ink-secondary"
               }`}
             >
               {letter}
@@ -346,20 +348,20 @@ export function AssessmentQuestionCard({
 
   return (
     <article
-      className={`rounded-xl border p-5 space-y-4 ${
+      className={`voxel-card p-5 space-y-4 ${
         result
           ? result.correct
-            ? "border-emerald-500/40 bg-emerald-950/10"
-            : "border-rose-500/40 bg-rose-950/10"
-          : "border-slate-800 bg-slate-900/75"
+            ? "border-voxel-green-border bg-voxel-green-tint/35"
+            : "border-lava-coral-border bg-lava-coral-tint/35"
+          : ""
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center justify-center rounded-md bg-slate-800 px-2 py-0.5 text-xs font-mono text-slate-300">
+          <span className="inline-flex items-center justify-center rounded-badge border border-border-voxel bg-surface-muted px-2 py-0.5 text-xs font-metric font-bold text-ink-primary">
             Q{index + 1}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-950 px-2.5 py-0.5 text-[11px] font-mono text-sky-300">
+          <span className="inline-flex items-center gap-1.5 rounded-badge border border-cube-blue-border bg-cube-blue-tint px-2.5 py-0.5 text-[11px] font-metric font-bold text-cube-blue-text">
             <KindIcon className="h-3 w-3" />
             {t.assessmentKinds[question.kind]}
           </span>
@@ -367,10 +369,10 @@ export function AssessmentQuestionCard({
 
         {result && (
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+            className={`inline-flex items-center gap-1.5 rounded-badge px-2.5 py-0.5 text-xs font-bold border ${
               result.correct
-                ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/40"
-                : "bg-rose-500/15 text-rose-300 border border-rose-500/40"
+                ? "bg-voxel-green-tint text-voxel-green-text border-voxel-green-border"
+                : "bg-lava-coral-tint text-lava-coral-text border-lava-coral-border"
             }`}
           >
             {result.correct ? (
@@ -388,7 +390,7 @@ export function AssessmentQuestionCard({
         )}
       </div>
 
-      <p className="text-sm font-medium text-slate-100 leading-relaxed">
+      <p className="text-sm font-semibold text-ink-primary leading-relaxed">
         {question.prompt}
       </p>
 
@@ -454,8 +456,8 @@ export function AssessmentQuestionCard({
         )}
 
       {result && (
-        <div className="rounded-lg border border-slate-800 bg-slate-950/90 p-3.5 text-xs text-slate-300 leading-relaxed">
-          <span className="font-semibold text-slate-100">
+        <div className="rounded-control border-[1.5px] border-border-voxel bg-surface p-3.5 text-xs text-ink-primary leading-relaxed">
+          <span className="font-heading font-extrabold text-ink-primary">
             {t.assessmentCard.explanationLabel}
           </span>
           {result.explanation}
