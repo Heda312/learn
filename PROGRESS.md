@@ -1,0 +1,66 @@
+# LearnForge V1 — Build Progress & Session Handoff
+
+> **Rule for AI Agents:** Read this file at the start of every session. Only work on the active unchecked phase. At the end of a phase, update the checkboxes and append a concise entry under **Session Handoff Notes** (files added, deviations, known quirks).
+
+## Phase 0: Repository Setup (Manual)
+- [ ] `git init` repository `learnforge`
+- [ ] Add `AGENTS.md`, `CURRICULUM_SPEC.md`, `docs/BLUEPRINT.md`, `PROGRESS.md`
+- [ ] Initial commit
+
+## Phase 1: Monorepo, Shared Contracts, DB Schema & Validator
+- [ ] Initialize `pnpm` workspace + strict `tsconfig.base.json`
+- [ ] `packages/shared`: Zod schemas (WS, module YAML, path YAML, 4 assessment kinds, API payloads)
+- [ ] `packages/validator`: `pnpm validate:curriculum` CLI
+- [ ] `apps/server/src/db/`: Drizzle ORM + 6 SQLite tables (WAL mode)
+- [ ] Seed 1 dummy module (`curriculum/modules/sample-http`) + 1 sample path
+- [ ] **Gate:** `pnpm -r build` passes, `pnpm validate:curriculum` passes, Zod unit tests pass
+
+## Phase 2A: Backend Core API (No WS / No LLM)
+- [ ] Fastify server setup + static `APP_AUTH_TOKEN` auth (cookie + Bearer) + `/api/health`
+- [ ] Curriculum loader from `CURRICULUM_DIR` + `/api/curriculum/sync`
+- [ ] Progress Engine (compute on read, weighted %, concrete remaining counts, Skill Map states)
+- [ ] REST routes: paths, modules, pre/post-test grading (auto-skip >= 80%), mistake logs + `.md` export, 5-min warmup
+- [ ] **Gate:** `pnpm --filter @learnforge/server test` passes, `curl` to `/api/paths/sample/progress` returns valid JSON
+
+## Phase 2B: Frontend Web Portal
+- [ ] Vite + React + Tailwind consuming `@learnforge/shared`
+- [ ] Auth gate + Dashboard (Path Switcher, Progress Header, React Flow Skill Map, Activity Heatmap, Completed Inventory)
+- [ ] Module view (Markdown + Mermaid.js + Step-Through JSON + Feynman Gate)
+- [ ] Interactive Assessment UI for all 4 question kinds
+- [ ] Chat Tutor drawer placeholder + Launch Lab button + VS Code connection badge
+- [ ] Fastify static serving of `apps/web/dist`
+- [ ] **Gate:** `pnpm --filter @learnforge/web build` passes, local login + Skill Map + dummy Pre-test flow works end-to-end
+
+## Phase 3: WebSocket Hub & Thin VS Code Extension
+- [ ] Server `/ws` hub with Bearer auth, `requestId` correlation (5s timeout), WS/REST bridge
+- [ ] `apps/vscode-ext`: outbound WS client + exponential backoff + status bar item
+- [ ] Passive 50-line terminal ring buffer (`onDidEndTerminalShellExecution`)
+- [ ] `LAUNCH_LAB` handler (starter download, open file, `docker compose up -d` for network labs)
+- [ ] Layer 1 `REQUEST_SNAPSHOT` (±25 lines, LSP diagnostics, `.ipynb` active cell only / strip base64, terminal buffer)
+- [ ] Layer 2 tools (`get_file_outline`, `read_lines`, `search_workspace`) with workspace boundary & 80-line cap
+- [ ] `Alt+A` editor shortcut (`ASK_FROM_EDITOR`) + live Web UI connection indicator
+- [ ] **Gate:** Test via VS Code Extension Host (`F5`); Web shows Connected; typo snapshot sends compact JSON slice + LSP diagnostic
+
+## Phase 4: AI Tutor & GitHub Actions Grading
+- [ ] OpenAI-compatible LLM client (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`)
+- [ ] AI Orchestrator: `tutor` (Pull-on-Ask + Layer 2 tools + Hint Ladder L1–L4 + auto `mistake_logs`), `feynman`, `grill_me` (GitHub diff fetch)
+- [ ] `POST /api/webhooks/github` with HMAC-SHA256 verification + `POST /api/labs/ml-report`
+- [ ] Ready-to-copy `.github/workflows/grade.yml` template for `learnforge-workspace`
+- [ ] **Gate:** Unit tests for HMAC & Hint Ladder pass; invalid HMAC returns `401`; live AI Q&A points to exact VS Code error line without full-code copy-paste
+
+## Phase 5A: Docker Linux Deployment
+- [ ] Multi-stage `Dockerfile`, `docker-compose.yml` (`127.0.0.1:3080:3000`), `.env.example`
+- [ ] **Gate:** `docker compose up -d --build` healthy, `/api/health` returns `200`, WebSocket `wss://` works behind reverse proxy/tunnel
+
+## Phase 5B: Anchor Curriculum Seeding (Curriculum Author Only)
+- [ ] Web Dev module: `web-http-rest-internals`
+- [ ] Networking module: `net-docker-reverse-proxy` (Break-Fix Docker)
+- [ ] AI/ML module: `ml-gradient-descent-eval` (NumPy + Colab metric sanity gate)
+- [ ] Wire all 3 modules into `curriculum/paths/*.yaml`
+- [ ] **Gate:** `pnpm validate:curriculum` passes with zero errors
+
+---
+
+## Session Handoff Notes
+*(Agents: append a 3–5 bullet summary after completing each phase)*
+- **Phase 0:** Pending initial setup.
