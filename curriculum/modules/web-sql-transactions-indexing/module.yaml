@@ -1,5 +1,6 @@
 id: web-sql-transactions-indexing
 title: "SQL Indexing, Query Plans & ACID Transaction Safety"
+title_id: "Indexing SQL, Query Plan & Keamanan Transaksi ACID"
 domain: web
 difficulty: beginner
 estimated_hours: 6
@@ -12,38 +13,53 @@ units:
   - id: lesson-1-btree-indexes-and-query-plans
     type: feynman
     title: "B-Tree Indexes, EXPLAIN QUERY PLAN & Eliminating N+1 Bottlenecks"
+    title_id: "B-Tree Index, EXPLAIN QUERY PLAN & Menghilangkan Bottleneck N+1"
     file: lessons/01-btree-indexes-and-query-plans.md
+    file_id: lessons/01-btree-indexes-and-query-plans.id.md
     feynman_prompt: "Explain in 2-3 sentences why an index on (tenant_id, created_at) speeds up queries filtering by tenant_id alone or both columns together, yet falls back to a full table scan when filtering only by created_at."
+    feynman_prompt_id: "Jelaskan dalam 2–3 kalimat mengapa index pada (tenant_id, created_at) mempercepat query yang memfilter berdasarkan tenant_id saja atau kedua kolom sekaligus, tetapi tetap jatuh ke full table scan saat memfilter berdasarkan created_at saja."
   - id: lesson-2-acid-transactions-races-and-locks
     type: feynman
     title: "ACID Transactions, Read-Modify-Write Races & SQLite Lock Contention"
+    title_id: "Transaksi ACID, Race Condition Read-Modify-Write & Lock Contention SQLite"
     file: lessons/02-acid-transactions-races-and-locks.md
+    file_id: lessons/02-acid-transactions-races-and-locks.id.md
     feynman_prompt: "Explain in 2-3 sentences why reading a wallet balance in JavaScript and running a separate UPDATE statement allows two concurrent requests to double-spend, and how an atomic transaction or conditional UPDATE prevents it."
+    feynman_prompt_id: "Jelaskan dalam 2–3 kalimat mengapa membaca saldo wallet di JavaScript lalu menjalankan statement UPDATE terpisah memungkinkan dua request konkuren melakukan double-spend, serta bagaimana transaksi atomik atau conditional UPDATE mencegahnya."
   - id: lab-0-raw-sql-explain-and-acid
     type: lab
     level: under_the_hood
     lab_runtime: web
     title: "Lab 0: Raw SQL Query Planner, Composite Indexes & Manual ACID Ledger"
+    title_id: "Lab 0: Query Planner SQL Mentah, Composite Index & Buku Besar ACID Manual"
   - id: lab-1-clean-batched-orders-api
     type: lab
     level: clean_build
     lab_runtime: web
     title: "Case 1 (Clean Build): Parameterized Orders & Batched Line-Items REST API"
+    title_id: "Kasus 1 (Clean Build): REST API Pesanan Terparameterisasi & Batched Line-Items"
   - id: lab-2-messy-double-spend-and-busy-locks
     type: lab
     level: messy_reality
     lab_runtime: web
     title: "Case 2 (Messy Reality): Concurrent Wallet Transfers, Double-Spend Guards & Lock Timeouts"
+    title_id: "Kasus 2 (Messy Reality): Transfer Wallet Konkuren, Guard Double-Spend & Lock Timeout"
   - id: lab-3-fire-n-plus-one-and-partial-writes
     type: lab
     level: production_fire
     lab_runtime: web
     title: "Case 3 (Production Fire): N+1 Endpoint Stall, Torn Checkout Writes & SQLITE_BUSY Outage"
+    title_id: "Kasus 3 (Production Fire): Endpoint Macet karena N+1, Penulisan Checkout Parsial & Insiden SQLITE_BUSY"
   - id: capstone-transactional-wallet-api
     type: capstone
     lab_runtime: web
     title: "Mini Capstone: Indexed & Transactional Wallet Ledger REST Service"
+    title_id: "Mini Capstone: Layanan REST Wallet Ledger Terindeks & Transaksional"
     grill_me_focus:
       - "Why did you order the columns in your composite ledger index the way you did, and what does EXPLAIN QUERY PLAN output for your paginated history query?"
       - "Trace what happens in your POST /transfers handler if two concurrent requests try to spend the last 500 cents of the same account at the exact same millisecond."
       - "Why must an HTTP request never await an external network call while holding an open SQLite write transaction?"
+    grill_me_focus_id:
+      - "Mengapa kamu mengurutkan kolom pada composite index ledger seperti itu, dan apa output EXPLAIN QUERY PLAN untuk query riwayat berpaginasi milikmu?"
+      - "Telusuri apa yang terjadi pada handler POST /transfers milikmu jika dua request konkuren mencoba membelanjakan sisa 500 sen terakhir dari akun yang sama pada milidetik yang persis sama."
+      - "Mengapa sebuah request HTTP tidak boleh pernah melakukan await ke panggilan jaringan eksternal sambil menahan write transaction SQLite yang masih terbuka?"

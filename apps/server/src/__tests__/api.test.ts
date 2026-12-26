@@ -624,4 +624,243 @@ describe("Fastify Server Core API (Phase 2A)", () => {
     expect(authApi404.statusCode).toBe(404);
     expect(authApi404.json()).toEqual({ error: "Not Found" });
   });
+
+  it("localizes curriculum, assessments, warmup, and mistake exports for ?lang=id / Accept-Language: id with fallback to en", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "learnforge-i18n-"));
+    const currDir = path.join(tmpDir, "curriculum");
+    const modDir = path.join(currDir, "modules", "bilingual-mod");
+    fs.mkdirSync(path.join(currDir, "paths"), { recursive: true });
+    fs.mkdirSync(path.join(modDir, "lessons"), { recursive: true });
+    fs.mkdirSync(path.join(modDir, "capstone"), { recursive: true });
+
+    fs.writeFileSync(
+      path.join(currDir, "paths", "bilingual-path.yaml"),
+      [
+        "id: bilingual-path",
+        'title: "English Path"',
+        'title_id: "Jalur Indonesia"',
+        'description: "English description"',
+        'description_id: "Deskripsi Indonesia"',
+        "milestones:",
+        "  - id: m1",
+        '    title: "Milestone EN"',
+        '    title_id: "Tahap ID"',
+        "    modules:",
+        "      - bilingual-mod",
+      ].join("\n"),
+      "utf8",
+    );
+
+    fs.writeFileSync(
+      path.join(modDir, "module.yaml"),
+      [
+        "id: bilingual-mod",
+        'title: "Module EN"',
+        'title_id: "Modul ID"',
+        "domain: web",
+        "difficulty: beginner",
+        "estimated_hours: 2",
+        "prerequisites: []",
+        "pass_thresholds:",
+        "  pretest_skip_score: 80",
+        "  posttest_pass_score: 80",
+        "units:",
+        "  - id: lesson-1",
+        "    type: feynman",
+        '    title: "Lesson EN"',
+        '    title_id: "Pelajaran ID"',
+        "    file: lessons/01.md",
+        "    file_id: lessons/01.id.md",
+        '    feynman_prompt: "Prompt EN"',
+        '    feynman_prompt_id: "Pertanyaan ID"',
+        "  - id: lab-0",
+        "    type: lab",
+        "    level: under_the_hood",
+        "    lab_runtime: web",
+        '    title: "Lab Only EN"',
+        "  - id: capstone-1",
+        "    type: capstone",
+        "    lab_runtime: web",
+        '    title: "Capstone EN"',
+        '    title_id: "Proyek Akhir ID"',
+      ].join("\n"),
+      "utf8",
+    );
+
+    fs.writeFileSync(path.join(modDir, "lessons", "01.md"), "# Lesson EN\nBody EN\n", "utf8");
+    fs.writeFileSync(path.join(modDir, "lessons", "01.id.md"), "# Pelajaran ID\nIsi ID\n", "utf8");
+    fs.writeFileSync(path.join(modDir, "capstone", "README.md"), "# Capstone EN\n", "utf8");
+    fs.writeFileSync(path.join(modDir, "capstone", "README.id.md"), "# Proyek Akhir ID\n", "utf8");
+    fs.writeFileSync(
+      path.join(modDir, "capstone", "rubric.json"),
+      JSON.stringify({
+        module_id: "bilingual-mod",
+        pass_criteria: ["Criteria EN"],
+        pass_criteria_id: ["Kriteria ID"],
+        grill_me_questions: ["Question EN"],
+        grill_me_questions_id: ["Pertanyaan Grill ID"],
+      }),
+      "utf8",
+    );
+
+    const quiz = (testType: "pretest" | "posttest") =>
+      JSON.stringify({
+        module_id: "bilingual-mod",
+        test_type: testType,
+        questions: [
+          {
+            id: `${testType}-q1`,
+            kind: "scenario_choice",
+            prompt: "Prompt EN",
+            prompt_id: "Soal ID",
+            options: [
+              { id: "a", text: "Choice A EN", text_id: "Opsi A ID" },
+              { id: "b", text: "Choice B EN" },
+            ],
+            correct_option_id: "a",
+            explanation: "Explanation EN",
+            explanation_id: "Penjelasan ID",
+          },
+        ],
+      });
+    fs.writeFileSync(path.join(modDir, "pretest.json"), quiz("pretest"), "utf8");
+    fs.writeFileSync(path.join(modDir, "posttest.json"), quiz("posttest"), "utf8");
+
+    const dbPath = path.join(tmpDir, "learnforge.db");
+    const app = await buildApp({
+      authToken: TEST_TOKEN,
+      dbPath,
+      curriculumDir: currDir,
+      runGitPullOnSync: false,
+    });
+    cleanups.push({ app, tmpDir });
+
+    // ?lang=id returns localized path, progress, module, lesson, rubric, and falls back for untranslated lab
+    const pathsId = PathListResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/paths?lang=id",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(pathsId.paths[0]?.title).toBe("Jalur Indonesia");
+    expect(pathsId.paths[0]?.description).toBe("Deskripsi Indonesia");
+    expect(pathsId.paths[0]?.milestones[0]?.title).toBe("Tahap ID");
+
+    // Accept-Language: id also resolves Indonesian
+    const progId = PathProgressResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/paths/bilingual-path/progress",
+          headers: { ...bearerHeaders, "accept-language": "id-ID,id;q=0.9" },
+        })
+      ).json(),
+    );
+    expect(progId.title).toBe("Jalur Indonesia");
+    expect(progId.skillMap[0]?.title).toBe("Modul ID");
+
+    const modId = ModuleDetailResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/modules/bilingual-mod?lang=id",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(modId.module.title).toBe("Modul ID");
+    expect(modId.lessons[0]?.title).toBe("Pelajaran ID");
+    expect(modId.lessons[0]?.feynmanPrompt).toBe("Pertanyaan ID");
+    expect(modId.lessons[0]?.markdown).toContain("Isi ID");
+    expect(modId.capstoneReadme).toContain("Proyek Akhir ID");
+    expect(modId.capstoneRubric?.pass_criteria).toEqual(["Kriteria ID"]);
+    // Untranslated lab falls back to English
+    const labUnit = modId.module.units.find((u) => u.id === "lab-0");
+    expect(labUnit?.type === "lab" ? labUnit.title : "").toBe("Lab Only EN");
+
+    // Pretest questions localize prompt & translated option, falling back for option B
+    const pretestId = PublicAssessmentResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/modules/bilingual-mod/assessments/pretest?lang=id",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    const q = pretestId.questions[0];
+    expect(q?.prompt).toBe("Soal ID");
+    if (q?.kind === "scenario_choice") {
+      expect(q.options[0]?.text).toBe("Opsi A ID");
+      expect(q.options[1]?.text).toBe("Choice B EN");
+    }
+
+    // Submitting with locale: "id" returns Indonesian explanation
+    const submittedId = SubmitAssessmentResponseSchema.parse(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/api/assessments/submit",
+          headers: bearerHeaders,
+          payload: {
+            moduleId: "bilingual-mod",
+            testType: "posttest",
+            locale: "id",
+            answers: [
+              {
+                questionId: "posttest-q1",
+                kind: "scenario_choice",
+                selectedOptionId: "a",
+              },
+            ],
+          },
+        })
+      ).json(),
+    );
+    expect(submittedId.results[0]?.explanation).toBe("Penjelasan ID");
+
+    // Warmup in Indonesian returns localized posttest question
+    const warmupId = WarmupResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/warmup?lang=id",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    const warmupQ = warmupId.items.find((i) => i.source === "posttest_question");
+    expect(warmupQ?.source === "posttest_question" ? warmupQ.question.prompt : "").toBe(
+      "Soal ID",
+    );
+
+    // Mistake export in Indonesian
+    await app.inject({
+      method: "POST",
+      url: "/api/mistakes",
+      headers: bearerHeaders,
+      payload: {
+        moduleId: "bilingual-mod",
+        domain: "web",
+        topicTag: "framing",
+        symptom: "Body terpotong",
+        rootCause: "Pakai length",
+        takeaway: "Pakai Buffer.byteLength",
+      },
+    });
+    const exportId = await app.inject({
+      method: "GET",
+      url: "/api/mistakes/export.md?lang=id",
+      headers: bearerHeaders,
+    });
+    expect(exportId.statusCode).toBe(200);
+    expect(exportId.body).toContain("# Catatan Kesalahan LearnForge");
+    expect(exportId.body).toContain("Pengembangan Web");
+    expect(exportId.body).toContain("**Gejala:** Body terpotong");
+    expect(exportId.body).toContain("**Akar Masalah:** Pakai length");
+    expect(exportId.body).toContain("**Pelajaran Utama:** Pakai Buffer.byteLength");
+  });
 });

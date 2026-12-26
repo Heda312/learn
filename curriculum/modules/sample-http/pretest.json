@@ -6,46 +6,82 @@
       "id": "pre-q1-byte-length",
       "kind": "spot_the_bug",
       "prompt": "This HTTP response builder truncates UTF-8 responses containing emoji or accented characters. Select the buggy line.",
+      "prompt_id": "Builder respons HTTP ini memotong respons UTF-8 yang mengandung emoji atau karakter beraksen. Pilih baris yang mengandung bug.",
       "language": "javascript",
       "code": "export function formatResponse(body) {\n  const length = body.length;\n  return `HTTP/1.1 200 OK\\r\\nContent-Length: ${length}\\r\\n\\r\\n${body}`;\n}",
       "correct_lines": [2],
-      "explanation": "Content-Length specifies octets (bytes), not UTF-16 code units. Using Buffer.byteLength(body, 'utf8') prevents clients from cutting off multi-byte UTF-8 payloads."
+      "explanation": "Content-Length specifies octets (bytes), not UTF-16 code units. Using Buffer.byteLength(body, 'utf8') prevents clients from cutting off multi-byte UTF-8 payloads.",
+      "explanation_id": "Content-Length menyatakan jumlah octet (byte), bukan unit kode UTF-16. Menggunakan Buffer.byteLength(body, 'utf8') mencegah klien memotong payload UTF-8 multi-byte."
     },
     {
       "id": "pre-q2-parse-order",
       "kind": "parsons_order",
       "prompt": "Order the steps required to safely frame an HTTP/1.1 request with a body from a TCP byte buffer.",
+      "prompt_id": "Urutkan langkah-langkah yang diperlukan untuk melakukan framing HTTP/1.1 request beserta body secara aman dari TCP byte buffer.",
       "items": [
-        { "id": "s1", "text": "Append incoming bytes to the per-connection buffer" },
-        { "id": "s2", "text": "Locate the \\r\\n\\r\\n header terminator" },
-        { "id": "s3", "text": "Parse request line and Content-Length header" },
-        { "id": "s4", "text": "Wait until buffered body bytes >= Content-Length before slicing" }
+        {
+          "id": "s1",
+          "text": "Append incoming bytes to the per-connection buffer",
+          "text_id": "Tambahkan byte yang masuk ke buffer per-koneksi"
+        },
+        {
+          "id": "s2",
+          "text": "Locate the \\r\\n\\r\\n header terminator",
+          "text_id": "Temukan terminator header \\r\\n\\r\\n"
+        },
+        {
+          "id": "s3",
+          "text": "Parse request line and Content-Length header",
+          "text_id": "Parsing baris request dan header Content-Length"
+        },
+        {
+          "id": "s4",
+          "text": "Wait until buffered body bytes >= Content-Length before slicing",
+          "text_id": "Tunggu hingga byte body dalam buffer >= Content-Length sebelum memotong (slice)"
+        }
       ],
       "correct_order": ["s1", "s2", "s3", "s4"],
-      "explanation": "You cannot know the body length until headers are complete, and you cannot dispatch until the declared byte count is buffered."
+      "explanation": "You cannot know the body length until headers are complete, and you cannot dispatch until the declared byte count is buffered.",
+      "explanation_id": "Anda tidak dapat mengetahui panjang body sebelum header lengkap, dan request tidak boleh di-dispatch sampai jumlah byte yang dideklarasikan sudah seluruhnya berada di buffer."
     },
     {
       "id": "pre-q3-header-delimiter",
       "kind": "config_fix",
       "prompt": "Fill in the missing byte delimiter literal used to find the end of an HTTP/1.1 header section.",
+      "prompt_id": "Lengkapi literal delimiter byte yang hilang untuk menemukan akhir bagian header HTTP/1.1.",
       "template_with_blank": "const headerEnd = buffer.indexOf(____);",
       "accepted_patterns": [
         "^['\"]\\\\r\\\\n\\\\r\\\\n['\"]$",
         "^Buffer\\.from\\(['\"]\\\\r\\\\n\\\\r\\\\n['\"]\\)$"
       ],
-      "explanation": "RFC 9112 terminates the HTTP/1.1 header block with an empty line represented by two consecutive CRLF sequences (\\r\\n\\r\\n)."
+      "explanation": "RFC 9112 terminates the HTTP/1.1 header block with an empty line represented by two consecutive CRLF sequences (\\r\\n\\r\\n).",
+      "explanation_id": "RFC 9112 mengakhiri blok header HTTP/1.1 dengan baris kosong yang direpresentasikan oleh dua urutan CRLF berturut-turut (\\r\\n\\r\\n)."
     },
     {
       "id": "pre-q4-keepalive-coalesce",
       "kind": "scenario_choice",
       "prompt": "Under load, a client reuses a keep-alive TCP socket and sends two pipelined GET requests back-to-back. Both arrive in a single socket 'data' chunk. What fails if the server clears its buffer after parsing the first request?",
+      "prompt_id": "Di bawah beban tinggi, klien memakai ulang TCP socket keep-alive dan mengirim dua request GET secara beruntun (pipelined). Keduanya tiba dalam satu chunk event 'data' socket. Apa yang gagal jika server langsung mengosongkan buffernya setelah memarsing request pertama?",
       "options": [
-        { "id": "opt-a", "text": "The second request bytes are silently dropped and the client hangs waiting for a response" },
-        { "id": "opt-b", "text": "TCP automatically retransmits the second HTTP request when the buffer is cleared" },
-        { "id": "opt-c", "text": "The OS kernel refuses to combine two HTTP requests into one TCP segment" }
+        {
+          "id": "opt-a",
+          "text": "The second request bytes are silently dropped and the client hangs waiting for a response",
+          "text_id": "Byte milik request kedua terbuang diam-diam dan klien menggantung menunggu respons"
+        },
+        {
+          "id": "opt-b",
+          "text": "TCP automatically retransmits the second HTTP request when the buffer is cleared",
+          "text_id": "TCP otomatis mengirim ulang HTTP request kedua saat buffer dikosongkan"
+        },
+        {
+          "id": "opt-c",
+          "text": "The OS kernel refuses to combine two HTTP requests into one TCP segment",
+          "text_id": "Kernel OS menolak menggabungkan dua HTTP request ke dalam satu segmen TCP"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "TCP already delivered and ACKed those bytes to the application, so clearing the entire buffer discards the second request permanently."
+      "explanation": "TCP already delivered and ACKed those bytes to the application, so clearing the entire buffer discards the second request permanently.",
+      "explanation_id": "TCP sudah mengirimkan dan meng-ACK byte tersebut ke aplikasi, sehingga mengosongkan seluruh buffer akan membuang request kedua secara permanen."
     }
   ]
 }

@@ -14,6 +14,7 @@ import {
   type CapstoneRubric,
   type CurriculumSyncResponse,
   type LearningPath,
+  type Locale,
   type ModuleConfig,
   type ModuleLessonContent,
   type PublicAssessmentQuestion,
@@ -25,9 +26,157 @@ export interface LoadedModule {
   pretest: AssessmentFile;
   posttest: AssessmentFile;
   lessons: ModuleLessonContent[];
+  lessonsId?: ModuleLessonContent[];
   capstoneReadme: string | null;
+  capstoneReadmeId?: string | null;
   capstoneRubric: CapstoneRubric | null;
   moduleDir: string;
+}
+
+export function pickLocaleText(
+  locale: Locale,
+  enText: string,
+  idText?: string,
+): string {
+  if (locale === "id" && idText && idText.trim().length > 0) {
+    return idText;
+  }
+  return enText;
+}
+
+export function pickLocaleArray(
+  locale: Locale,
+  enItems: ReadonlyArray<string>,
+  idItems?: ReadonlyArray<string>,
+): string[] {
+  if (locale === "id" && idItems && idItems.length > 0) {
+    return [...idItems];
+  }
+  return [...enItems];
+}
+
+export function localizeLearningPath(
+  learningPath: LearningPath,
+  locale: Locale,
+): LearningPath {
+  if (locale === "en") {
+    return learningPath;
+  }
+  return {
+    ...learningPath,
+    title: pickLocaleText(locale, learningPath.title, learningPath.title_id),
+    description: pickLocaleText(
+      locale,
+      learningPath.description,
+      learningPath.description_id,
+    ),
+    milestones: learningPath.milestones.map((m) => ({
+      ...m,
+      title: pickLocaleText(locale, m.title, m.title_id),
+    })),
+  };
+}
+
+export function localizeModuleConfig(
+  config: ModuleConfig,
+  locale: Locale,
+): ModuleConfig {
+  if (locale === "en") {
+    return config;
+  }
+  return {
+    ...config,
+    title: pickLocaleText(locale, config.title, config.title_id),
+    units: config.units.map((unit) => {
+      if (unit.type === "feynman") {
+        return {
+          ...unit,
+          ...(unit.title || unit.title_id
+            ? {
+                title: pickLocaleText(
+                  locale,
+                  unit.title ?? unit.id,
+                  unit.title_id,
+                ),
+              }
+            : {}),
+          feynman_prompt: pickLocaleText(
+            locale,
+            unit.feynman_prompt,
+            unit.feynman_prompt_id,
+          ),
+        };
+      }
+      if (unit.type === "lab") {
+        return {
+          ...unit,
+          title: pickLocaleText(locale, unit.title, unit.title_id),
+        };
+      }
+      return {
+        ...unit,
+        title: pickLocaleText(locale, unit.title, unit.title_id),
+        ...(unit.grill_me_focus
+          ? {
+              grill_me_focus: pickLocaleArray(
+                locale,
+                unit.grill_me_focus,
+                unit.grill_me_focus_id,
+              ),
+            }
+          : {}),
+      };
+    }),
+  };
+}
+
+export function localizeModuleLessons(
+  loaded: LoadedModule,
+  locale: Locale,
+): ModuleLessonContent[] {
+  if (locale === "id" && loaded.lessonsId && loaded.lessonsId.length > 0) {
+    return loaded.lessonsId;
+  }
+  return loaded.lessons;
+}
+
+export function localizeCapstoneReadme(
+  loaded: LoadedModule,
+  locale: Locale,
+): string | null {
+  if (locale === "id" && loaded.capstoneReadmeId) {
+    return loaded.capstoneReadmeId;
+  }
+  return loaded.capstoneReadme;
+}
+
+export function localizeCapstoneRubric(
+  rubric: CapstoneRubric | null,
+  locale: Locale,
+): CapstoneRubric | null {
+  if (!rubric || locale === "en") {
+    return rubric;
+  }
+  return {
+    ...rubric,
+    pass_criteria: pickLocaleArray(
+      locale,
+      rubric.pass_criteria,
+      rubric.pass_criteria_id,
+    ),
+    grill_me_questions: pickLocaleArray(
+      locale,
+      rubric.grill_me_questions,
+      rubric.grill_me_questions_id,
+    ),
+  };
+}
+
+export function localizeQuestionExplanation(
+  question: AssessmentQuestion,
+  locale: Locale = "en",
+): string {
+  return pickLocaleText(locale, question.explanation, question.explanation_id);
 }
 
 export interface CurriculumSnapshot {
@@ -147,13 +296,15 @@ function loadAssessmentFile(
 
 export function sanitizeQuestionForClient(
   question: AssessmentQuestion,
+  locale: Locale = "en",
 ): PublicAssessmentQuestion {
+  const prompt = pickLocaleText(locale, question.prompt, question.prompt_id);
   switch (question.kind) {
     case "spot_the_bug":
       return {
         id: question.id,
         kind: "spot_the_bug",
-        prompt: question.prompt,
+        prompt,
         language: question.language,
         code: question.code,
       };
@@ -161,33 +312,42 @@ export function sanitizeQuestionForClient(
       return {
         id: question.id,
         kind: "parsons_order",
-        prompt: question.prompt,
-        items: question.items,
+        prompt,
+        items: question.items.map((item) => ({
+          id: item.id,
+          text: pickLocaleText(locale, item.text, item.text_id),
+        })),
       };
     case "config_fix":
       return {
         id: question.id,
         kind: "config_fix",
-        prompt: question.prompt,
+        prompt,
         template_with_blank: question.template_with_blank,
       };
     case "scenario_choice":
       return {
         id: question.id,
         kind: "scenario_choice",
-        prompt: question.prompt,
-        options: question.options,
+        prompt,
+        options: question.options.map((opt) => ({
+          id: opt.id,
+          text: pickLocaleText(locale, opt.text, opt.text_id),
+        })),
       };
   }
 }
 
 export function sanitizeAssessmentForClient(
   assessment: AssessmentFile,
+  locale: Locale = "en",
 ): PublicAssessmentResponse {
   return {
     moduleId: assessment.module_id,
     testType: assessment.test_type,
-    questions: assessment.questions.map(sanitizeQuestionForClient),
+    questions: assessment.questions.map((q) =>
+      sanitizeQuestionForClient(q, locale),
+    ),
   };
 }
 
@@ -320,8 +480,10 @@ export class CurriculumLoader {
       const posttest = loadAssessmentFile(moduleDir, config.id, "posttest");
 
       const lessons: ModuleLessonContent[] = [];
+      const lessonsId: ModuleLessonContent[] = [];
       let capstoneRubric: CapstoneRubric | null = null;
       let capstoneReadme: string | null = null;
+      let capstoneReadmeId: string | null = null;
 
       for (const unit of config.units) {
         if (unit.type === "feynman") {
@@ -348,6 +510,47 @@ export class CurriculumLoader {
             feynmanPrompt: unit.feynman_prompt,
             markdown,
           });
+
+          let idMarkdown: string | null = null;
+          if (unit.file_id) {
+            const lessonIdPath = resolveInsideDir(moduleDir, unit.file_id);
+            if (!lessonIdPath) {
+              throw new Error(
+                `Indonesian lesson file "${unit.file_id}" escapes module directory "${config.id}"`,
+              );
+            }
+            if (!isFile(lessonIdPath)) {
+              throw new Error(
+                `Missing Indonesian lesson markdown file "${unit.file_id}" in module "${config.id}"`,
+              );
+            }
+            const rawIdMd = fs.readFileSync(lessonIdPath, "utf8");
+            if (rawIdMd.trim().length === 0) {
+              throw new Error(
+                `Empty Indonesian lesson markdown file "${unit.file_id}" in module "${config.id}"`,
+              );
+            }
+            idMarkdown = rawIdMd;
+          } else if (
+            /\.md$/i.test(unit.file) &&
+            !/\.id\.md$/i.test(unit.file)
+          ) {
+            const derivedRel = unit.file.replace(/\.md$/i, ".id.md");
+            const derivedPath = resolveInsideDir(moduleDir, derivedRel);
+            if (derivedPath && isFile(derivedPath)) {
+              const rawIdMd = fs.readFileSync(derivedPath, "utf8");
+              if (rawIdMd.trim().length > 0) {
+                idMarkdown = rawIdMd;
+              }
+            }
+          }
+
+          lessonsId.push({
+            unitId: unit.id,
+            title: unit.title_id ?? unit.title ?? unit.id,
+            feynmanPrompt: unit.feynman_prompt_id ?? unit.feynman_prompt,
+            markdown: idMarkdown ?? markdown,
+          });
         } else if (unit.type === "capstone") {
           const rubricPath = path.join(moduleDir, "capstone", "rubric.json");
           const rawRubric = readJsonOrThrow(rubricPath);
@@ -370,6 +573,14 @@ export class CurriculumLoader {
           if (isFile(readmePath)) {
             capstoneReadme = fs.readFileSync(readmePath, "utf8");
           }
+
+          const readmeIdPath = path.join(moduleDir, "capstone", "README.id.md");
+          if (isFile(readmeIdPath)) {
+            const rawReadmeId = fs.readFileSync(readmeIdPath, "utf8");
+            if (rawReadmeId.trim().length > 0) {
+              capstoneReadmeId = rawReadmeId;
+            }
+          }
         }
       }
 
@@ -378,7 +589,9 @@ export class CurriculumLoader {
         pretest,
         posttest,
         lessons,
+        lessonsId,
         capstoneReadme,
+        capstoneReadmeId,
         capstoneRubric,
         moduleDir,
       });

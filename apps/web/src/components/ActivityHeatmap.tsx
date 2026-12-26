@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays } from "lucide-react";
-import type { LearningEventItem, LearningEventType } from "@learnforge/shared";
+import type { LearningEventItem } from "@learnforge/shared";
+import { useI18n } from "../context/I18nContext";
 import {
   buildActivityHeatmap,
   type HeatmapIntensity,
@@ -15,22 +16,15 @@ const INTENSITY_CLASSES: Record<HeatmapIntensity, string> = {
   4: "bg-emerald-400 border-emerald-300",
 };
 
-const EVENT_LABELS: Record<LearningEventType, string> = {
-  feynman_passed: "Feynman Gate Passed",
-  lab_passed: "Lab Passed",
-  posttest_passed: "Post-test Passed",
-  capstone_mastered: "Capstone Mastered",
-  warmup_done: "5-Min Warmup Completed",
-};
-
 interface ActivityHeatmapProps {
   events: ReadonlyArray<LearningEventItem>;
 }
 
 export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
+  const { locale, t, formatDateTime } = useI18n();
   const grid = useMemo(
-    () => buildActivityHeatmap(events, { weeks: 20 }),
-    [events],
+    () => buildActivityHeatmap(events, { weeks: 20, locale }),
+    [events, locale],
   );
 
   const recentEvents = events.slice(0, 6);
@@ -41,12 +35,12 @@ export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
         <div className="flex items-center gap-2">
           <CalendarDays className="h-4 w-4 text-emerald-400" />
           <h2 className="text-sm font-semibold text-slate-100">
-            Activity Log (Last 20 Weeks)
+            {t.heatmap.title}
           </h2>
         </div>
         <div className="flex items-center gap-4 text-xs text-slate-400 font-mono">
-          <span>{grid.totalEventsInRange} events</span>
-          <span>{grid.activeDays} active days</span>
+          <span>{t.heatmap.eventsCount(grid.totalEventsInRange)}</span>
+          <span>{t.heatmap.activeDaysCount(grid.activeDays)}</span>
         </div>
       </div>
 
@@ -67,10 +61,9 @@ export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
           <div className="flex gap-1">
             {/* Weekday labels */}
             <div className="flex flex-col justify-between pr-1.5 text-[10px] font-mono text-slate-500 py-0.5">
-              <span>Sun</span>
-              <span>Tue</span>
-              <span>Thu</span>
-              <span>Sat</span>
+              {t.heatmap.weekdays.map((dayLabel) => (
+                <span key={dayLabel}>{dayLabel}</span>
+              ))}
             </div>
 
             {/* Week columns */}
@@ -82,7 +75,7 @@ export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
                     title={
                       cell.isFuture
                         ? `${cell.dateKey}`
-                        : `${cell.dateKey}: ${cell.count} learning event${cell.count === 1 ? "" : "s"}`
+                        : t.heatmap.cellTooltip(cell.dateKey, cell.count)
                     }
                     className={`h-3.5 w-3.5 rounded-[3px] border transition-colors ${
                       cell.isFuture
@@ -97,14 +90,14 @@ export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
 
           {/* Intensity scale legend */}
           <div className="flex items-center justify-end gap-1.5 pt-1 text-[10px] text-slate-500">
-            <span>Less</span>
+            <span>{t.heatmap.less}</span>
             {([0, 1, 2, 3, 4] as HeatmapIntensity[]).map((level) => (
               <span
                 key={level}
                 className={`h-3 w-3 rounded-[2px] border ${INTENSITY_CLASSES[level]}`}
               />
             ))}
-            <span>More</span>
+            <span>{t.heatmap.more}</span>
           </div>
         </div>
       </div>
@@ -112,7 +105,7 @@ export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
       {recentEvents.length > 0 && (
         <div className="border-t border-slate-800 pt-3.5">
           <h3 className="text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-2">
-            Recent Learning Events
+            {t.heatmap.recentEvents}
           </h3>
           <ul className="divide-y divide-slate-800/80 text-xs">
             {recentEvents.map((event) => (
@@ -123,7 +116,7 @@ export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
                   <span className="font-medium text-slate-200">
-                    {EVENT_LABELS[event.eventType]}
+                    {t.eventLabels[event.eventType]}
                   </span>
                   <Link
                     to={`/modules/${encodeURIComponent(event.moduleId)}`}
@@ -136,7 +129,7 @@ export function ActivityHeatmap({ events }: ActivityHeatmapProps) {
                   </span>
                 </div>
                 <span className="font-mono text-[11px] text-slate-500">
-                  {new Date(event.createdAt).toLocaleString()}
+                  {formatDateTime(event.createdAt)}
                 </span>
               </li>
             ))}

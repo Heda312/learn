@@ -6,70 +6,134 @@
       "id": "pre-q1-presplit-scaling",
       "kind": "spot_the_bug",
       "prompt": "This tabular preprocessing helper silently leaks validation distribution statistics into the training set. Select the buggy line.",
+      "prompt_id": "Helper preprocessing tabular ini diam-diam membocorkan statistik distribusi validasi ke dalam training set. Pilih baris yang mengandung bug.",
       "language": "python",
       "code": "def prepare_splits(X, y):\n    X_scaled = (X - X.mean(axis=0)) / X.std(axis=0)\n    split = int(len(X) * 0.8)\n    return X_scaled[:split], y[:split], X_scaled[split:], y[split:]",
       "correct_lines": [2],
-      "explanation": "Computing mean and std across the entire matrix X before splitting leaks validation statistics into X_train. Split first, compute mean/std on X_train only, then transform X_val using those frozen parameters."
+      "explanation": "Computing mean and std across the entire matrix X before splitting leaks validation statistics into X_train. Split first, compute mean/std on X_train only, then transform X_val using those frozen parameters.",
+      "explanation_id": "Menghitung mean dan std di seluruh matriks X sebelum split membocorkan statistik validasi ke dalam X_train. Lakukan split terlebih dahulu, hitung mean/std hanya pada X_train, lalu transform X_val menggunakan parameter beku tersebut."
     },
     {
       "id": "pre-q2-sigmoid-overflow",
       "kind": "spot_the_bug",
       "prompt": "During training on a dataset with large negative logits (z = -1000), this NumPy classifier emits RuntimeWarning overflow and produces NaN gradients. Select the buggy line.",
+      "prompt_id": "Saat training pada dataset dengan logit negatif besar (z = -1000), classifier NumPy ini mengeluarkan RuntimeWarning overflow dan menghasilkan gradien NaN. Pilih baris yang mengandung bug.",
       "language": "python",
       "code": "def sigmoid(z):\n    return 1.0 / (1.0 + np.exp(-z))\ndef bce_loss(y, p):\n    p = np.clip(p, 1e-12, 1.0 - 1e-12)\n    return -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))",
       "correct_lines": [2],
-      "explanation": "When z = -1000, np.exp(-z) evaluates exp(1000), overflowing float64 to inf. Use a numerically stable piecewise formula (exp(z) / (1 + exp(z)) for z < 0) or clip logits safely."
+      "explanation": "When z = -1000, np.exp(-z) evaluates exp(1000), overflowing float64 to inf. Use a numerically stable piecewise formula (exp(z) / (1 + exp(z)) for z < 0) or clip logits safely.",
+      "explanation_id": "Saat z = -1000, np.exp(-z) menghitung exp(1000) yang menyebabkan float64 overflow menjadi inf. Gunakan formula piecewise yang stabil secara numerik (exp(z) / (1 + exp(z)) untuk z < 0) atau lakukan clipping logit secara aman."
     },
     {
       "id": "pre-q3-leak-free-pipeline-order",
       "kind": "parsons_order",
       "prompt": "Order the stages of a leak-free classification workflow on tabular data with missing values and class imbalance.",
+      "prompt_id": "Urutkan tahapan alur kerja klasifikasi bebas leakage pada data tabular yang memiliki missing values dan class imbalance.",
       "items": [
-        { "id": "m1", "text": "Drop post-event target-proxy columns and split rows into train, validation, and held-out test sets" },
-        { "id": "m2", "text": "Fit missing-value imputer and feature scaler strictly on X_train" },
-        { "id": "m3", "text": "Transform X_train, X_val, and X_test using the frozen training-split statistics" },
-        { "id": "m4", "text": "Train class-weighted gradient descent on (X_train, y_train) and tune threshold on (X_val, y_val)" },
-        { "id": "m5", "text": "Evaluate once on untouched (X_test, y_test) and verify baseline_beat > 0" }
+        {
+          "id": "m1",
+          "text": "Drop post-event target-proxy columns and split rows into train, validation, and held-out test sets",
+          "text_id": "Buang kolom target-proxy pasca-kejadian dan pisahkan baris menjadi train, validation, dan held-out test set"
+        },
+        {
+          "id": "m2",
+          "text": "Fit missing-value imputer and feature scaler strictly on X_train",
+          "text_id": "Lakukan fit missing-value imputer dan feature scaler secara ketat hanya pada X_train"
+        },
+        {
+          "id": "m3",
+          "text": "Transform X_train, X_val, and X_test using the frozen training-split statistics",
+          "text_id": "Transform X_train, X_val, dan X_test menggunakan statistik split training yang dibekukan"
+        },
+        {
+          "id": "m4",
+          "text": "Train class-weighted gradient descent on (X_train, y_train) and tune threshold on (X_val, y_val)",
+          "text_id": "Latih class-weighted gradient descent pada (X_train, y_train) dan lakukan tuning threshold pada (X_val, y_val)"
+        },
+        {
+          "id": "m5",
+          "text": "Evaluate once on untouched (X_test, y_test) and verify baseline_beat > 0",
+          "text_id": "Evaluasi satu kali pada (X_test, y_test) yang tidak tersentuh dan verifikasi baseline_beat > 0"
+        }
       ],
       "correct_order": ["m1", "m2", "m3", "m4", "m5"],
-      "explanation": "Splitting before fitting any preprocessor prevents distribution leakage, threshold tuning belongs strictly on validation, and test evaluation happens once at the end."
+      "explanation": "Splitting before fitting any preprocessor prevents distribution leakage, threshold tuning belongs strictly on validation, and test evaluation happens once at the end.",
+      "explanation_id": "Melakukan split sebelum fitting preprocessor mencegah distribution leakage, tuning threshold hanya boleh dilakukan pada validasi, dan evaluasi test dilakukan sekali di akhir."
     },
     {
       "id": "pre-q4-l2-gradient-term",
       "kind": "config_fix",
       "prompt": "Complete the L2 penalty term in the weight gradient for regularized binary cross-entropy loss L = BCE + (l2_lambda / (2 * n)) * ||w||^2.",
+      "prompt_id": "Lengkapi suku penalti L2 pada gradien bobot untuk binary cross-entropy loss ter-regularisasi L = BCE + (l2_lambda / (2 * n)) * ||w||^2.",
       "template_with_blank": "grad_w = (X.T @ (probs - y)) / n + ____",
       "accepted_patterns": [
         "^\\(?l2_lambda\\s*\\*\\s*w\\)?\\s*/\\s*n$",
         "^\\(?l2_lambda\\s*/\\s*n\\)?\\s*\\*\\s*w$"
       ],
-      "explanation": "Differentiating (l2_lambda / (2 * n)) * sum(w^2) with respect to w yields (l2_lambda / n) * w. The factor of 2 cancels with the derivative of w^2."
+      "explanation": "Differentiating (l2_lambda / (2 * n)) * sum(w^2) with respect to w yields (l2_lambda / n) * w. The factor of 2 cancels with the derivative of w^2.",
+      "explanation_id": "Menurunkan (l2_lambda / (2 * n)) * sum(w^2) terhadap w menghasilkan (l2_lambda / n) * w. Faktor 2 saling meniadakan dengan turunan dari w^2."
     },
     {
       "id": "pre-q5-accuracy-paradox",
       "kind": "scenario_choice",
       "prompt": "A transaction dataset contains 98% legitimate records and 2% fraud. Model A achieves 98.0% validation accuracy with 0.00 fraud recall; Model B achieves 95.5% accuracy with 0.78 precision and 0.80 recall (F1 = 0.79). Why is Model A useless despite higher accuracy?",
+      "prompt_id": "Sebuah dataset transaksi berisi 98% transaksi sah dan 2% fraud. Model A mencapai akurasi validasi 98.0% dengan recall fraud 0.00; Model B mencapai akurasi 95.5% dengan precision 0.78 dan recall 0.80 (F1 = 0.79). Mengapa Model A tidak berguna meskipun akurasinya lebih tinggi?",
       "options": [
-        { "id": "opt-a", "text": "Model A simply predicts 'legitimate' for every transaction, catching zero fraud cases while riding the 98:2 class imbalance" },
-        { "id": "opt-b", "text": "Accuracy ignores true negatives and only counts false positives" },
-        { "id": "opt-c", "text": "Zero recall proves Model A has zero variance and cannot overfit" },
-        { "id": "opt-d", "text": "Model B's F1 score is invalid whenever overall accuracy is lower than the majority base rate" }
+        {
+          "id": "opt-a",
+          "text": "Model A simply predicts 'legitimate' for every transaction, catching zero fraud cases while riding the 98:2 class imbalance",
+          "text_id": "Model A hanya menebak 'sah' untuk setiap transaksi, menangkap nol kasus fraud sembari menumpang pada class imbalance 98:2"
+        },
+        {
+          "id": "opt-b",
+          "text": "Accuracy ignores true negatives and only counts false positives",
+          "text_id": "Akurasi mengabaikan true negative dan hanya menghitung false positive"
+        },
+        {
+          "id": "opt-c",
+          "text": "Zero recall proves Model A has zero variance and cannot overfit",
+          "text_id": "Recall nol membuktikan Model A memiliki varians nol dan tidak mungkin mengalami overfitting"
+        },
+        {
+          "id": "opt-d",
+          "text": "Model B's F1 score is invalid whenever overall accuracy is lower than the majority base rate",
+          "text_id": "Skor F1 Model B tidak valid setiap kali akurasi keseluruhan lebih rendah daripada base rate kelas mayoritas"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "On heavily imbalanced datasets, predicting the majority class everywhere yields high raw accuracy with 0.00 recall/F1 on the rare positive class. Precision, recall, F1, and PR-AUC expose trivial majority classifiers immediately."
+      "explanation": "On heavily imbalanced datasets, predicting the majority class everywhere yields high raw accuracy with 0.00 recall/F1 on the rare positive class. Precision, recall, F1, and PR-AUC expose trivial majority classifiers immediately.",
+      "explanation_id": "Pada dataset dengan class imbalance ekstrem, memprediksi kelas mayoritas untuk semua data menghasilkan akurasi mentah tinggi dengan recall/F1 0.00 pada kelas positif yang langka. Precision, recall, F1, dan PR-AUC langsung menyingkap classifier mayoritas yang trivial."
     },
     {
       "id": "pre-q6-learning-rate-divergence",
       "kind": "scenario_choice",
       "prompt": "While training logistic regression with lr = 0.1 on unscaled features (age in [18, 80] and annual_revenue in [0, 5_000_000]), training loss jumps from 0.69 to 14.2 then NaN in 5 steps. What is the root cause?",
+      "prompt_id": "Saat melatih logistic regression dengan lr = 0.1 pada fitur tanpa scaling (age di [18, 80] dan annual_revenue di [0, 5_000_000]), training loss melonjak dari 0.69 ke 14.2 lalu NaN dalam 5 langkah. Apa akar penyebabnya?",
       "options": [
-        { "id": "opt-a", "text": "Extreme feature scale differences create an ill-conditioned loss canyon where gradients along annual_revenue are huge, causing updates to overshoot and diverge" },
-        { "id": "opt-b", "text": "Binary cross-entropy is non-convex for linear logistic regression and always diverges for lr > 0.01" },
-        { "id": "opt-c", "text": "NumPy float64 cannot multiply matrices containing values above 1,000,000" },
-        { "id": "opt-d", "text": "Adding L2 regularization with lambda = 0 forces weights to infinity" }
+        {
+          "id": "opt-a",
+          "text": "Extreme feature scale differences create an ill-conditioned loss canyon where gradients along annual_revenue are huge, causing updates to overshoot and diverge",
+          "text_id": "Perbedaan skala fitur yang ekstrem menciptakan jurang loss yang ill-conditioned di mana gradien pada sumbu annual_revenue sangat besar, sehingga pembaruan bobot melampaui batas (overshoot) dan divergen"
+        },
+        {
+          "id": "opt-b",
+          "text": "Binary cross-entropy is non-convex for linear logistic regression and always diverges for lr > 0.01",
+          "text_id": "Binary cross-entropy bersifat non-konveks untuk linear logistic regression dan selalu divergen untuk lr > 0.01"
+        },
+        {
+          "id": "opt-c",
+          "text": "NumPy float64 cannot multiply matrices containing values above 1,000,000",
+          "text_id": "NumPy float64 tidak dapat mengalikan matriks yang berisi nilai di atas 1.000.000"
+        },
+        {
+          "id": "opt-d",
+          "text": "Adding L2 regularization with lambda = 0 forces weights to infinity",
+          "text_id": "Menambahkan regularisasi L2 dengan lambda = 0 memaksa bobot menuju tak hingga"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "Unscaled features stretch the Hessian eigenvalues by orders of magnitude, making a single learning rate explode along the largest-magnitude axis. Train-only standardization fixes conditioning."
+      "explanation": "Unscaled features stretch the Hessian eigenvalues by orders of magnitude, making a single learning rate explode along the largest-magnitude axis. Train-only standardization fixes conditioning.",
+      "explanation_id": "Fitur yang tidak diskalakan meregangkan eigenvalue Hessian hingga beberapa orde magnitudo, membuat satu learning rate meledak pada sumbu bermagnitudo terbesar. Standardisasi train-only memperbaiki conditioning tersebut."
     }
   ]
 }

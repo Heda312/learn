@@ -2,6 +2,7 @@ import { desc, eq, inArray } from "drizzle-orm";
 import {
   MODULE_WEIGHTS,
   type LearningEventItem,
+  type Locale,
   type MilestoneProgress,
   type ModuleConfig,
   type PathProgressResponse,
@@ -19,7 +20,11 @@ import {
   type LearningEventRow,
   type UnitProgressRow,
 } from "../db/index.js";
-import type { CurriculumSnapshot } from "../curriculum/loader.js";
+import {
+  localizeLearningPath,
+  pickLocaleText,
+  type CurriculumSnapshot,
+} from "../curriculum/loader.js";
 
 export interface ModuleProgressMetrics {
   percentDone: number;
@@ -267,11 +272,13 @@ export function computePathProgress(
   db: LearnForgeDb,
   snapshot: CurriculumSnapshot,
   pathId: string,
+  locale: Locale = "en",
 ): PathProgressResponse | null {
-  const learningPath = snapshot.pathsById.get(pathId);
-  if (!learningPath) {
+  const rawLearningPath = snapshot.pathsById.get(pathId);
+  if (!rawLearningPath) {
     return null;
   }
+  const learningPath = localizeLearningPath(rawLearningPath, locale);
 
   const allProgressRows = db.select().from(unitProgress).all();
   const progressByModule = groupProgressByModule(allProgressRows);
@@ -342,7 +349,7 @@ export function computePathProgress(
 
     skillMap.push({
       moduleId: loaded.config.id,
-      title: loaded.config.title,
+      title: pickLocaleText(locale, loaded.config.title, loaded.config.title_id),
       domain: loaded.config.domain,
       state: info.state,
       percentDone: info.metrics.percentDone,
@@ -384,6 +391,7 @@ export function computePathProgress(
 export function listPathSummaries(
   db: LearnForgeDb,
   snapshot: CurriculumSnapshot,
+  locale: Locale = "en",
 ): PathSummary[] {
   const allProgressRows = db.select().from(unitProgress).all();
   const progressByModule = groupProgressByModule(allProgressRows);
@@ -391,7 +399,8 @@ export function listPathSummaries(
 
   const summaries: PathSummary[] = [];
 
-  for (const learningPath of snapshot.pathsById.values()) {
+  for (const rawLearningPath of snapshot.pathsById.values()) {
+    const learningPath = localizeLearningPath(rawLearningPath, locale);
     const uniqueIds = new Set<string>();
     for (const milestone of learningPath.milestones) {
       for (const moduleId of milestone.modules) {

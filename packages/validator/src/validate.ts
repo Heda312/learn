@@ -298,6 +298,38 @@ export function validateCurriculum(curriculumDir: string): ValidationResult {
         }
         const markdown = fs.readFileSync(lessonPath, "utf8");
         validateStepThroughBlocks(rootDir, lessonPath, markdown, errors);
+
+        if (unit.file_id) {
+          const lessonIdPath = resolveInsideDir(moduleDir, unit.file_id);
+          if (!lessonIdPath) {
+            errors.push({
+              file: toRel(rootDir, moduleYamlPath),
+              message: `Indonesian lesson file "${unit.file_id}" escapes module directory`,
+            });
+          } else if (!isNonEmptyFile(lessonIdPath)) {
+            errors.push({
+              file: toRel(rootDir, lessonIdPath),
+              message: `Missing or empty Indonesian lesson markdown file for unit "${unit.id}"`,
+            });
+          } else {
+            const idMarkdown = fs.readFileSync(lessonIdPath, "utf8");
+            validateStepThroughBlocks(rootDir, lessonIdPath, idMarkdown, errors);
+          }
+        } else if (/\.md$/i.test(unit.file) && !/\.id\.md$/i.test(unit.file)) {
+          const derivedRel = unit.file.replace(/\.md$/i, ".id.md");
+          const derivedPath = resolveInsideDir(moduleDir, derivedRel);
+          if (derivedPath && fs.existsSync(derivedPath)) {
+            if (!isNonEmptyFile(derivedPath)) {
+              errors.push({
+                file: toRel(rootDir, derivedPath),
+                message: `Empty Indonesian lesson markdown file for unit "${unit.id}"`,
+              });
+            } else {
+              const idMarkdown = fs.readFileSync(derivedPath, "utf8");
+              validateStepThroughBlocks(rootDir, derivedPath, idMarkdown, errors);
+            }
+          }
+        }
       } else if (unit.type === "lab") {
         const labDir = resolveInsideDir(moduleDir, path.join("labs", unit.id));
         if (!labDir) {
@@ -349,6 +381,19 @@ export function validateCurriculum(curriculumDir: string): ValidationResult {
             message: `Missing or empty capstone/tests/grade.sh for unit "${unit.id}"`,
           });
         }
+        const readmeIdPath = path.join(capstoneDir, "README.id.md");
+        if (fs.existsSync(readmeIdPath)) {
+          if (!isNonEmptyFile(readmeIdPath)) {
+            errors.push({
+              file: toRel(rootDir, readmeIdPath),
+              message: `Empty Indonesian capstone README.id.md for unit "${unit.id}"`,
+            });
+          } else {
+            const readmeIdMarkdown = fs.readFileSync(readmeIdPath, "utf8");
+            validateStepThroughBlocks(rootDir, readmeIdPath, readmeIdMarkdown, errors);
+          }
+        }
+
         const rawRubric = readJsonFile(rootDir, rubricPath, errors);
         if (rawRubric !== undefined) {
           const parsedRubric = CapstoneRubricSchema.safeParse(rawRubric);

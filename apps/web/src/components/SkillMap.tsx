@@ -16,6 +16,7 @@ import type {
   SkillMapNode,
   SkillNodeState,
 } from "@learnforge/shared";
+import { useI18n } from "../context/I18nContext";
 import {
   buildSkillMapLayout,
   type SkillFlowNode,
@@ -27,32 +28,27 @@ const STATE_STYLES: Record<
     card: string;
     badge: string;
     bar: string;
-    label: string;
   }
 > = {
   locked: {
     card: "border-slate-700/90 bg-slate-900/95 text-slate-400 hover:border-slate-600",
     badge: "bg-slate-800 text-slate-400 border-slate-700",
     bar: "bg-slate-600",
-    label: "Locked",
   },
   in_progress: {
     card: "border-sky-500/70 bg-slate-900 text-slate-100 hover:border-sky-400 shadow-lg shadow-sky-950/40",
     badge: "bg-sky-500/15 text-sky-300 border-sky-500/40",
     bar: "bg-sky-400",
-    label: "In Progress",
   },
   passed: {
     card: "border-emerald-500/70 bg-emerald-950/35 text-emerald-50 hover:border-emerald-400 shadow-lg shadow-emerald-950/40",
     badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
     bar: "bg-emerald-400",
-    label: "Passed",
   },
   mastered: {
     card: "border-violet-500/80 bg-violet-950/35 text-violet-50 hover:border-violet-400 shadow-lg shadow-violet-950/40",
     badge: "bg-violet-500/20 text-violet-200 border-violet-500/50",
     bar: "bg-violet-400",
-    label: "Mastered",
   },
 };
 
@@ -76,6 +72,7 @@ function StateIcon({ state }: { state: SkillNodeState }) {
 }
 
 function SkillModuleNode({ data }: NodeProps<SkillFlowNode>) {
+  const { t } = useI18n();
   const style = STATE_STYLES[data.state];
   const domainStyle = DOMAIN_BADGE[data.domain];
 
@@ -93,13 +90,13 @@ function SkillModuleNode({ data }: NodeProps<SkillFlowNode>) {
         <span
           className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-mono uppercase border ${domainStyle}`}
         >
-          {data.domain}
+          {t.domains.short[data.domain]}
         </span>
         <span
           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium border ${style.badge}`}
         >
           <StateIcon state={data.state} />
-          {style.label}
+          {t.skillStates[data.state]}
         </span>
       </div>
 
@@ -138,6 +135,7 @@ interface SkillMapProps {
 }
 
 export function SkillMap({ skillMap, edges }: SkillMapProps) {
+  const { t } = useI18n();
   const navigate = useNavigate();
 
   const layout = useMemo(
@@ -148,7 +146,7 @@ export function SkillMap({ skillMap, edges }: SkillMapProps) {
   if (skillMap.length === 0) {
     return (
       <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-10 text-center text-sm text-slate-400">
-        No modules found in this learning path.
+        {t.skillMap.empty}
       </div>
     );
   }
@@ -156,9 +154,7 @@ export function SkillMap({ skillMap, edges }: SkillMapProps) {
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/70 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-800 bg-slate-950/60">
-        <div className="text-xs text-slate-400">
-          Click any module node to inspect lessons, labs, and assessments.
-        </div>
+        <div className="text-xs text-slate-400">{t.skillMap.instruction}</div>
         <div className="flex flex-wrap items-center gap-3 text-[11px]">
           {(
             ["locked", "in_progress", "passed", "mastered"] as SkillNodeState[]
@@ -168,7 +164,7 @@ export function SkillMap({ skillMap, edges }: SkillMapProps) {
               className="inline-flex items-center gap-1.5 text-slate-300"
             >
               <StateIcon state={state} />
-              {STATE_STYLES[state].label}
+              {t.skillStates[state]}
             </span>
           ))}
         </div>

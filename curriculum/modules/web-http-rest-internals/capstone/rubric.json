@@ -6,9 +6,20 @@
     "Uses AbortSignal.timeout to fail fast with 504 on slow upstreams and 502 with sanitized errors on upstream 5xx",
     "Returns RFC 9110 compliant 201 + Location, 404, and 405 + Allow headers without ERR_HTTP_HEADERS_SENT crashes"
   ],
+  "pass_criteria_id": [
+    "Menerapkan penjaga transport secara berurutan: 415 Content-Type, 413 maxBodyBytes, 400 sintaks JSON, serta 422 validasi skema & pengecekan prototype pollution",
+    "Memutar ulang POST /charges dengan Idempotency-Key yang identik tanpa memanggil upstream paymentUrl dua kali, dan mengembalikan 409 saat payload tidak cocok",
+    "Menggunakan AbortSignal.timeout untuk gagal cepat dengan 504 pada upstream yang lambat serta 502 dengan pesan error tersanitasi pada upstream 5xx",
+    "Mengembalikan header 201 + Location, 404, dan 405 + Allow sesuai RFC 9110 tanpa crash ERR_HTTP_HEADERS_SENT"
+  ],
   "grill_me_questions": [
     "How did you ensure failed upstream 504/502 calls do not poison the Idempotency-Key cache so a subsequent client retry can still succeed?",
     "Walk through what happens in your code if a client sends a 50 MB body without a Content-Length header (chunked transfer encoding).",
     "Why does your gateway distinguish 422, 409, 502, and 504 instead of returning 400 or 500 for every error?"
+  ],
+  "grill_me_questions_id": [
+    "Bagaimana Anda memastikan panggilan upstream yang gagal dengan 504/502 tidak meracuni cache Idempotency-Key sehingga retry klien berikutnya tetap bisa berhasil?",
+    "Telusuri apa yang terjadi di kode Anda jika klien mengirim body sebesar 50 MB tanpa header Content-Length (chunked transfer encoding).",
+    "Mengapa gateway Anda membedakan status 422, 409, 502, dan 504 alih-alih mengembalikan 400 atau 500 untuk semua error?"
   ]
 }

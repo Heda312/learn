@@ -5,8 +5,17 @@
     "Serves GET /health with 200 OK and accurate byte Content-Length",
     "Rejects oversized headers or payloads without crashing the socket server"
   ],
+  "pass_criteria_id": [
+    "Melakukan framing chunk TCP yang terfragmentasi dengan benar tanpa memotong body UTF-8 multi-byte",
+    "Melayani GET /health dengan 200 OK dan byte Content-Length yang akurat",
+    "Menolak header atau payload yang melebihi batas ukuran tanpa membuat server socket crash"
+  ],
   "grill_me_questions": [
     "Why must Content-Length be measured in UTF-8 bytes rather than JavaScript string length?",
     "Trace what happens in your buffer state if two keep-alive HTTP requests arrive inside a single TCP data event."
+  ],
+  "grill_me_questions_id": [
+    "Mengapa Content-Length harus dihitung dalam UTF-8 bytes, bukan menggunakan panjang string JavaScript?",
+    "Telusuri apa yang terjadi pada state buffer Anda jika dua HTTP request keep-alive tiba di dalam satu event data TCP yang sama."
   ]
 }

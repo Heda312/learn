@@ -1,4 +1,4 @@
-import type { LearningEventItem } from "@learnforge/shared";
+import type { LearningEventItem, Locale } from "@learnforge/shared";
 
 export type HeatmapIntensity = 0 | 1 | 2 | 3 | 4;
 
@@ -22,20 +22,36 @@ export interface ActivityHeatmapGrid {
   activeDays: number;
 }
 
-const MONTH_SHORT_NAMES = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-] as const;
+const MONTH_SHORT_NAMES_BY_LOCALE: Record<Locale, readonly string[]> = {
+  en: [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ],
+  id: [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Agu",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Des",
+  ],
+};
 
 export function formatLocalDateKey(date: Date): string {
   const year = date.getFullYear();
@@ -54,9 +70,11 @@ export function countToIntensity(count: number): HeatmapIntensity {
 
 export function buildActivityHeatmap(
   events: ReadonlyArray<LearningEventItem>,
-  options?: { weeks?: number; now?: Date },
+  options?: { weeks?: number; now?: Date; locale?: Locale },
 ): ActivityHeatmapGrid {
   const numWeeks = Math.max(1, options?.weeks ?? 20);
+  const monthShortNames =
+    MONTH_SHORT_NAMES_BY_LOCALE[options?.locale ?? "en"];
   const now = options?.now ? new Date(options.now.getTime()) : new Date();
   const todayStart = new Date(
     now.getFullYear(),
@@ -108,7 +126,7 @@ export function buildActivityHeatmap(
       if (dayOfWeek === 0) {
         const monthIdx = cellDate.getMonth();
         if (monthIdx !== lastLabeledMonth) {
-          monthLabel = MONTH_SHORT_NAMES[monthIdx] ?? null;
+          monthLabel = monthShortNames[monthIdx] ?? null;
           lastLabeledMonth = monthIdx;
         }
       }

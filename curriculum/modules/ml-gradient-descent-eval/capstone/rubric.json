@@ -6,9 +6,20 @@
     "Fits median imputer and standard scaler strictly on X_train only (invariant to 1e8 validation perturbation)",
     "Meets ml_thresholds (val_f1 in [0.78, 0.95], roc_auc >= 0.84, val_loss <= 0.45, baseline_beat >= 0.25) and emits valid POST /api/labs/ml-report metrics.json"
   ],
+  "pass_criteria_id": [
+    "Menerapkan temporal split secara kronologis dengan max(train_months) < min(val_months) dan nol future leakage",
+    "Membuang kolom post-event cancellation_reason_code dan lolos uji sentinel zero-perturbation saat inference",
+    "Melakukan fit median imputer dan standard scaler secara ketat hanya pada X_train (invarian terhadap perturbasi validasi 1e8)",
+    "Memenuhi ml_thresholds (val_f1 di [0.78, 0.95], roc_auc >= 0.84, val_loss <= 0.45, baseline_beat >= 0.25) dan menghasilkan metrics.json yang valid untuk POST /api/labs/ml-report"
+  ],
   "grill_me_questions": [
     "Why does a random 80/20 split overstate validation F1 on monthly subscription churn data compared to a strict temporal split?",
     "How did you handle missing values in unseen future batches without leaking validation distributions or causing NaN logits?",
     "If false positives (unnecessary retention discounts) suddenly cost 5x more than missed churners, how would you adjust your pipeline without retraining the weights?"
+  ],
+  "grill_me_questions_id": [
+    "Mengapa random split 80/20 melebih-lebihkan validation F1 pada data subscription churn bulanan dibandingkan temporal split yang ketat?",
+    "Bagaimana Anda menangani missing values pada batch masa depan yang belum pernah dilihat tanpa membocorkan distribusi validasi atau menyebabkan NaN logits?",
+    "Jika biaya false positive (diskon retensi yang tidak perlu) tiba-tiba menjadi 5x lebih mahal daripada churner yang terlewat, bagaimana Anda menyesuaikan pipeline tanpa melatih ulang bobot model?"
   ]
 }

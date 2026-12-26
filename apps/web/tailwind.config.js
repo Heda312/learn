@@ -5,17 +5,16 @@ export default {
     extend: {
       fontFamily: {
         sans: [
-          "Inter",
+          '"Geist"',
           "ui-sans-serif",
           "system-ui",
           "-apple-system",
           "BlinkMacSystemFont",
-          "Segoe UI",
+          '"Segoe UI"',
           "sans-serif",
         ],
         mono: [
-          "JetBrains Mono",
-          "Fira Code",
+          '"Geist Mono"',
           "ui-monospace",
           "SFMono-Regular",
           "Menlo",

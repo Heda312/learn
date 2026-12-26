@@ -20,6 +20,7 @@ import {
 } from "../lib/heatmap.js";
 import { buildSkillMapLayout } from "../lib/skillMapLayout.js";
 import { parseStepThroughBlock } from "../lib/stepThrough.js";
+import { translations } from "../i18n/translations.js";
 
 describe("apps/web pure logic modules", () => {
   it("computes topological Skill Map DAG columns and edge styling", () => {
@@ -227,5 +228,38 @@ describe("apps/web pure logic modules", () => {
       kind: "parsons_order",
       orderedIds: ["s1", "s2", "s3"],
     });
+  });
+
+  it("supports localized Indonesian heatmap month labels and full EN/ID translation parity", () => {
+    const decDate = new Date(2026, 11, 26, 12, 0, 0);
+    const idGrid = buildActivityHeatmap([], {
+      weeks: 20,
+      now: decDate,
+      locale: "id",
+    });
+    const enGrid = buildActivityHeatmap([], {
+      weeks: 20,
+      now: decDate,
+      locale: "en",
+    });
+
+    const idMonths = idGrid.weeks
+      .map((w) => w.monthLabel)
+      .filter((m): m is string => m !== null);
+    const enMonths = enGrid.weeks
+      .map((w) => w.monthLabel)
+      .filter((m): m is string => m !== null);
+
+    expect(idMonths).toContain("Okt");
+    expect(idMonths).toContain("Des");
+    expect(enMonths).toContain("Oct");
+    expect(enMonths).toContain("Dec");
+
+    // Verify top-level translation namespaces match identically between id and en
+    expect(Object.keys(translations.id).sort()).toEqual(
+      Object.keys(translations.en).sort(),
+    );
+    expect(translations.id.common.pageTitle).toContain("Meja Kerja");
+    expect(translations.en.common.pageTitle).toContain("Workbench");
   });
 });

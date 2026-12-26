@@ -1,5 +1,6 @@
 id: sample-http
 title: "HTTP Request/Response & Socket Framing"
+title_id: "Request/Response HTTP & Framing Socket"
 domain: web
 difficulty: beginner
 estimated_hours: 3
@@ -11,17 +12,25 @@ units:
   - id: lesson-1-http-framing
     type: feynman
     title: "HTTP/1.1 Framing Over TCP Byte Streams"
+    title_id: "HTTP/1.1 Framing di Atas TCP Byte Stream"
     file: lessons/01-http-framing.md
+    file_id: lessons/01-http-framing.id.md
     feynman_prompt: "Explain in 2-3 sentences why an HTTP server reading from a TCP socket cannot assume a single data chunk contains one complete HTTP request."
+    feynman_prompt_id: "Jelaskan dalam 2–3 kalimat mengapa server HTTP yang membaca dari TCP socket tidak boleh mengasumsikan satu data chunk selalu berisi tepat satu HTTP request yang utuh."
   - id: lab-0-raw-http-parser
     type: lab
     level: under_the_hood
     lab_runtime: web
     title: "Lab 0: Raw HTTP/1.1 Request Parser"
+    title_id: "Lab 0: Parser HTTP/1.1 Request Mentah"
   - id: capstone-framing-safe-server
     type: capstone
     lab_runtime: web
     title: "Mini Capstone: Framing-Safe HTTP Health & Echo Server"
+    title_id: "Mini Capstone: Server HTTP Health & Echo yang Aman dari Masalah Framing"
     grill_me_focus:
       - "Why must Content-Length be measured in UTF-8 bytes rather than JavaScript string length?"
       - "How does your parser prevent an oversized header without CRLFCRLF from exhausting memory?"
+    grill_me_focus_id:
+      - "Mengapa Content-Length harus dihitung dalam UTF-8 bytes, bukan menggunakan panjang string JavaScript?"
+      - "Bagaimana parser Anda mencegah header berukuran sangat besar tanpa CRLFCRLF menghabiskan memori?"

@@ -15,12 +15,14 @@ import type {
 } from "@learnforge/shared";
 import { apiClient } from "../api/client";
 import { AssessmentQuestionCard } from "../components/assessments/AssessmentQuestionCard";
+import { useI18n } from "../context/I18nContext";
 import {
   createInitialAnswer,
   isQuestionAnswered,
 } from "../lib/assessmentState";
 
 export function WarmupPage() {
+  const { locale, t } = useI18n();
   const [warmup, setWarmup] = useState<WarmupResponse | null>(null);
   const [revealedMistakes, setRevealedMistakes] = useState<Set<number>>(
     () => new Set(),
@@ -36,34 +38,43 @@ export function WarmupPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadWarmup = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    setSubmission(null);
-    setRevealedMistakes(new Set());
-    setReviewedMistakes(new Set());
-    try {
-      const data = await apiClient.getWarmup(3);
-      setWarmup(data);
-      const initialAnswers: Record<string, AssessmentAnswer> = {};
-      for (const item of data.items) {
-        if (item.source === "posttest_question") {
-          initialAnswers[item.question.id] = createInitialAnswer(item.question);
-        }
+  const loadWarmup = useCallback(
+    async (preserveAnswers = false) => {
+      if (!preserveAnswers) {
+        setLoading(true);
+        setSubmission(null);
+        setRevealedMistakes(new Set());
+        setReviewedMistakes(new Set());
       }
-      setAnswers(initialAnswers);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load warmup items.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      setError(null);
+      try {
+        const data = await apiClient.getWarmup(3, locale);
+        setWarmup(data);
+        setAnswers((prev) => {
+          const nextAnswers: Record<string, AssessmentAnswer> = {};
+          for (const item of data.items) {
+            if (item.source === "posttest_question") {
+              nextAnswers[item.question.id] =
+                preserveAnswers && prev[item.question.id]
+                  ? prev[item.question.id]!
+                  : createInitialAnswer(item.question);
+            }
+          }
+          return nextAnswers;
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t.warmupPage.loadFailed);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [locale, t.warmupPage.loadFailed],
+  );
 
   useEffect(() => {
-    void loadWarmup();
-  }, [loadWarmup]);
+    void loadWarmup(warmup !== null && submission === null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
 
   const resultByQuestionId = useMemo(() => {
     const map = new Map<string, QuestionResult>();
@@ -110,9 +121,7 @@ export function WarmupPage() {
     for (const item of questionItems) {
       const ans = answers[item.question.id];
       if (!ans || !isQuestionAnswered(item.question, ans)) {
-        setError(
-          "Please answer every warmup question before completing the session.",
-        );
+        setError(t.warmupPage.answerAllError);
         return;
       }
       questionSubmissions.push({
@@ -127,22 +136,21 @@ export function WarmupPage() {
       const res = await apiClient.submitWarmup({
         reviewedMistakeIds: Array.from(reviewedMistakes),
         answers: questionSubmissions,
+        locale,
       });
       setSubmission(res);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to submit warmup.",
-      );
+      setError(err instanceof Error ? err.message : t.warmupPage.submitFailed);
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loading) {
+  if (loading && !warmup) {
     return (
       <div className="flex items-center justify-center py-24 text-slate-400 gap-2 text-sm">
         <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
-        Selecting spaced-repetition warmup items...
+        {t.warmupPage.loading}
       </div>
     );
   }
@@ -153,25 +161,23 @@ export function WarmupPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-amber-300 text-xs font-mono uppercase tracking-wider">
             <Flame className="h-4 w-4" />
-            5-Minute Spaced Repetition Warmup
+            {t.warmupPage.badge}
           </div>
           <h1 className="text-xl font-bold text-slate-100">
-            Active Recall &amp; Diagnostics
+            {t.warmupPage.title}
           </h1>
           <p className="text-xs text-slate-400">
-            Pulls up to 3 prioritized items from your Mistake Logs and past
-            Post-test questions ({warmup?.totalAvailable ?? 0} available in
-            pool).
+            {t.warmupPage.subtitle(warmup?.totalAvailable ?? 0)}
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => void loadWarmup()}
+          onClick={() => void loadWarmup(false)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
         >
           <RefreshCw className="h-3.5 w-3.5" />
-          Refresh Set
+          {t.warmupPage.refreshSet}
         </button>
       </header>
 
@@ -180,12 +186,14 @@ export function WarmupPage() {
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="h-5 w-5 text-emerald-400" />
             <div className="text-sm text-emerald-100">
-              Warmup recorded: <strong>{submission.reviewedCount}</strong>{" "}
-              mistake(s) reviewed
+              {t.warmupPage.recordedPrefix}{" "}
+              <strong>{submission.reviewedCount}</strong>{" "}
+              {t.warmupPage.mistakesReviewed}
               {submission.score !== null && (
                 <>
                   {" "}
-                  &bull; Question score: <strong>{submission.score}%</strong>
+                  &bull; {t.warmupPage.questionScore}{" "}
+                  <strong>{submission.score}%</strong>
                 </>
               )}
               .
@@ -194,10 +202,10 @@ export function WarmupPage() {
 
           <button
             type="button"
-            onClick={() => void loadWarmup()}
+            onClick={() => void loadWarmup(false)}
             className="rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
           >
-            Next Warmup Set
+            {t.warmupPage.nextSet}
           </button>
         </section>
       )}
@@ -213,8 +221,7 @@ export function WarmupPage() {
 
       {!warmup || warmup.items.length === 0 ? (
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-8 text-center text-sm text-slate-400">
-          No warmup items available yet. Complete a module test or log a mistake
-          to start building your spaced-repetition queue.
+          {t.warmupPage.empty}
         </div>
       ) : (
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -232,19 +239,19 @@ export function WarmupPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-mono">
                       <span className="rounded bg-amber-500/15 border border-amber-500/35 px-2 py-0.5 text-amber-200">
-                        Mistake Recall
+                        {t.warmupPage.mistakeRecallBadge}
                       </span>
                       <span className="text-slate-400">{mistake.moduleId}</span>
                       <span className="text-sky-300">#{mistake.topicTag}</span>
                     </div>
                     <span className="text-[11px] font-mono text-slate-500">
-                      Reviewed {mistake.reviewCnt}x
+                      {t.warmupPage.reviewedTimes(mistake.reviewCnt)}
                     </span>
                   </div>
 
                   <div className="rounded-lg border border-slate-800 bg-slate-950 p-3.5 space-y-1">
                     <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500">
-                      Symptom — Can you recall the root cause and fix?
+                      {t.warmupPage.symptomPrompt}
                     </div>
                     <p className="text-sm text-slate-100">{mistake.symptom}</p>
                   </div>
@@ -253,7 +260,7 @@ export function WarmupPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div className="rounded-lg border border-slate-800 bg-slate-950/80 p-3 space-y-1">
                         <div className="font-mono uppercase text-[10px] text-rose-300">
-                          Root Cause
+                          {t.warmupPage.rootCause}
                         </div>
                         <p className="text-slate-200 leading-relaxed">
                           {mistake.rootCause}
@@ -261,7 +268,7 @@ export function WarmupPage() {
                       </div>
                       <div className="rounded-lg border border-slate-800 bg-slate-950/80 p-3 space-y-1">
                         <div className="font-mono uppercase text-[10px] text-emerald-300">
-                          Takeaway
+                          {t.warmupPage.takeaway}
                         </div>
                         <p className="text-slate-200 leading-relaxed">
                           {mistake.takeaway}
@@ -275,7 +282,7 @@ export function WarmupPage() {
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
                     >
                       <Eye className="h-3.5 w-3.5 text-sky-400" />
-                      Reveal Root Cause &amp; Takeaway
+                      {t.warmupPage.revealButton}
                     </button>
                   )}
 
@@ -287,7 +294,7 @@ export function WarmupPage() {
                         onChange={() => handleToggleReviewed(mistake.id)}
                         className="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500"
                       />
-                      Mark mistake as reviewed in this warmup
+                      {t.warmupPage.markReviewedCheckbox}
                     </label>
                   )}
                 </article>
@@ -323,7 +330,7 @@ export function WarmupPage() {
                 className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-40"
               >
                 <Send className="h-4 w-4" />
-                {submitting ? "Saving..." : "Complete 5-Min Warmup"}
+                {submitting ? t.common.saving : t.warmupPage.completeButton}
               </button>
             </div>
           )}

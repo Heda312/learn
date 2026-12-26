@@ -17,10 +17,12 @@ import { apiClient } from "../api/client";
 import { ActivityHeatmap } from "../components/ActivityHeatmap";
 import { CompletedInventory } from "../components/CompletedInventory";
 import { SkillMap } from "../components/SkillMap";
+import { useI18n } from "../context/I18nContext";
 
 type DashboardTab = "skill_map" | "completed_inventory";
 
 export function DashboardPage() {
+  const { locale, t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const [paths, setPaths] = useState<PathSummary[]>([]);
   const [selectedPathId, setSelectedPathId] = useState<string | null>(
@@ -37,7 +39,7 @@ export function DashboardPage() {
     setError(null);
     try {
       const [pathList, globalTimeline] = await Promise.all([
-        apiClient.getPaths(),
+        apiClient.getPaths(locale),
         apiClient.getTimeline({ limit: 500 }),
       ]);
       setPaths(pathList.paths);
@@ -45,21 +47,18 @@ export function DashboardPage() {
 
       const paramPath = searchParams.get("path");
       const validParam = pathList.paths.find((p) => p.id === paramPath);
-      const nextPathId =
-        validParam?.id ?? pathList.paths[0]?.id ?? null;
+      const nextPathId = validParam?.id ?? pathList.paths[0]?.id ?? null;
 
       setSelectedPathId(nextPathId);
       if (nextPathId && nextPathId !== paramPath) {
         setSearchParams({ path: nextPathId }, { replace: true });
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load dashboard data.",
-      );
+      setError(err instanceof Error ? err.message : t.dashboard.loadFailed);
     } finally {
       setLoading(false);
     }
-  }, [searchParams, setSearchParams]);
+  }, [locale, searchParams, setSearchParams, t.dashboard.loadFailed]);
 
   useEffect(() => {
     void loadPathsAndTimeline();
@@ -74,16 +73,17 @@ export function DashboardPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const nextProgress = await apiClient.getPathProgress(selectedPathId);
+        const nextProgress = await apiClient.getPathProgress(
+          selectedPathId,
+          locale,
+        );
         if (!cancelled) {
           setProgress(nextProgress);
         }
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof Error
-              ? err.message
-              : "Failed to load learning path progress.",
+            err instanceof Error ? err.message : t.dashboard.loadProgressFailed,
           );
         }
       }
@@ -92,7 +92,7 @@ export function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedPathId]);
+  }, [selectedPathId, locale, t.dashboard.loadProgressFailed]);
 
   const handleSelectPath = (pathId: string) => {
     setSelectedPathId(pathId);
@@ -103,7 +103,7 @@ export function DashboardPage() {
     return (
       <div className="flex items-center justify-center py-24 text-slate-400 gap-2 text-sm">
         <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
-        Loading learning paths...
+        {t.dashboard.loadingPaths}
       </div>
     );
   }
@@ -125,14 +125,14 @@ export function DashboardPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-400">
             <GitBranch className="h-3.5 w-3.5 text-sky-400" />
-            Learning Path Switcher
+            {t.dashboard.pathSwitcher}
           </div>
           <Link
             to="/warmup"
             className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/20"
           >
             <Flame className="h-3.5 w-3.5 text-amber-400" />
-            Start 5-Min Warmup
+            {t.dashboard.startWarmup}
           </Link>
         </div>
 
@@ -152,8 +152,11 @@ export function DashboardPage() {
               >
                 <div className="text-xs font-semibold">{item.title}</div>
                 <div className="text-[11px] font-mono text-slate-400 mt-0.5">
-                  {item.completedModules}/{item.totalModules} modules &bull;{" "}
-                  {item.percentDone}%
+                  {t.dashboard.modulesSummary(
+                    item.completedModules,
+                    item.totalModules,
+                    item.percentDone,
+                  )}
                 </div>
               </button>
             );
@@ -180,11 +183,11 @@ export function DashboardPage() {
               <div className="text-2xl font-bold text-sky-300">
                 {progress.percentDone}%
                 <span className="text-xs font-normal text-slate-400 ml-1.5">
-                  done
+                  {t.dashboard.done}
                 </span>
               </div>
               <div className="text-[11px] text-slate-500">
-                {progress.percentRemaining}% remaining
+                {progress.percentRemaining}% {t.dashboard.remaining}
               </div>
             </div>
           </div>
@@ -201,14 +204,14 @@ export function DashboardPage() {
           {/* Concrete Remaining Counts */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
             {[
-              { label: "Modules Left", value: progress.remaining.modules },
+              { label: t.dashboard.modulesLeft, value: progress.remaining.modules },
               {
-                label: "Feynman Gates",
+                label: t.dashboard.feynmanGates,
                 value: progress.remaining.feynmanGates,
               },
-              { label: "Labs Left", value: progress.remaining.labs },
-              { label: "Post-tests", value: progress.remaining.posttests },
-              { label: "Capstones", value: progress.remaining.capstones },
+              { label: t.dashboard.labsLeft, value: progress.remaining.labs },
+              { label: t.dashboard.posttests, value: progress.remaining.posttests },
+              { label: t.dashboard.capstones, value: progress.remaining.capstones },
             ].map((stat) => (
               <div
                 key={stat.label}
@@ -227,7 +230,7 @@ export function DashboardPage() {
             <div className="border-t border-slate-800 pt-4 space-y-2.5">
               <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
                 <Layers className="h-3.5 w-3.5" />
-                Milestones
+                {t.dashboard.milestones}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {progress.milestones.map((m) => (
@@ -250,7 +253,10 @@ export function DashboardPage() {
                       />
                     </div>
                     <div className="text-[11px] font-mono text-slate-500">
-                      {m.completedModules}/{m.totalModules} modules completed
+                      {t.dashboard.modulesCompleted(
+                        m.completedModules,
+                        m.totalModules,
+                      )}
                     </div>
                   </div>
                 ))}
@@ -274,7 +280,7 @@ export function DashboardPage() {
               }`}
             >
               <MapIcon className="h-3.5 w-3.5" />
-              Interactive Skill Map
+              {t.dashboard.tabSkillMap}
             </button>
             <button
               type="button"
@@ -286,7 +292,7 @@ export function DashboardPage() {
               }`}
             >
               <CheckSquare className="h-3.5 w-3.5" />
-              Completed Inventory
+              {t.dashboard.tabCompletedInventory}
             </button>
           </div>
 

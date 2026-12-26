@@ -8,9 +8,11 @@ import {
   CapstoneRubricSchema,
   ChatMessageRequestSchema,
   CreateMistakeLogRequestSchema,
+  DEFAULT_LOCALE,
   GitHubGradeWebhookPayloadSchema,
   LabStarterArchiveSchema,
   LearningPathSchema,
+  LocaleSchema,
   MODULE_WEIGHTS,
   MlLabReportPayloadSchema,
   ModuleSchema,
@@ -646,6 +648,129 @@ describe("API Payload Schemas", () => {
         timedOut: false,
         data: null,
         error: "VS Code extension is offline",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("validates LocaleSchema and bilingual optional *_id curriculum/assessment/API fields", () => {
+    expect(DEFAULT_LOCALE).toBe("id");
+    expect(LocaleSchema.safeParse("id").success).toBe(true);
+    expect(LocaleSchema.safeParse("en").success).toBe(true);
+    expect(LocaleSchema.safeParse("fr").success).toBe(false);
+
+    const parsedPath = LearningPathSchema.parse({
+      id: "sample",
+      title: "Sample Path",
+      title_id: "Jalur Contoh",
+      description: "Desc",
+      description_id: "Deskripsi",
+      milestones: [
+        {
+          id: "m1",
+          title: "Milestone 1",
+          title_id: "Tahap 1",
+          modules: ["sample-http"],
+        },
+      ],
+    });
+    expect(parsedPath.title_id).toBe("Jalur Contoh");
+    expect(parsedPath.milestones[0]?.title_id).toBe("Tahap 1");
+
+    const parsedMod = ModuleSchema.parse({
+      id: "sample-http",
+      title: "HTTP",
+      title_id: "Dasar HTTP",
+      domain: "web",
+      difficulty: "beginner",
+      estimated_hours: 3,
+      pass_thresholds: { pretest_skip_score: 80, posttest_pass_score: 80 },
+      units: [
+        {
+          id: "lesson-1",
+          type: "feynman",
+          title: "Lesson 1",
+          title_id: "Pelajaran 1",
+          file: "lessons/01.md",
+          file_id: "lessons/01.id.md",
+          feynman_prompt: "Explain",
+          feynman_prompt_id: "Jelaskan",
+        },
+        {
+          id: "lab-0",
+          type: "lab",
+          level: "under_the_hood",
+          lab_runtime: "web",
+          title: "Lab 0",
+          title_id: "Lab 0 ID",
+        },
+        {
+          id: "capstone-1",
+          type: "capstone",
+          lab_runtime: "web",
+          title: "Capstone",
+          title_id: "Proyek Akhir",
+          grill_me_focus: ["Q1"],
+          grill_me_focus_id: ["P1"],
+        },
+      ],
+    });
+    expect(parsedMod.title_id).toBe("Dasar HTTP");
+
+    const parsedRubric = CapstoneRubricSchema.parse({
+      module_id: "sample-http",
+      pass_criteria: ["Pass"],
+      pass_criteria_id: ["Lulus"],
+      grill_me_questions: ["Why?"],
+      grill_me_questions_id: ["Mengapa?"],
+    });
+    expect(parsedRubric.pass_criteria_id).toEqual(["Lulus"]);
+
+    const parsedAssessment = AssessmentFileSchema.parse({
+      module_id: "sample-http",
+      test_type: "pretest",
+      questions: [
+        {
+          id: "q1",
+          kind: "scenario_choice",
+          prompt: "Choose",
+          prompt_id: "Pilih",
+          options: [
+            { id: "a", text: "A", text_id: "Pilihan A" },
+            { id: "b", text: "B", text_id: "Pilihan B" },
+          ],
+          correct_option_id: "a",
+          explanation: "Because A",
+          explanation_id: "Karena A",
+        },
+      ],
+    });
+    expect(parsedAssessment.questions[0]?.prompt_id).toBe("Pilih");
+
+    expect(
+      SubmitAssessmentRequestSchema.safeParse({
+        moduleId: "sample-http",
+        testType: "pretest",
+        locale: "id",
+        answers: [
+          { questionId: "q1", kind: "scenario_choice", selectedOptionId: "a" },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      SubmitWarmupRequestSchema.safeParse({
+        reviewedMistakeIds: [1],
+        locale: "id",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      ChatMessageRequestSchema.safeParse({
+        moduleId: "sample-http",
+        unitId: "lab-0",
+        mode: "tutor",
+        message: "Kenapa error?",
+        locale: "id",
       }).success,
     ).toBe(true);
   });

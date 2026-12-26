@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   AssessmentAnswerSchema,
   type AssessmentAnswer,
+  type Locale,
   type QuestionResult,
   type SubmitWarmupRequest,
   type SubmitWarmupResponse,
@@ -20,6 +21,7 @@ import {
   type LearnForgeDb,
 } from "../db/index.js";
 import {
+  localizeQuestionExplanation,
   sanitizeQuestionForClient,
   type CurriculumSnapshot,
 } from "../curriculum/loader.js";
@@ -60,6 +62,7 @@ export function selectWarmupItems(
   db: LearnForgeDb,
   snapshot: CurriculumSnapshot,
   limit = 3,
+  locale: Locale = "en",
 ): WarmupResponse {
   const safeLimit = Math.max(1, Math.min(10, Math.floor(limit)));
 
@@ -132,7 +135,7 @@ export function selectWarmupItems(
         itemId: `posttest:${moduleId}:${question.id}`,
         source: "posttest_question",
         moduleId,
-        question: sanitizeQuestionForClient(question),
+        question: sanitizeQuestionForClient(question, locale),
       };
 
       if (answersById) {
@@ -199,6 +202,7 @@ export function submitWarmup(
   handle: DatabaseHandle,
   snapshot: CurriculumSnapshot,
   req: SubmitWarmupRequest,
+  locale: Locale = req.locale ?? "en",
 ): SubmitWarmupResponse {
   const gradedPairs: Array<{
     moduleId: string;
@@ -232,7 +236,7 @@ export function submitWarmup(
       result: {
         questionId: question.id,
         correct,
-        explanation: question.explanation,
+        explanation: localizeQuestionExplanation(question, locale),
       },
     });
   }

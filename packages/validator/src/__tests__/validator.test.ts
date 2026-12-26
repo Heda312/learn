@@ -164,4 +164,51 @@ describe("validateCurriculum", () => {
       result.errors.some((e) => e.message.includes("Circular prerequisite dependency")),
     ).toBe(true);
   });
+
+  it("validates Indonesian file_id markdown and catches broken step-through JSON in .id.md files", () => {
+    const dir = createTempCurriculum();
+    const idLessonPath = path.join(
+      dir,
+      "modules/sample-http/lessons/01-http-framing.id.md",
+    );
+    fs.writeFileSync(
+      idLessonPath,
+      [
+        "# Framing HTTP",
+        "```step-through",
+        "{ broken json",
+        "```",
+      ].join("\n"),
+      "utf8",
+    );
+
+    const badStepThrough = validateCurriculum(dir);
+    expect(badStepThrough.ok).toBe(false);
+    expect(
+      badStepThrough.errors.some(
+        (e) => e.file.endsWith("01-http-framing.id.md") && e.message.includes("invalid JSON"),
+      ),
+    ).toBe(true);
+
+    // Fix .id.md and verify missing explicit file_id is also caught
+    fs.rmSync(idLessonPath);
+    const modYamlPath = path.join(dir, "modules/sample-http/module.yaml");
+    const rawYaml = fs.readFileSync(modYamlPath, "utf8");
+    const updatedYaml = /^\s*file_id:/m.test(rawYaml)
+      ? rawYaml.replace(
+          /^(\s*file_id:\s*).*$/m,
+          "$1lessons/missing.id.md",
+        )
+      : rawYaml.replace(
+          "file: lessons/01-http-framing.md",
+          "file: lessons/01-http-framing.md\n    file_id: lessons/missing.id.md",
+        );
+    fs.writeFileSync(modYamlPath, updatedYaml, "utf8");
+
+    const missingFileId = validateCurriculum(dir);
+    expect(missingFileId.ok).toBe(false);
+    expect(
+      missingFileId.errors.some((e) => e.message.includes("Indonesian lesson markdown")),
+    ).toBe(true);
+  });
 });

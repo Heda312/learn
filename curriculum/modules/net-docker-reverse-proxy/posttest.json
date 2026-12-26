@@ -6,93 +6,181 @@
       "id": "post-q1-routing-loop",
       "kind": "spot_the_bug",
       "prompt": "After deploying this Nginx server block on service 'proxy', requests to /v1/orders hang briefly then trigger 502 errors and exhaust worker_connections. Select the buggy line.",
+      "prompt_id": "Setelah men-deploy blok server Nginx ini pada service 'proxy', request ke /v1/orders sempat menggantung lalu memicu error 502 dan menghabiskan worker_connections. Pilih baris yang mengandung bug.",
       "language": "nginx",
       "code": "server {\n  listen 80;\n  location /v1/ {\n    proxy_pass http://proxy:80/v1/;\n    proxy_set_header Host $host;\n  }\n}",
       "correct_lines": [4],
-      "explanation": "Proxying /v1/ back to http://proxy:80/v1/ creates an infinite self-routing loop back into Nginx itself instead of forwarding to the backend upstream service."
+      "explanation": "Proxying /v1/ back to http://proxy:80/v1/ creates an infinite self-routing loop back into Nginx itself instead of forwarding to the backend upstream service.",
+      "explanation_id": "Mem-proxy /v1/ kembali ke http://proxy:80/v1/ menciptakan infinite self-routing loop kembali ke Nginx sendiri alih-alih meneruskannya ke service upstream backend."
     },
     {
       "id": "post-q2-xff-spoof",
       "kind": "spot_the_bug",
       "prompt": "An attacker bypasses your backend IP allowlist by sending a forged X-Real-IP header to this edge Nginx proxy. Select the buggy line.",
+      "prompt_id": "Penyerang mem-bypass IP allowlist backend milikmu dengan mengirim header X-Real-IP palsu ke edge proxy Nginx ini. Pilih baris yang mengandung bug.",
       "language": "nginx",
       "code": "location /api/ {\n  proxy_pass http://api_pool;\n  proxy_set_header Host $host;\n  proxy_set_header X-Real-IP $http_x_real_ip;\n  proxy_set_header X-Forwarded-Proto $scheme;\n}",
       "correct_lines": [4],
-      "explanation": "$http_x_real_ip echoes whatever header the untrusted client sent. An edge reverse proxy must overwrite X-Real-IP with $remote_addr, which comes from the kernel TCP peer socket."
+      "explanation": "$http_x_real_ip echoes whatever header the untrusted client sent. An edge reverse proxy must overwrite X-Real-IP with $remote_addr, which comes from the kernel TCP peer socket.",
+      "explanation_id": "$http_x_real_ip hanya menyalin ulang header apa pun yang dikirim klien tidak tepercaya. Edge reverse proxy wajib menimpa X-Real-IP dengan $remote_addr yang berasal dari socket TCP peer milik kernel."
     },
     {
       "id": "post-q3-502-triage-order",
       "kind": "parsons_order",
       "prompt": "Order the systematic diagnostic steps to isolate a 502 Bad Gateway between Nginx 'proxy' and 'api-backend' in Docker Compose.",
+      "prompt_id": "Urutkan langkah diagnostik sistematis untuk mengisolasi 502 Bad Gateway antara Nginx 'proxy' dan 'api-backend' di Docker Compose.",
       "items": [
-        { "id": "d1", "text": "Inspect Nginx error logs to separate 111 Connection refused, DNS lookup failure, and 110 timeout" },
-        { "id": "d2", "text": "Run dig @127.0.0.11 api-backend inside proxy to confirm DNS resolution on a shared bridge network" },
-        { "id": "d3", "text": "Run ss -tln inside api-backend to verify the process listens on 0.0.0.0:3000 rather than 127.0.0.1" },
-        { "id": "d4", "text": "Test direct upstream HTTP from proxy using curl -sv http://api-backend:3000/health" },
-        { "id": "d5", "text": "Fix proxy_pass target/port and validate config via nginx -t before reloading" }
+        {
+          "id": "d1",
+          "text": "Inspect Nginx error logs to separate 111 Connection refused, DNS lookup failure, and 110 timeout",
+          "text_id": "Periksa error log Nginx untuk membedakan 111 Connection refused, kegagalan DNS lookup, dan 110 timeout"
+        },
+        {
+          "id": "d2",
+          "text": "Run dig @127.0.0.11 api-backend inside proxy to confirm DNS resolution on a shared bridge network",
+          "text_id": "Jalankan dig @127.0.0.11 api-backend di dalam proxy untuk memastikan resolusi DNS pada bridge network bersama"
+        },
+        {
+          "id": "d3",
+          "text": "Run ss -tln inside api-backend to verify the process listens on 0.0.0.0:3000 rather than 127.0.0.1",
+          "text_id": "Jalankan ss -tln di dalam api-backend untuk memverifikasi proses mendengarkan pada 0.0.0.0:3000 alih-alih 127.0.0.1"
+        },
+        {
+          "id": "d4",
+          "text": "Test direct upstream HTTP from proxy using curl -sv http://api-backend:3000/health",
+          "text_id": "Uji HTTP upstream secara langsung dari proxy menggunakan curl -sv http://api-backend:3000/health"
+        },
+        {
+          "id": "d5",
+          "text": "Fix proxy_pass target/port and validate config via nginx -t before reloading",
+          "text_id": "Perbaiki target/port proxy_pass lalu validasi konfigurasi lewat nginx -t sebelum reload"
+        }
       ],
       "correct_order": ["d1", "d2", "d3", "d4", "d5"],
-      "explanation": "Reading the proxy error code narrows L3/DNS vs L4 socket vs L7 timeout before testing DNS, socket binding, direct curl reachability, and finally reloading verified Nginx config."
+      "explanation": "Reading the proxy error code narrows L3/DNS vs L4 socket vs L7 timeout before testing DNS, socket binding, direct curl reachability, and finally reloading verified Nginx config.",
+      "explanation_id": "Membaca kode error proxy mempersempit masalah antara L3/DNS vs socket L4 vs timeout L7 sebelum menguji DNS, binding socket, keterjangkauan curl langsung, dan akhirnya me-reload konfigurasi Nginx yang sudah terverifikasi."
     },
     {
       "id": "post-q4-subnet-routing-order",
       "kind": "parsons_order",
       "prompt": "Order the manual Linux networking steps to route HTTP traffic from client (10.42.10.10/24) to api (10.42.20.10/24) through dual-homed router (10.42.10.2 / 10.42.20.2).",
+      "prompt_id": "Urutkan langkah jaringan Linux manual untuk merutekan trafik HTTP dari client (10.42.10.10/24) ke api (10.42.20.10/24) melalui router dual-homed (10.42.10.2 / 10.42.20.2).",
       "items": [
-        { "id": "r1", "text": "Verify or enable IPv4 forwarding (net.ipv4.ip_forward=1) inside router" },
-        { "id": "r2", "text": "Add forward route 'ip route add 10.42.20.0/24 via 10.42.10.2' on client" },
-        { "id": "r3", "text": "Add return route 'ip route add 10.42.10.0/24 via 10.42.20.2' on api" },
-        { "id": "r4", "text": "Confirm api listens on 0.0.0.0:8080 via ss -tln" },
-        { "id": "r5", "text": "Verify end-to-end HTTP reachability from client to http://10.42.20.10:8080/ping" }
+        {
+          "id": "r1",
+          "text": "Verify or enable IPv4 forwarding (net.ipv4.ip_forward=1) inside router",
+          "text_id": "Verifikasi atau aktifkan IPv4 forwarding (net.ipv4.ip_forward=1) di dalam router"
+        },
+        {
+          "id": "r2",
+          "text": "Add forward route 'ip route add 10.42.20.0/24 via 10.42.10.2' on client",
+          "text_id": "Tambahkan forward route 'ip route add 10.42.20.0/24 via 10.42.10.2' pada client"
+        },
+        {
+          "id": "r3",
+          "text": "Add return route 'ip route add 10.42.10.0/24 via 10.42.20.2' on api",
+          "text_id": "Tambahkan return route 'ip route add 10.42.10.0/24 via 10.42.20.2' pada api"
+        },
+        {
+          "id": "r4",
+          "text": "Confirm api listens on 0.0.0.0:8080 via ss -tln",
+          "text_id": "Pastikan api mendengarkan pada 0.0.0.0:8080 melalui ss -tln"
+        },
+        {
+          "id": "r5",
+          "text": "Verify end-to-end HTTP reachability from client to http://10.42.20.10:8080/ping",
+          "text_id": "Verifikasi keterjangkauan HTTP end-to-end dari client ke http://10.42.20.10:8080/ping"
+        }
       ],
       "correct_order": ["r1", "r2", "r3", "r4", "r5"],
-      "explanation": "Cross-subnet TCP requires packet forwarding enabled on the router plus symmetric forward and return routes before the TCP 3-way handshake can complete."
+      "explanation": "Cross-subnet TCP requires packet forwarding enabled on the router plus symmetric forward and return routes before the TCP 3-way handshake can complete.",
+      "explanation_id": "TCP lintas subnet mensyaratkan packet forwarding aktif pada router ditambah forward route dan return route yang simetris sebelum TCP 3-way handshake dapat terselesaikan."
     },
     {
       "id": "post-q5-x-real-ip-var",
       "kind": "config_fix",
       "prompt": "Fill in the Nginx variable that overwrites X-Real-IP with the actual TCP client address rather than trusting an incoming header.",
+      "prompt_id": "Isi variabel Nginx yang menimpa X-Real-IP dengan alamat TCP klien yang sebenarnya alih-alih mempercayai header yang masuk.",
       "template_with_blank": "proxy_set_header X-Real-IP ____;",
       "accepted_patterns": [
         "^\\$remote_addr$"
       ],
-      "explanation": "$remote_addr holds the verified TCP peer IP connected to Nginx, preventing clients from spoofing X-Real-IP."
+      "explanation": "$remote_addr holds the verified TCP peer IP connected to Nginx, preventing clients from spoofing X-Real-IP.",
+      "explanation_id": "$remote_addr menyimpan IP peer TCP terverifikasi yang terhubung ke Nginx, sehingga mencegah klien melakukan spoofing X-Real-IP."
     },
     {
       "id": "post-q6-compose-internal",
       "kind": "config_fix",
       "prompt": "Fill in the Docker Compose network key that prevents containers on internal_net from routing directly to external networks.",
+      "prompt_id": "Isi key jaringan Docker Compose yang mencegah kontainer di internal_net merutekan trafik langsung ke jaringan eksternal.",
       "template_with_blank": "networks:\n  internal_net:\n    driver: bridge\n    ____: true",
       "accepted_patterns": [
         "^internal$"
       ],
-      "explanation": "Setting internal: true instructs Docker not to configure an external gateway/masquerade route for that bridge network."
+      "explanation": "Setting internal: true instructs Docker not to configure an external gateway/masquerade route for that bridge network.",
+      "explanation_id": "Menyetel internal: true menginstruksikan Docker agar tidak mengonfigurasi gateway eksternal/rute masquerade untuk bridge network tersebut."
     },
     {
       "id": "post-q7-next-upstream-post",
       "kind": "scenario_choice",
       "prompt": "Nginx configures 'proxy_next_upstream error timeout http_502 non_idempotent;' in front of two replicas of a billing API accepting POST /charge without idempotency keys. Replica 1 commits a charge in 2.3s while proxy_read_timeout is 2s. What occurs?",
+      "prompt_id": "Nginx mengonfigurasi 'proxy_next_upstream error timeout http_502 non_idempotent;' di depan dua replika API billing yang menerima POST /charge tanpa idempotency key. Replika 1 meng-commit penagihan dalam 2,3 detik sementara proxy_read_timeout adalah 2 detik. Apa yang terjadi?",
       "options": [
-        { "id": "opt-a", "text": "Nginx retries POST /charge on Replica 2 while Replica 1 still completes its commit, double-charging the customer" },
-        { "id": "opt-b", "text": "Nginx rolls back Replica 1's database transaction before retrying Replica 2" },
-        { "id": "opt-c", "text": "The non_idempotent flag prevents Nginx from retrying POST requests" },
-        { "id": "opt-d", "text": "Nginx automatically injects an Idempotency-Key header so Replica 2 deduplicates the request" }
+        {
+          "id": "opt-a",
+          "text": "Nginx retries POST /charge on Replica 2 while Replica 1 still completes its commit, double-charging the customer",
+          "text_id": "Nginx melakukan retry POST /charge ke Replika 2 sementara Replika 1 tetap menyelesaikan commit-nya, sehingga menagih pelanggan dua kali"
+        },
+        {
+          "id": "opt-b",
+          "text": "Nginx rolls back Replica 1's database transaction before retrying Replica 2",
+          "text_id": "Nginx melakukan rollback transaksi database Replika 1 sebelum me-retry ke Replika 2"
+        },
+        {
+          "id": "opt-c",
+          "text": "The non_idempotent flag prevents Nginx from retrying POST requests",
+          "text_id": "Flag non_idempotent mencegah Nginx melakukan retry pada request POST"
+        },
+        {
+          "id": "opt-d",
+          "text": "Nginx automatically injects an Idempotency-Key header so Replica 2 deduplicates the request",
+          "text_id": "Nginx secara otomatis menyuntikkan header Idempotency-Key agar Replika 2 melakukan deduplikasi terhadap request tersebut"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "Adding non_idempotent tells Nginx to retry POST/LOCK/PATCH on timeout, which causes duplicate side effects whenever the first replica processed the request slower than proxy_read_timeout."
+      "explanation": "Adding non_idempotent tells Nginx to retry POST/LOCK/PATCH on timeout, which causes duplicate side effects whenever the first replica processed the request slower than proxy_read_timeout.",
+      "explanation_id": "Menambahkan non_idempotent memerintahkan Nginx untuk me-retry POST/LOCK/PATCH saat timeout, yang menimbulkan efek samping ganda setiap kali replika pertama memproses request lebih lambat daripada proxy_read_timeout."
     },
     {
       "id": "post-q8-trailing-slash-proxy-pass",
       "kind": "scenario_choice",
       "prompt": "Your backend handles GET /orders (NOT /api/orders). Nginx defines: location /api/ { proxy_pass http://api-backend:3000; } with NO trailing slash on proxy_pass. What happens when a client calls GET /api/orders?",
+      "prompt_id": "Backend milikmu menangani GET /orders (BUKAN /api/orders). Nginx mendefinisikan: location /api/ { proxy_pass http://api-backend:3000; } TANPA trailing slash pada proxy_pass. Apa yang terjadi saat klien memanggil GET /api/orders?",
       "options": [
-        { "id": "opt-a", "text": "Nginx forwards /api/orders unchanged, so the backend returns 404 Not Found" },
-        { "id": "opt-b", "text": "Nginx automatically strips /api/ because the location block ends with a slash" },
-        { "id": "opt-c", "text": "Nginx fails startup during nginx -t with a syntax error" },
-        { "id": "opt-d", "text": "Nginx rewrites the path to / and drops /orders" }
+        {
+          "id": "opt-a",
+          "text": "Nginx forwards /api/orders unchanged, so the backend returns 404 Not Found",
+          "text_id": "Nginx meneruskan /api/orders tanpa diubah, sehingga backend mengembalikan 404 Not Found"
+        },
+        {
+          "id": "opt-b",
+          "text": "Nginx automatically strips /api/ because the location block ends with a slash",
+          "text_id": "Nginx otomatis menghapus /api/ karena blok location diakhiri dengan garis miring"
+        },
+        {
+          "id": "opt-c",
+          "text": "Nginx fails startup during nginx -t with a syntax error",
+          "text_id": "Nginx gagal startup saat nginx -t karena syntax error"
+        },
+        {
+          "id": "opt-d",
+          "text": "Nginx rewrites the path to / and drops /orders",
+          "text_id": "Nginx menulis ulang path menjadi / dan membuang /orders"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "In Nginx, proxy_pass without a URI part (no trailing slash) forwards the full original request URI (/api/orders). Adding a trailing slash (http://api-backend:3000/;) strips the matched /api/ prefix."
+      "explanation": "In Nginx, proxy_pass without a URI part (no trailing slash) forwards the full original request URI (/api/orders). Adding a trailing slash (http://api-backend:3000/;) strips the matched /api/ prefix.",
+      "explanation_id": "Di Nginx, proxy_pass tanpa bagian URI (tanpa trailing slash) meneruskan seluruh URI request asli (/api/orders). Menambahkan trailing slash (http://api-backend:3000/;) menghapus prefix /api/ yang cocok."
     }
   ]
 }

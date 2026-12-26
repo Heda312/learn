@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type {
   AssessmentAnswer,
   AssessmentQuestion,
+  Locale,
   ModuleUnit,
   QuestionResult,
   SubmitAssessmentRequest,
@@ -13,7 +14,10 @@ import {
   unitProgress,
   type DatabaseHandle,
 } from "../db/index.js";
-import type { LoadedModule } from "../curriculum/loader.js";
+import {
+  localizeQuestionExplanation,
+  type LoadedModule,
+} from "../curriculum/loader.js";
 import { isCompletedStatus, roundPercent } from "./progress.js";
 
 export class AssessmentSubmissionError extends Error {
@@ -86,6 +90,7 @@ export function submitAssessment(
   handle: DatabaseHandle,
   loadedModule: LoadedModule,
   req: SubmitAssessmentRequest,
+  locale: Locale = req.locale ?? "en",
 ): SubmitAssessmentResponse {
   if (req.testType === "warmup") {
     throw new AssessmentSubmissionError(
@@ -114,7 +119,7 @@ export function submitAssessment(
     results.push({
       questionId: question.id,
       correct,
-      explanation: question.explanation,
+      explanation: localizeQuestionExplanation(question, locale),
     });
   }
 

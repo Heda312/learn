@@ -5,11 +5,13 @@ import {
   DeleteMistakeLogResponseSchema,
   DomainSchema,
   KebabIdSchema,
+  LocaleSchema,
   MistakeLogItemSchema,
   MistakeLogListResponseSchema,
   UpdateMistakeLogRequestSchema,
 } from "@learnforge/shared";
 import type { DatabaseHandle } from "../db/index.js";
+import { resolveRequestLocale } from "../i18n.js";
 import {
   createMistake,
   deleteMistake,
@@ -23,6 +25,7 @@ const MistakeQuerySchema = z.object({
   domain: DomainSchema.optional(),
   moduleId: KebabIdSchema.optional(),
   topicTag: z.string().trim().min(1).optional(),
+  lang: LocaleSchema.optional(),
 });
 
 const NumericIdParamSchema = z.object({
@@ -59,7 +62,10 @@ export function registerMistakeRoutes(
 
   // Register export routes BEFORE /api/mistakes/:id so "export" / "export.md" are never captured by :id.
   const handleMarkdownExport = async (
-    request: { query: unknown },
+    request: {
+      query: unknown;
+      headers: Record<string, string | string[] | undefined>;
+    },
     reply: {
       code: (status: number) => {
         header: (k: string, v: string) => {
@@ -83,7 +89,8 @@ export function registerMistakeRoutes(
       ...(query.data.topicTag ? { topicTag: query.data.topicTag } : {}),
     });
 
-    const markdown = exportMistakesMarkdown(items);
+    const locale = resolveRequestLocale(request, query.data.lang);
+    const markdown = exportMistakesMarkdown(items, locale);
     return reply
       .code(200)
       .header("Content-Type", "text/markdown; charset=utf-8")

@@ -1,16 +1,21 @@
 id: fullstack-web
 title: "Fullstack Web Engineering"
+title_id: "Rekayasa Web Fullstack"
 description: "Master HTTP wire framing, production REST API semantics, SQL indexing & ACID transactions, and edge reverse-proxy delivery from first principles."
+description_id: "Kuasai HTTP wire framing, semantik REST API produksi, SQL indexing & transaksi ACID, serta pengiriman traffic via edge reverse proxy dari prinsip dasar."
 milestones:
   - id: m1-http-rest-internals
     title: "Milestone 1: HTTP Framing & Production REST APIs"
+    title_id: "Milestone 1: HTTP Framing & REST API Produksi"
     modules:
       - web-http-rest-internals
   - id: m2-sql-transactions-indexing
     title: "Milestone 2: SQL Indexing, Query Plans & ACID Transactions"
+    title_id: "Milestone 2: SQL Indexing, Query Plan & Transaksi ACID"
     modules:
       - web-sql-transactions-indexing
   - id: m3-edge-reverse-proxy
     title: "Milestone 3: Container Networking & Reverse Proxies"
+    title_id: "Milestone 3: Jaringan Kontainer & Reverse Proxy"
     modules:
       - net-docker-reverse-proxy

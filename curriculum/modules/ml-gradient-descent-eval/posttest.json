@@ -6,93 +6,181 @@
       "id": "post-q1-group-leakage-split",
       "kind": "spot_the_bug",
       "prompt": "This dataset has 5 historical sessions per customer_id, and production must score brand-new unseen customers. Select the line causing customer-group leakage across train and validation.",
+      "prompt_id": "Dataset ini memiliki 5 sesi historis per customer_id, sementara produksi harus menilai pelanggan baru yang belum pernah dilihat. Pilih baris yang menyebabkan customer-group leakage antara train dan validation.",
       "language": "python",
       "code": "def make_splits(df):\n    rng = np.random.default_rng(42)\n    idx = rng.permutation(len(df))\n    cut = int(0.8 * len(df))\n    return df.iloc[idx[:cut]], df.iloc[idx[cut:]]",
       "correct_lines": [3],
-      "explanation": "Shuffling individual rows places sessions from the same customer_id in both train and validation, letting the model memorize customer-level patterns instead of generalizing. Split by unique customer_id groups instead."
+      "explanation": "Shuffling individual rows places sessions from the same customer_id in both train and validation, letting the model memorize customer-level patterns instead of generalizing. Split by unique customer_id groups instead.",
+      "explanation_id": "Mengacak baris secara individual menempatkan sesi dari customer_id yang sama di train sekaligus validation, sehingga model menghafal pola tingkat pelanggan alih-alih melakukan generalisasi. Lakukan split berdasarkan grup customer_id yang unik."
     },
     {
       "id": "post-q2-threshold-on-test",
       "kind": "spot_the_bug",
       "prompt": "This evaluation function produces an optimistically biased final test F1 score by leaking held-out test labels into hyperparameter selection. Select the buggy line.",
+      "prompt_id": "Fungsi evaluasi ini menghasilkan skor akhir test F1 yang bias terlalu optimistis karena membocorkan label held-out test ke pemilihan hyperparameter. Pilih baris yang mengandung bug.",
       "language": "python",
       "code": "probs_val = model.predict_proba(X_val)\nprobs_test = model.predict_proba(X_test)\nbest_t = max(np.linspace(0.1, 0.9, 81), key=lambda t: f1_score(y_test, probs_test >= t))\nfinal_f1 = f1_score(y_test, probs_test >= best_t)\nreturn best_t, final_f1",
       "correct_lines": [3],
-      "explanation": "Selecting best_t to maximize f1_score on (y_test, probs_test) fits the threshold directly to the held-out test set. Select best_t strictly on (y_val, probs_val), then apply that frozen threshold to X_test once."
+      "explanation": "Selecting best_t to maximize f1_score on (y_test, probs_test) fits the threshold directly to the held-out test set. Select best_t strictly on (y_val, probs_val), then apply that frozen threshold to X_test once.",
+      "explanation_id": "Memilih best_t untuk memaksimalkan f1_score pada (y_test, probs_test) melakukan fit threshold langsung terhadap held-out test set. Pilih best_t secara ketat hanya pada (y_val, probs_val), lalu terapkan threshold beku itu satu kali pada X_test."
     },
     {
       "id": "post-q3-gd-step-order",
       "kind": "parsons_order",
       "prompt": "Order the vectorized operations executed inside one epoch of class-weighted, L2-regularized logistic regression gradient descent.",
+      "prompt_id": "Urutkan operasi ter-vektorisasi yang dijalankan dalam satu epoch gradient descent logistic regression dengan class-weighting dan regularisasi L2.",
       "items": [
-        { "id": "g1", "text": "Compute linear logits z = X @ w + b" },
-        { "id": "g2", "text": "Apply numerically stable sigmoid p = sigmoid(z)" },
-        { "id": "g3", "text": "Compute sample-weighted prediction residuals err = sample_weights * (p - y)" },
-        { "id": "g4", "text": "Compute grad_w = (X.T @ err) / weight_sum + (l2_lambda / n) * w and grad_b = sum(err) / weight_sum" },
-        { "id": "g5", "text": "Apply parameter update w -= lr * grad_w and b -= lr * grad_b" }
+        {
+          "id": "g1",
+          "text": "Compute linear logits z = X @ w + b",
+          "text_id": "Hitung linear logits z = X @ w + b"
+        },
+        {
+          "id": "g2",
+          "text": "Apply numerically stable sigmoid p = sigmoid(z)",
+          "text_id": "Terapkan sigmoid yang stabil secara numerik p = sigmoid(z)"
+        },
+        {
+          "id": "g3",
+          "text": "Compute sample-weighted prediction residuals err = sample_weights * (p - y)",
+          "text_id": "Hitung residual prediksi berbobot sampel err = sample_weights * (p - y)"
+        },
+        {
+          "id": "g4",
+          "text": "Compute grad_w = (X.T @ err) / weight_sum + (l2_lambda / n) * w and grad_b = sum(err) / weight_sum",
+          "text_id": "Hitung grad_w = (X.T @ err) / weight_sum + (l2_lambda / n) * w dan grad_b = sum(err) / weight_sum"
+        },
+        {
+          "id": "g5",
+          "text": "Apply parameter update w -= lr * grad_w and b -= lr * grad_b",
+          "text_id": "Terapkan pembaruan parameter w -= lr * grad_w dan b -= lr * grad_b"
+        }
       ],
       "correct_order": ["g1", "g2", "g3", "g4", "g5"],
-      "explanation": "Forward logits and probabilities must precede residuals, gradients depend on residuals plus L2 regularization on w only, and parameter updates conclude the iteration."
+      "explanation": "Forward logits and probabilities must precede residuals, gradients depend on residuals plus L2 regularization on w only, and parameter updates conclude the iteration.",
+      "explanation_id": "Forward logits dan probabilitas harus dihitung sebelum residual, gradien bergantung pada residual ditambah regularisasi L2 hanya pada w, dan pembaruan parameter menutup iterasi."
     },
     {
       "id": "post-q4-leakage-audit-order",
       "kind": "parsons_order",
       "prompt": "Order the systematic audit steps when an offline model boasts 0.985 validation F1 yet drops to 0.49 F1 in live shadow production.",
+      "prompt_id": "Urutkan langkah audit sistematis ketika model offline mencatat validation F1 0.985 namun anjlok ke F1 0.49 di live shadow production.",
       "items": [
-        { "id": "a1", "text": "Check split boundaries for overlapping entity groups or future timestamps across train and validation" },
-        { "id": "a2", "text": "Audit top-weighted features for post-event target-proxy columns unavailable at inference time" },
-        { "id": "a3", "text": "Run a perturbation invariance test (injecting 1e8 into X_val) to confirm scaler/imputer stats stay identical" },
-        { "id": "a4", "text": "Drop leaky features, enforce group/temporal split, and fit all preprocessors strictly on X_train" },
-        { "id": "a5", "text": "Re-verify honest val_f1, val_loss, and baseline_beat against an unseen out-of-time cohort" }
+        {
+          "id": "a1",
+          "text": "Check split boundaries for overlapping entity groups or future timestamps across train and validation",
+          "text_id": "Periksa batas split untuk mendeteksi grup entitas yang tumpang tindih atau timestamp masa depan antara train dan validation"
+        },
+        {
+          "id": "a2",
+          "text": "Audit top-weighted features for post-event target-proxy columns unavailable at inference time",
+          "text_id": "Audit fitur berbobot terbesar untuk mendeteksi kolom target-proxy pasca-kejadian yang tidak tersedia saat inference"
+        },
+        {
+          "id": "a3",
+          "text": "Run a perturbation invariance test (injecting 1e8 into X_val) to confirm scaler/imputer stats stay identical",
+          "text_id": "Jalankan uji invariansi perturbasi (menginjeksi 1e8 ke X_val) untuk memastikan statistik scaler/imputer tetap identik"
+        },
+        {
+          "id": "a4",
+          "text": "Drop leaky features, enforce group/temporal split, and fit all preprocessors strictly on X_train",
+          "text_id": "Buang fitur yang bocor, terapkan group/temporal split, dan lakukan fit seluruh preprocessor secara ketat pada X_train"
+        },
+        {
+          "id": "a5",
+          "text": "Re-verify honest val_f1, val_loss, and baseline_beat against an unseen out-of-time cohort",
+          "text_id": "Verifikasi ulang val_f1, val_loss, dan baseline_beat yang jujur terhadap cohort out-of-time yang belum pernah dilihat"
+        }
       ],
       "correct_order": ["a1", "a2", "a3", "a4", "a5"],
-      "explanation": "Diagnosing split contamination, target proxies, and preprocessing leakage before retraining ensures the revised validation score accurately mirrors shadow production."
+      "explanation": "Diagnosing split contamination, target proxies, and preprocessing leakage before retraining ensures the revised validation score accurately mirrors shadow production.",
+      "explanation_id": "Mendiagnosis kontaminasi split, target proxy, dan leakage preprocessing sebelum melatih ulang memastikan skor validasi hasil perbaikan benar-benar mencerminkan performa shadow production."
     },
     {
       "id": "post-q5-scaler-transform-only",
       "kind": "config_fix",
       "prompt": "Fill in the scaler method on line 2 so validation rows are standardized using the frozen training mean and standard deviation without refitting.",
+      "prompt_id": "Isi metode scaler pada baris ke-2 agar baris validasi distandardisasi menggunakan mean dan standard deviation training yang dibekukan tanpa melakukan refit.",
       "template_with_blank": "X_train_s = scaler.fit_transform(X_train)\nX_val_s = scaler.____(X_val)",
       "accepted_patterns": [
         "^transform$"
       ],
-      "explanation": "Calling scaler.transform(X_val) applies the mean_ and std_ learned exclusively on X_train, whereas fit_transform(X_val) overwrites them with validation statistics."
+      "explanation": "Calling scaler.transform(X_val) applies the mean_ and std_ learned exclusively on X_train, whereas fit_transform(X_val) overwrites them with validation statistics.",
+      "explanation_id": "Memanggil scaler.transform(X_val) menerapkan mean_ dan std_ yang dipelajari secara eksklusif dari X_train, sedangkan fit_transform(X_val) menimpanya dengan statistik validasi."
     },
     {
       "id": "post-q6-ml-report-split-flag",
       "kind": "config_fix",
       "prompt": "Fill in the missing split_meta boolean key required by LearnForge's POST /api/labs/ml-report sanity gate to attest that preprocessing fit on the training split only.",
+      "prompt_id": "Isi kunci boolean split_meta yang hilang yang diwajibkan oleh gerbang sanity POST /api/labs/ml-report LearnForge untuk memastikan preprocessing hanya di-fit pada training split.",
       "template_with_blank": "\"split_meta\": { \"train_rows\": 800, \"val_rows\": 200, \"____\": true, \"no_target_leakage\": true }",
       "accepted_patterns": [
         "^scaler_fit_on_train_only$"
       ],
-      "explanation": "MlLabSplitMetaSchema requires both scaler_fit_on_train_only and no_target_leakage to be true before LearnForge marks an ML lab report as passed."
+      "explanation": "MlLabSplitMetaSchema requires both scaler_fit_on_train_only and no_target_leakage to be true before LearnForge marks an ML lab report as passed.",
+      "explanation_id": "MlLabSplitMetaSchema mewajibkan scaler_fit_on_train_only dan no_target_leakage bernilai true sebelum LearnForge menandai laporan lab ML sebagai lulus."
     },
     {
       "id": "post-q7-perturbation-invariance",
       "kind": "scenario_choice",
       "prompt": "An automated grader runs your training pipeline twice: first on (X_train, X_val), then after setting X_val[0, 0] = 1e9. The learned model weights w differ between the two runs. What does this mathematically prove?",
+      "prompt_id": "Sebuah automated grader menjalankan pipeline training Anda dua kali: pertama pada (X_train, X_val), lalu setelah mengubah X_val[0, 0] = 1e9. Bobot model terlatih w berbeda di antara kedua proses tersebut. Apa yang dibuktikan secara matematis oleh hal ini?",
       "options": [
-        { "id": "opt-a", "text": "Information from X_val leaked into training (e.g., pre-split scaling, full-dataset imputation, or fitting on validation rows)" },
-        { "id": "opt-b", "text": "L2 regularization is correctly adapting the weights to handle validation outliers" },
-        { "id": "opt-c", "text": "Fixed-seed NumPy gradient descent is inherently non-deterministic across runs" },
-        { "id": "opt-d", "text": "Validation rows should be standardized with X_val.mean() to stabilize training weights" }
+        {
+          "id": "opt-a",
+          "text": "Information from X_val leaked into training (e.g., pre-split scaling, full-dataset imputation, or fitting on validation rows)",
+          "text_id": "Informasi dari X_val bocor ke dalam proses training (misalnya scaling sebelum split, imputasi seluruh dataset, atau fitting pada baris validasi)"
+        },
+        {
+          "id": "opt-b",
+          "text": "L2 regularization is correctly adapting the weights to handle validation outliers",
+          "text_id": "Regularisasi L2 sedang menyesuaikan bobot dengan benar untuk menangani outlier validasi"
+        },
+        {
+          "id": "opt-c",
+          "text": "Fixed-seed NumPy gradient descent is inherently non-deterministic across runs",
+          "text_id": "Gradient descent NumPy dengan fixed-seed secara inheren bersifat non-deterministik antar eksekusi"
+        },
+        {
+          "id": "opt-d",
+          "text": "Validation rows should be standardized with X_val.mean() to stabilize training weights",
+          "text_id": "Baris validasi seharusnya distandardisasi menggunakan X_val.mean() agar bobot training lebih stabil"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "In any leak-free pipeline, learned preprocessor parameters and model weights are pure functions of (X_train, y_train). If perturbing X_val alters w, validation data contaminated training."
+      "explanation": "In any leak-free pipeline, learned preprocessor parameters and model weights are pure functions of (X_train, y_train). If perturbing X_val alters w, validation data contaminated training.",
+      "explanation_id": "Pada pipeline bebas leakage mana pun, parameter preprocessor dan bobot model terlatih adalah fungsi murni dari (X_train, y_train). Jika mengubah X_val memengaruhi w, artinya data validasi telah mengontaminasi training."
     },
     {
       "id": "post-q8-temporal-churn-split",
       "kind": "scenario_choice",
       "prompt": "You are predicting next-month customer churn from 12 months of usage snapshots (event_month 1..12) and a column cancellation_reason_code recorded after an account cancels. Which design prevents leakage?",
+      "prompt_id": "Anda memprediksi customer churn bulan berikutnya dari 12 bulan snapshot pemakaian (event_month 1..12) dan kolom cancellation_reason_code yang baru dicatat setelah akun dibatalkan. Desain mana yang mencegah data leakage?",
       "options": [
-        { "id": "opt-a", "text": "Drop cancellation_reason_code, split chronologically so max(train_month) < min(val_month), and fit imputer/scaler strictly on training months" },
-        { "id": "opt-b", "text": "Keep cancellation_reason_code because it strongly predicts churn, and use a random 80/20 split" },
-        { "id": "opt-c", "text": "Median-impute missing values across all 12 months first, then split chronologically" },
-        { "id": "opt-d", "text": "Keep all columns and optimize raw accuracy since churn prevalence is 6%" }
+        {
+          "id": "opt-a",
+          "text": "Drop cancellation_reason_code, split chronologically so max(train_month) < min(val_month), and fit imputer/scaler strictly on training months",
+          "text_id": "Buang cancellation_reason_code, lakukan split secara kronologis agar max(train_month) < min(val_month), dan fit imputer/scaler secara ketat hanya pada bulan training"
+        },
+        {
+          "id": "opt-b",
+          "text": "Keep cancellation_reason_code because it strongly predicts churn, and use a random 80/20 split",
+          "text_id": "Pertahankan cancellation_reason_code karena sangat kuat memprediksi churn, dan gunakan random split 80/20"
+        },
+        {
+          "id": "opt-c",
+          "text": "Median-impute missing values across all 12 months first, then split chronologically",
+          "text_id": "Lakukan median imputation pada missing values di seluruh 12 bulan terlebih dahulu, lalu lakukan split kronologis"
+        },
+        {
+          "id": "opt-d",
+          "text": "Keep all columns and optimize raw accuracy since churn prevalence is 6%",
+          "text_id": "Pertahankan seluruh kolom dan optimalkan akurasi mentah karena prevalensi churn adalah 6%"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "cancellation_reason_code is a post-event target proxy unavailable before churn occurs, and chronological splitting with train-only preprocessing mirrors real future forecasting."
+      "explanation": "cancellation_reason_code is a post-event target proxy unavailable before churn occurs, and chronological splitting with train-only preprocessing mirrors real future forecasting.",
+      "explanation_id": "cancellation_reason_code adalah target proxy pasca-kejadian yang belum tersedia sebelum churn terjadi, sedangkan temporal split kronologis dengan preprocessing train-only mencerminkan prediksi masa depan yang sesungguhnya."
     }
   ]
 }

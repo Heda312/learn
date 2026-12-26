@@ -6,69 +6,133 @@
       "id": "pre-q1-sql-injection-interp",
       "kind": "spot_the_bug",
       "prompt": "This order lookup helper exposes the database to SQL injection when a caller passes a crafted email query parameter. Select the buggy line.",
+      "prompt_id": "Helper pencarian pesanan ini membuka celah SQL injection pada database saat pemanggil mengirim parameter query email yang direkayasa. Pilih baris yang mengandung bug.",
       "language": "javascript",
       "code": "export function findCustomerOrders(db, customerEmail) {\n  const sql = `SELECT id, total_cents FROM orders WHERE email = '${customerEmail}' ORDER BY created_at DESC`;\n  return db.prepare(sql).all();\n}",
       "correct_lines": [2],
-      "explanation": "Interpolating customerEmail directly into the SQL string allows untrusted input like \"' OR '1'='1\" to rewrite the WHERE clause. Always use a '?' placeholder and pass customerEmail as a bound parameter to .all(customerEmail)."
+      "explanation": "Interpolating customerEmail directly into the SQL string allows untrusted input like \"' OR '1'='1\" to rewrite the WHERE clause. Always use a '?' placeholder and pass customerEmail as a bound parameter to .all(customerEmail).",
+      "explanation_id": "Menginterpolasi customerEmail langsung ke dalam string SQL memungkinkan input tidak tepercaya seperti \"' OR '1'='1\" menulis ulang klausa WHERE. Selalu gunakan placeholder '?' dan kirim customerEmail sebagai bound parameter ke .all(customerEmail)."
     },
     {
       "id": "pre-q2-missing-rollback",
       "kind": "spot_the_bug",
       "prompt": "After one overdraft error hits this function, every subsequent request on the same SQLite connection fails with 'cannot start a transaction within a transaction'. Select the buggy line.",
+      "prompt_id": "Setelah satu error overdraft terjadi pada fungsi ini, setiap request berikutnya pada koneksi SQLite yang sama gagal dengan 'cannot start a transaction within a transaction'. Pilih baris yang mengandung bug.",
       "language": "javascript",
       "code": "export function debitWallet(db, walletId, amountCents) {\n  db.exec(\"BEGIN IMMEDIATE\");\n  try {\n    const res = db.prepare(\"UPDATE wallets SET balance_cents = balance_cents - ? WHERE id = ? AND balance_cents >= ?\").run(amountCents, walletId, amountCents);\n    if (res.changes !== 1) throw new Error(\"INSUFFICIENT_FUNDS\");\n    db.exec(\"COMMIT\");\n  } catch (err) {\n    return { ok: false, error: err.message };\n  }\n}",
       "correct_lines": [8],
-      "explanation": "Returning from the catch block without executing db.exec('ROLLBACK') leaves the SQLite connection stuck inside the failed transaction, breaking every future BEGIN statement on that handle."
+      "explanation": "Returning from the catch block without executing db.exec('ROLLBACK') leaves the SQLite connection stuck inside the failed transaction, breaking every future BEGIN statement on that handle.",
+      "explanation_id": "Melakukan return dari blok catch tanpa mengeksekusi db.exec('ROLLBACK') membuat koneksi SQLite terjebak di dalam transaksi yang gagal, sehingga merusak setiap statement BEGIN berikutnya pada handle tersebut."
     },
     {
       "id": "pre-q3-atomic-transfer-order",
       "kind": "parsons_order",
       "prompt": "Order the stages required to execute a race-free, crash-safe wallet transfer in SQLite.",
+      "prompt_id": "Urutkan tahapan yang dibutuhkan untuk mengeksekusi transfer wallet yang bebas race condition dan aman dari crash di SQLite.",
       "items": [
-        { "id": "s1", "text": "Validate positive integer amountCents and verify fromAccountId !== toAccountId before touching SQLite" },
-        { "id": "s2", "text": "Start the write transaction upfront with db.exec('BEGIN IMMEDIATE')" },
-        { "id": "s3", "text": "Run conditional debit UPDATE wallets SET balance_cents = balance_cents - ? WHERE id = ? AND balance_cents >= ? and check changes === 1" },
-        { "id": "s4", "text": "Credit the recipient wallet and insert balanced debit/credit rows into ledger_entries" },
-        { "id": "s5", "text": "Execute COMMIT on success, or ROLLBACK in catch if any validation or write step fails" }
+        {
+          "id": "s1",
+          "text": "Validate positive integer amountCents and verify fromAccountId !== toAccountId before touching SQLite",
+          "text_id": "Validasi amountCents sebagai integer positif dan pastikan fromAccountId !== toAccountId sebelum menyentuh SQLite"
+        },
+        {
+          "id": "s2",
+          "text": "Start the write transaction upfront with db.exec('BEGIN IMMEDIATE')",
+          "text_id": "Mulai write transaction sejak awal dengan db.exec('BEGIN IMMEDIATE')"
+        },
+        {
+          "id": "s3",
+          "text": "Run conditional debit UPDATE wallets SET balance_cents = balance_cents - ? WHERE id = ? AND balance_cents >= ? and check changes === 1",
+          "text_id": "Jalankan debit kondisional UPDATE wallets SET balance_cents = balance_cents - ? WHERE id = ? AND balance_cents >= ? lalu cek changes === 1"
+        },
+        {
+          "id": "s4",
+          "text": "Credit the recipient wallet and insert balanced debit/credit rows into ledger_entries",
+          "text_id": "Kredit wallet penerima dan sisipkan baris debit/kredit yang seimbang ke dalam ledger_entries"
+        },
+        {
+          "id": "s5",
+          "text": "Execute COMMIT on success, or ROLLBACK in catch if any validation or write step fails",
+          "text_id": "Eksekusi COMMIT jika berhasil, atau ROLLBACK di dalam catch jika ada langkah validasi atau penulisan yang gagal"
+        }
       ],
       "correct_order": ["s1", "s2", "s3", "s4", "s5"],
-      "explanation": "Input validation runs before acquiring a write lock, BEGIN IMMEDIATE serializes competing writers upfront, the conditional UPDATE prevents overdraft atomically, recipient/ledger writes share the same transaction, and COMMIT/ROLLBACK guarantees all-or-nothing durability."
+      "explanation": "Input validation runs before acquiring a write lock, BEGIN IMMEDIATE serializes competing writers upfront, the conditional UPDATE prevents overdraft atomically, recipient/ledger writes share the same transaction, and COMMIT/ROLLBACK guarantees all-or-nothing durability.",
+      "explanation_id": "Validasi input dijalankan sebelum mengambil write lock, BEGIN IMMEDIATE mengurutkan writer yang bersaing sejak awal, conditional UPDATE mencegah overdraft secara atomik, penulisan penerima/ledger berbagi transaksi yang sama, dan COMMIT/ROLLBACK menjamin durabilitas all-or-nothing."
     },
     {
       "id": "pre-q4-composite-index-ddl",
       "kind": "config_fix",
       "prompt": "Complete the composite index column list so 'SELECT * FROM orders WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 20' avoids both a full table scan and a temporary B-Tree sort.",
+      "prompt_id": "Lengkapi daftar kolom composite index agar 'SELECT * FROM orders WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 20' terhindar dari full table scan sekaligus temporary B-Tree sort.",
       "template_with_blank": "CREATE INDEX idx_orders_tenant_created ON orders ____;",
       "accepted_patterns": [
         "^\\(\\s*tenant_id\\s*,\\s*created_at(?:\\s+(?:ASC|DESC|asc|desc))?\\s*\\)$"
       ],
-      "explanation": "Placing the equality filter column (tenant_id) first and the sort column (created_at / created_at DESC) second lets SQLite jump directly into the tenant's pre-sorted B-Tree slice. Reversing the columns forces a scan across unrelated tenants."
+      "explanation": "Placing the equality filter column (tenant_id) first and the sort column (created_at / created_at DESC) second lets SQLite jump directly into the tenant's pre-sorted B-Tree slice. Reversing the columns forces a scan across unrelated tenants.",
+      "explanation_id": "Menempatkan kolom filter kesetaraan (tenant_id) di posisi pertama dan kolom pengurutan (created_at / created_at DESC) di posisi kedua memungkinkan SQLite melompat langsung ke irisan B-Tree tenant yang sudah terurut. Membalik urutan kolom memaksa pemindaian melintasi tenant lain yang tidak terkait."
     },
     {
       "id": "pre-q5-explain-leftmost-prefix",
       "kind": "scenario_choice",
       "prompt": "A table defines only one secondary index: CREATE INDEX idx_events_org_type_ts ON events(org_id, event_type, created_at). Which query will show 'SCAN events' (a full table scan) in EXPLAIN QUERY PLAN?",
+      "prompt_id": "Sebuah tabel hanya mendefinisikan satu secondary index: CREATE INDEX idx_events_org_type_ts ON events(org_id, event_type, created_at). Query manakah yang akan menampilkan 'SCAN events' (full table scan) di EXPLAIN QUERY PLAN?",
       "options": [
-        { "id": "opt-a", "text": "SELECT * FROM events WHERE event_type = 'login' ORDER BY created_at DESC LIMIT 20" },
-        { "id": "opt-b", "text": "SELECT * FROM events WHERE org_id = 'org-7' LIMIT 20" },
-        { "id": "opt-c", "text": "SELECT * FROM events WHERE org_id = 'org-7' AND event_type = 'login' ORDER BY created_at DESC LIMIT 20" },
-        { "id": "opt-d", "text": "SELECT * FROM events WHERE org_id = 'org-7' AND event_type = 'login' AND created_at >= 1700000000" }
+        {
+          "id": "opt-a",
+          "text": "SELECT * FROM events WHERE event_type = 'login' ORDER BY created_at DESC LIMIT 20",
+          "text_id": "SELECT * FROM events WHERE event_type = 'login' ORDER BY created_at DESC LIMIT 20"
+        },
+        {
+          "id": "opt-b",
+          "text": "SELECT * FROM events WHERE org_id = 'org-7' LIMIT 20",
+          "text_id": "SELECT * FROM events WHERE org_id = 'org-7' LIMIT 20"
+        },
+        {
+          "id": "opt-c",
+          "text": "SELECT * FROM events WHERE org_id = 'org-7' AND event_type = 'login' ORDER BY created_at DESC LIMIT 20",
+          "text_id": "SELECT * FROM events WHERE org_id = 'org-7' AND event_type = 'login' ORDER BY created_at DESC LIMIT 20"
+        },
+        {
+          "id": "opt-d",
+          "text": "SELECT * FROM events WHERE org_id = 'org-7' AND event_type = 'login' AND created_at >= 1700000000",
+          "text_id": "SELECT * FROM events WHERE org_id = 'org-7' AND event_type = 'login' AND created_at >= 1700000000"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "Composite B-Tree indexes follow the leftmost-prefix rule. Because Option A omits the leading column org_id, 'login' rows are scattered across every organization in the index, forcing SQLite to fall back to SCAN events."
+      "explanation": "Composite B-Tree indexes follow the leftmost-prefix rule. Because Option A omits the leading column org_id, 'login' rows are scattered across every organization in the index, forcing SQLite to fall back to SCAN events.",
+      "explanation_id": "Composite B-Tree index mengikuti aturan leftmost-prefix. Karena Opsi A melewati kolom terdepan org_id, baris 'login' tersebar di setiap organisasi dalam index sehingga memaksa SQLite jatuh ke SCAN events."
     },
     {
       "id": "pre-q6-n-plus-one-latency",
       "kind": "scenario_choice",
       "prompt": "GET /orders?limit=50 takes 320 ms because SQL logs show 1 SELECT on orders followed by 50 separate SELECT queries on order_items inside a JavaScript loop. Which refactor cuts query count from 51 to 2 without changing the JSON response?",
+      "prompt_id": "GET /orders?limit=50 memakan waktu 320 ms karena log SQL menunjukkan 1 SELECT pada orders diikuti 50 query SELECT terpisah pada order_items di dalam loop JavaScript. Refactor mana yang memangkas jumlah query dari 51 menjadi 2 tanpa mengubah respons JSON?",
       "options": [
-        { "id": "opt-a", "text": "Collect the 50 order IDs, run one parameterized SELECT ... FROM order_items WHERE order_id IN (?, ...) backed by an index on order_id, and group items by order_id in a JS Map" },
-        { "id": "opt-b", "text": "Wrap the existing 50-iteration JavaScript loop inside BEGIN IMMEDIATE ... COMMIT" },
-        { "id": "opt-c", "text": "Remove LIMIT 50 and load every order and item from the entire table into JavaScript on each request" },
-        { "id": "opt-d", "text": "Interpolate order.id directly into the SQL string inside the loop to skip parameter binding overhead" }
+        {
+          "id": "opt-a",
+          "text": "Collect the 50 order IDs, run one parameterized SELECT ... FROM order_items WHERE order_id IN (?, ...) backed by an index on order_id, and group items by order_id in a JS Map",
+          "text_id": "Kumpulkan 50 order ID, jalankan satu query terparameterisasi SELECT ... FROM order_items WHERE order_id IN (?, ...) yang didukung index pada order_id, lalu kelompokkan item berdasarkan order_id di dalam JS Map"
+        },
+        {
+          "id": "opt-b",
+          "text": "Wrap the existing 50-iteration JavaScript loop inside BEGIN IMMEDIATE ... COMMIT",
+          "text_id": "Bungkus loop JavaScript 50 iterasi yang ada di dalam BEGIN IMMEDIATE ... COMMIT"
+        },
+        {
+          "id": "opt-c",
+          "text": "Remove LIMIT 50 and load every order and item from the entire table into JavaScript on each request",
+          "text_id": "Hapus LIMIT 50 dan muat semua pesanan beserta item dari seluruh tabel ke JavaScript di setiap request"
+        },
+        {
+          "id": "opt-d",
+          "text": "Interpolate order.id directly into the SQL string inside the loop to skip parameter binding overhead",
+          "text_id": "Interpolasi order.id langsung ke string SQL di dalam loop untuk melewati overhead parameter binding"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "Batching child lookups into a single indexed IN (...) query reduces query execution from O(N) round-trips to a constant 2 queries. Wrapping an N+1 loop in a transaction still runs 51 queries, and string interpolation introduces SQL injection."
+      "explanation": "Batching child lookups into a single indexed IN (...) query reduces query execution from O(N) round-trips to a constant 2 queries. Wrapping an N+1 loop in a transaction still runs 51 queries, and string interpolation introduces SQL injection.",
+      "explanation_id": "Menggabungkan pencarian child ke dalam satu query IN (...) terindeks memangkas eksekusi dari O(N) round-trip menjadi konstan 2 query. Membungkus loop N+1 dalam transaksi tetap menjalankan 51 query, sedangkan interpolasi string membuka celah SQL injection."
     }
   ]
 }

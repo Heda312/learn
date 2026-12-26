@@ -6,9 +6,20 @@
     "Prevents double-spend overdrafts under concurrent POST /transfers via BEGIN IMMEDIATE + atomic conditional UPDATE while keeping SUM(delta_cents) === 0 and tenant isolation intact",
     "Enforces transport guards (415, 413, 400, 422, 405 + Allow), tenant-scoped Idempotency-Key replay/409 mismatch, and sanitized 503 recovery on SQLITE_BUSY"
   ],
+  "pass_criteria_id": [
+    "Mengaktifkan PRAGMA journal_mode = WAL, PRAGMA foreign_keys = ON, dan PRAGMA busy_timeout serta mendukung query tenant/statement dengan composite index yang terverifikasi lewat EXPLAIN QUERY PLAN",
+    "Menghidrasi GET /tenants/:tenantId/transfers dalam <= 2 query SELECT (bebas N+1) dan menggunakan parameterized query yang memblokir SQL injection",
+    "Mencegah overdraft double-spend pada POST /transfers konkuren melalui BEGIN IMMEDIATE + conditional UPDATE atomik sambil menjaga SUM(delta_cents) === 0 dan isolasi tenant tetap utuh",
+    "Menegakkan transport guard (415, 413, 400, 422, 405 + Allow), replay/mismatch 409 Idempotency-Key lingkup tenant, dan pemulihan 503 tersanitasi saat terjadi SQLITE_BUSY"
+  ],
   "grill_me_questions": [
     "Why did you order the columns in idx_ledger_tenant_account_created as (tenant_id, account_id, created_at DESC) instead of (created_at DESC, tenant_id, account_id), and what changes in EXPLAIN QUERY PLAN if you flip them?",
     "Walk through what happens in your POST /transfers handler if 8 concurrent requests try to spend 600 cents each from an account holding 1000 cents at the exact same moment.",
     "Why does your UNIQUE constraint span (tenant_id, idempotency_key) rather than idempotency_key alone, and what fails if a connection omits ROLLBACK after a constraint or lock error?"
+  ],
+  "grill_me_questions_id": [
+    "Mengapa kamu mengurutkan kolom pada idx_ledger_tenant_account_created sebagai (tenant_id, account_id, created_at DESC) alih-alih (created_at DESC, tenant_id, account_id), dan apa yang berubah di EXPLAIN QUERY PLAN jika urutannya dibalik?",
+    "Jelaskan langkah demi langkah apa yang terjadi pada handler POST /transfers milikmu jika 8 request konkuren masing-masing mencoba membelanjakan 600 sen dari akun bersaldo 1000 sen pada saat yang bersamaan.",
+    "Mengapa constraint UNIQUE milikmu mencakup (tenant_id, idempotency_key) alih-alih idempotency_key saja, dan apa yang rusak jika sebuah koneksi melewatkan ROLLBACK setelah error constraint atau lock?"
   ]
 }

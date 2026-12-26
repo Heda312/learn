@@ -14,6 +14,7 @@ import {
   HintLevelSchema,
   KebabIdSchema,
   LearningEventTypeSchema,
+  LocaleSchema,
   SkillNodeStateSchema,
   TestTypeSchema,
   UnitStatusSchema,
@@ -210,6 +211,7 @@ export const SubmitAssessmentRequestSchema = z.object({
   moduleId: KebabIdSchema,
   testType: TestTypeSchema,
   answers: z.array(AssessmentAnswerSchema).min(1),
+  locale: LocaleSchema.optional(),
 });
 
 export const QuestionResultSchema = z.object({
@@ -290,6 +292,7 @@ export const ChatMessageRequestSchema = z.object({
   message: z.string().min(1),
   requestedHintLevel: HintLevelSchema.optional(),
   confirmFullSolution: z.boolean().optional(),
+  locale: LocaleSchema.optional(),
 });
 
 export const ChatMessageResponseSchema = z.object({
@@ -370,6 +373,7 @@ export const WarmupQuestionSubmissionSchema = z.object({
 export const SubmitWarmupRequestSchema = z.object({
   reviewedMistakeIds: z.array(z.number().int().positive()).default([]),
   answers: z.array(WarmupQuestionSubmissionSchema).default([]),
+  locale: LocaleSchema.optional(),
 });
 
 export const SubmitWarmupResponseSchema = z.object({

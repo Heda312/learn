@@ -19,6 +19,7 @@ import type {
   PublicSpotTheBugQuestion,
   QuestionResult,
 } from "@learnforge/shared";
+import { useI18n } from "../../context/I18nContext";
 import {
   moveOrderedItem,
   toggleSelectedLine,
@@ -33,14 +34,11 @@ interface AssessmentQuestionCardProps {
   disabled?: boolean;
 }
 
-const KIND_META: Record<
-  PublicAssessmentQuestion["kind"],
-  { label: string; icon: typeof Bug }
-> = {
-  spot_the_bug: { label: "Spot the Bug", icon: Bug },
-  parsons_order: { label: "Parsons Order", icon: ListOrdered },
-  config_fix: { label: "Config Fix", icon: SlidersHorizontal },
-  scenario_choice: { label: "Scenario Choice", icon: HelpCircle },
+const KIND_ICONS: Record<PublicAssessmentQuestion["kind"], typeof Bug> = {
+  spot_the_bug: Bug,
+  parsons_order: ListOrdered,
+  config_fix: SlidersHorizontal,
+  scenario_choice: HelpCircle,
 };
 
 function SpotTheBugBody({
@@ -54,16 +52,17 @@ function SpotTheBugBody({
   onSelect: (lines: number[]) => void;
   disabled: boolean;
 }) {
+  const { t } = useI18n();
   const lines = question.code.split(/\r?\n/);
 
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
-        <span>Language: {question.language}</span>
+        <span>{t.assessmentCard.language(question.language)}</span>
         <span>
           {selectedLines.length > 0
-            ? `Selected line(s): ${selectedLines.join(", ")}`
-            : "Click line(s) containing the bug"}
+            ? t.assessmentCard.selectedLines(selectedLines.join(", "))
+            : t.assessmentCard.clickBuggyLines}
         </span>
       </div>
 
@@ -119,6 +118,7 @@ function ParsonsOrderBody({
   onOrderChange: (nextIds: string[]) => void;
   disabled: boolean;
 }) {
+  const { t } = useI18n();
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
 
@@ -164,8 +164,7 @@ function ParsonsOrderBody({
   return (
     <div className="space-y-2">
       <p className="text-[11px] font-mono text-slate-400">
-        Drag items or use Up / Down buttons to arrange the steps from first to
-        last.
+        {t.assessmentCard.parsonsInstruction}
       </p>
 
       <div className="space-y-2">
@@ -204,7 +203,7 @@ function ParsonsOrderBody({
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
-                    aria-label={`Move step ${idx + 1} up`}
+                    aria-label={t.assessmentCard.moveStepUp(idx + 1)}
                     disabled={idx === 0}
                     onClick={() =>
                       onOrderChange(moveOrderedItem(orderedIds, idx, idx - 1))
@@ -215,7 +214,7 @@ function ParsonsOrderBody({
                   </button>
                   <button
                     type="button"
-                    aria-label={`Move step ${idx + 1} down`}
+                    aria-label={t.assessmentCard.moveStepDown(idx + 1)}
                     disabled={idx === orderedIds.length - 1}
                     onClick={() =>
                       onOrderChange(moveOrderedItem(orderedIds, idx, idx + 1))
@@ -245,6 +244,7 @@ function ConfigFixBody({
   onChange: (nextVal: string) => void;
   disabled: boolean;
 }) {
+  const { t } = useI18n();
   const blankRegex = /(_{3,})/;
   const parts = question.template_with_blank.split(blankRegex);
 
@@ -270,7 +270,7 @@ function ConfigFixBody({
           htmlFor={`config-fix-${question.id}`}
           className="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5"
         >
-          Fill in the blank
+          {t.assessmentCard.fillBlankLabel}
         </label>
         <input
           id={`config-fix-${question.id}`}
@@ -278,7 +278,7 @@ function ConfigFixBody({
           disabled={disabled}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Enter exact token, literal, or config value..."
+          placeholder={t.assessmentCard.fillBlankPlaceholder}
           className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm font-mono text-slate-100 placeholder:text-slate-600 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 disabled:opacity-70"
         />
       </div>
@@ -341,8 +341,8 @@ export function AssessmentQuestionCard({
   result,
   disabled = false,
 }: AssessmentQuestionCardProps) {
-  const meta = KIND_META[question.kind];
-  const KindIcon = meta.icon;
+  const { t } = useI18n();
+  const KindIcon = KIND_ICONS[question.kind];
 
   return (
     <article
@@ -361,7 +361,7 @@ export function AssessmentQuestionCard({
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-950 px-2.5 py-0.5 text-[11px] font-mono text-sky-300">
             <KindIcon className="h-3 w-3" />
-            {meta.label}
+            {t.assessmentKinds[question.kind]}
           </span>
         </div>
 
@@ -376,12 +376,12 @@ export function AssessmentQuestionCard({
             {result.correct ? (
               <>
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Correct
+                {t.assessmentCard.correct}
               </>
             ) : (
               <>
                 <XCircle className="h-3.5 w-3.5" />
-                Incorrect
+                {t.assessmentCard.incorrect}
               </>
             )}
           </span>
@@ -455,7 +455,9 @@ export function AssessmentQuestionCard({
 
       {result && (
         <div className="rounded-lg border border-slate-800 bg-slate-950/90 p-3.5 text-xs text-slate-300 leading-relaxed">
-          <span className="font-semibold text-slate-100">Explanation: </span>
+          <span className="font-semibold text-slate-100">
+            {t.assessmentCard.explanationLabel}
+          </span>
           {result.explanation}
         </div>
       )}

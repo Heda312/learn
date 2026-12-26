@@ -6,24 +6,26 @@ import type {
   LearningEventItem,
   SkillMapNode,
 } from "@learnforge/shared";
+import { useI18n } from "../context/I18nContext";
 
 interface CompletedInventoryProps {
   skillMap: ReadonlyArray<SkillMapNode>;
   timeline: ReadonlyArray<LearningEventItem>;
 }
 
-const DOMAIN_FILTERS: Array<{ value: "all" | Domain; label: string }> = [
-  { value: "all", label: "All Domains" },
-  { value: "web", label: "Web Dev" },
-  { value: "network", label: "Networking" },
-  { value: "ml", label: "AI / ML" },
-];
-
 export function CompletedInventory({
   skillMap,
   timeline,
 }: CompletedInventoryProps) {
+  const { t, formatDateTime } = useI18n();
   const [domainFilter, setDomainFilter] = useState<"all" | Domain>("all");
+
+  const domainFilters: Array<{ value: "all" | Domain; label: string }> = [
+    { value: "all", label: t.domains.all },
+    { value: "web", label: t.domains.web },
+    { value: "network", label: t.domains.network },
+    { value: "ml", label: t.domains.ml },
+  ];
 
   const filteredModules = useMemo(
     () =>
@@ -54,16 +56,13 @@ export function CompletedInventory({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-slate-100">
-            Completed &amp; Verified Inventory
+            {t.inventory.title}
           </h2>
-          <p className="text-xs text-slate-400">
-            Modules and graded units computed dynamically from your SQLite
-            progress records.
-          </p>
+          <p className="text-xs text-slate-400">{t.inventory.subtitle}</p>
         </div>
 
         <div className="flex items-center gap-1.5">
-          {DOMAIN_FILTERS.map((item) => (
+          {domainFilters.map((item) => (
             <button
               key={item.value}
               type="button"
@@ -84,20 +83,15 @@ export function CompletedInventory({
       partialModules.length === 0 &&
       timeline.length === 0 ? (
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-8 text-center space-y-3">
-          <p className="text-sm text-slate-300">
-            No completed modules or units recorded for this filter yet.
-          </p>
-          <p className="text-xs text-slate-500">
-            Complete a module Pre-test (&ge;80% skips basic units), Feynman
-            gate, lab, post-test, or capstone to populate your inventory.
-          </p>
+          <p className="text-sm text-slate-300">{t.inventory.emptyTitle}</p>
+          <p className="text-xs text-slate-500">{t.inventory.emptyDesc}</p>
           {firstUnlocked && (
             <div className="pt-1">
               <Link
                 to={`/modules/${encodeURIComponent(firstUnlocked.moduleId)}`}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-2 text-xs font-medium text-slate-950 hover:bg-sky-400"
               >
-                Start {firstUnlocked.title}
+                {t.inventory.startModule(firstUnlocked.title)}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -108,7 +102,7 @@ export function CompletedInventory({
           {completedModules.length > 0 && (
             <div className="space-y-2.5">
               <h3 className="text-xs font-medium uppercase tracking-wider text-emerald-400">
-                Completed &amp; Mastered Modules ({completedModules.length})
+                {t.inventory.completedHeading(completedModules.length)}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {completedModules.map((mod) => (
@@ -129,11 +123,11 @@ export function CompletedInventory({
                         </span>
                       </div>
                       <div className="text-xs font-mono text-slate-400">
-                        {mod.moduleId} &bull; {mod.domain}
+                        {mod.moduleId} &bull; {t.domains.short[mod.domain]}
                       </div>
                     </div>
                     <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-mono text-emerald-200">
-                      {mod.state} ({mod.percentDone}%)
+                      {t.skillStates[mod.state]} ({mod.percentDone}%)
                     </span>
                   </Link>
                 ))}
@@ -144,7 +138,7 @@ export function CompletedInventory({
           {partialModules.length > 0 && (
             <div className="space-y-2.5">
               <h3 className="text-xs font-medium uppercase tracking-wider text-sky-400">
-                In-Progress Modules With Completed Units ({partialModules.length})
+                {t.inventory.inProgressHeading(partialModules.length)}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {partialModules.map((mod) => (
@@ -168,7 +162,7 @@ export function CompletedInventory({
                       />
                     </div>
                     <div className="text-[11px] font-mono text-slate-400">
-                      {mod.moduleId} &bull; {mod.domain}
+                      {mod.moduleId} &bull; {t.domains.short[mod.domain]}
                     </div>
                   </Link>
                 ))}
@@ -180,33 +174,37 @@ export function CompletedInventory({
             <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-2.5">
               <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-400">
                 <Clock className="h-3.5 w-3.5" />
-                Verified Completion Receipts ({timeline.length})
+                {t.inventory.receiptsHeading(timeline.length)}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-800 text-slate-400 font-mono">
-                      <th className="py-2 pr-4">Event</th>
-                      <th className="py-2 pr-4">Module</th>
-                      <th className="py-2 pr-4">Unit</th>
-                      <th className="py-2 pr-4">Details</th>
-                      <th className="py-2 text-right">Timestamp</th>
+                      <th className="py-2 pr-4">{t.inventory.colEvent}</th>
+                      <th className="py-2 pr-4">{t.inventory.colModule}</th>
+                      <th className="py-2 pr-4">{t.inventory.colUnit}</th>
+                      <th className="py-2 pr-4">{t.inventory.colDetails}</th>
+                      <th className="py-2 text-right">
+                        {t.inventory.colTimestamp}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
                     {timeline.map((ev) => {
                       const scoreVal =
                         ev.meta && typeof ev.meta["score"] === "number"
-                          ? `score ${ev.meta["score"]}%`
+                          ? t.inventory.scoreLabel(ev.meta["score"])
                           : null;
                       const shaVal =
                         ev.meta && typeof ev.meta["commitSha"] === "string"
-                          ? `sha ${ev.meta["commitSha"].slice(0, 7)}`
+                          ? t.inventory.shaLabel(
+                              ev.meta["commitSha"].slice(0, 7),
+                            )
                           : null;
                       return (
                         <tr key={ev.id} className="text-slate-300">
                           <td className="py-2 pr-4 font-mono text-emerald-300">
-                            {ev.eventType}
+                            {t.eventLabels[ev.eventType]}
                           </td>
                           <td className="py-2 pr-4 font-mono">
                             <Link
@@ -224,7 +222,7 @@ export function CompletedInventory({
                               "—"}
                           </td>
                           <td className="py-2 text-right font-mono text-slate-500">
-                            {new Date(ev.createdAt).toLocaleString()}
+                            {formatDateTime(ev.createdAt)}
                           </td>
                         </tr>
                       );

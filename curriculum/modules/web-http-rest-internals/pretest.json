@@ -6,69 +6,133 @@
       "id": "pre-q1-utf8-length",
       "kind": "spot_the_bug",
       "prompt": "This HTTP/1.1 serializer truncates JSON responses containing accented characters or emoji and corrupts the next keep-alive frame. Select the buggy line.",
+      "prompt_id": "Serializer HTTP/1.1 ini memotong respons JSON yang mengandung karakter beraksen atau emoji serta merusak frame keep-alive berikutnya. Pilih baris yang mengandung bug.",
       "language": "javascript",
       "code": "export function serializeHttpResponse(statusLine, jsonObj) {\n  const body = JSON.stringify(jsonObj);\n  const contentLength = body.length;\n  return `${statusLine}\\r\\nContent-Type: application/json\\r\\nContent-Length: ${contentLength}\\r\\n\\r\\n${body}`;\n}",
       "correct_lines": [3],
-      "explanation": "HTTP Content-Length counts raw UTF-8 octets, whereas JavaScript string.length counts UTF-16 code units. Use Buffer.byteLength(body, 'utf8') so multi-byte characters do not undercount bytes."
+      "explanation": "HTTP Content-Length counts raw UTF-8 octets, whereas JavaScript string.length counts UTF-16 code units. Use Buffer.byteLength(body, 'utf8') so multi-byte characters do not undercount bytes.",
+      "explanation_id": "HTTP Content-Length menghitung octet UTF-8 mentah, sedangkan string.length di JavaScript menghitung unit kode UTF-16. Gunakan Buffer.byteLength(body, 'utf8') agar karakter multi-byte tidak dihitung kurang."
     },
     {
       "id": "pre-q2-header-split",
       "kind": "spot_the_bug",
       "prompt": "This raw HTTP parser corrupts the Host header when requests arrive at 'Host: api.internal:3000'. Select the buggy line.",
+      "prompt_id": "Parser HTTP mentah ini merusak header Host ketika request masuk dengan 'Host: api.internal:3000'. Pilih baris yang mengandung bug.",
       "language": "javascript",
       "code": "export function parseHeaders(headerLines) {\n  const headers = {};\n  for (const line of headerLines) {\n    const [name, value] = line.split(\":\");\n    headers[name.trim().toLowerCase()] = value.trim();\n  }\n  return headers;\n}",
       "correct_lines": [4],
-      "explanation": "line.split(':') discards everything after the second colon, cutting ':3000' off Host headers and breaking Date values. Split on the first line.indexOf(':') instead."
+      "explanation": "line.split(':') discards everything after the second colon, cutting ':3000' off Host headers and breaking Date values. Split on the first line.indexOf(':') instead.",
+      "explanation_id": "line.split(':') membuang semua karakter setelah titik dua kedua, sehingga memotong ':3000' pada header Host dan merusak nilai Date. Pecahlah pada line.indexOf(':') pertama."
     },
     {
       "id": "pre-q3-request-lifecycle",
       "kind": "parsons_order",
       "prompt": "Order the processing stages for a production POST /orders endpoint that enforces media types, JSON parsing, schema validation, and idempotent creation.",
+      "prompt_id": "Urutkan tahapan pemrosesan untuk endpoint produksi POST /orders yang menerapkan pengecekan media type, parsing JSON, validasi skema, dan pembuatan resource secara idempoten.",
       "items": [
-        { "id": "s1", "text": "Verify Content-Type is application/json and enforce max body bytes while buffering chunks" },
-        { "id": "s2", "text": "Parse buffered UTF-8 text with JSON.parse inside try/catch, returning 400 on syntax error" },
-        { "id": "s3", "text": "Validate required fields and positive numeric ranges, returning 422 on schema failure" },
-        { "id": "s4", "text": "Check Idempotency-Key payload hash to replay cached 201 or reject mismatch with 409" },
-        { "id": "s5", "text": "Persist the new order and respond with 201 Created plus a Location header" }
+        {
+          "id": "s1",
+          "text": "Verify Content-Type is application/json and enforce max body bytes while buffering chunks",
+          "text_id": "Verifikasi Content-Type adalah application/json dan terapkan batas maksimum byte body saat buffering chunk"
+        },
+        {
+          "id": "s2",
+          "text": "Parse buffered UTF-8 text with JSON.parse inside try/catch, returning 400 on syntax error",
+          "text_id": "Parsing teks UTF-8 dalam buffer dengan JSON.parse di dalam try/catch, kembalikan 400 jika terjadi error sintaks"
+        },
+        {
+          "id": "s3",
+          "text": "Validate required fields and positive numeric ranges, returning 422 on schema failure",
+          "text_id": "Validasi field wajib dan rentang angka positif, kembalikan 422 jika skema gagal"
+        },
+        {
+          "id": "s4",
+          "text": "Check Idempotency-Key payload hash to replay cached 201 or reject mismatch with 409",
+          "text_id": "Periksa hash payload Idempotency-Key untuk memutar ulang 201 tersimpan atau menolak ketidakcocokan dengan 409"
+        },
+        {
+          "id": "s5",
+          "text": "Persist the new order and respond with 201 Created plus a Location header",
+          "text_id": "Simpan order baru dan balas dengan 201 Created beserta header Location"
+        }
       ],
       "correct_order": ["s1", "s2", "s3", "s4", "s5"],
-      "explanation": "Transport limits and JSON parsing must precede domain validation, and payload validation must finish before hashing/storing an Idempotency-Key or mutating state."
+      "explanation": "Transport limits and JSON parsing must precede domain validation, and payload validation must finish before hashing/storing an Idempotency-Key or mutating state.",
+      "explanation_id": "Batas transport dan parsing JSON harus mendahului validasi domain, dan validasi payload harus selesai sebelum melakukan hashing/menyimpan Idempotency-Key atau mengubah state."
     },
     {
       "id": "pre-q4-abort-timeout",
       "kind": "config_fix",
       "prompt": "Fill in the Node.js Web API call that automatically aborts fetch() if the upstream inventory service hangs longer than timeoutMs milliseconds.",
+      "prompt_id": "Lengkapi pemanggilan Web API Node.js yang otomatis meng-abort fetch() jika layanan inventori upstream menggantung lebih lama dari timeoutMs milidetik.",
       "template_with_blank": "const res = await fetch(inventoryUrl, { signal: ____ });",
       "accepted_patterns": [
         "^AbortSignal\\.timeout\\(\\s*timeoutMs\\s*\\)$"
       ],
-      "explanation": "AbortSignal.timeout(timeoutMs) creates a built-in signal that aborts the underlying HTTP request with a TimeoutError once timeoutMs elapses, avoiding manual setTimeout cleanup leaks."
+      "explanation": "AbortSignal.timeout(timeoutMs) creates a built-in signal that aborts the underlying HTTP request with a TimeoutError once timeoutMs elapses, avoiding manual setTimeout cleanup leaks.",
+      "explanation_id": "AbortSignal.timeout(timeoutMs) membuat signal bawaan yang otomatis meng-abort HTTP request dengan TimeoutError setelah timeoutMs terlewati, tanpa risiko kebocoran pembersihan setTimeout manual."
     },
     {
       "id": "pre-q5-status-405-vs-404",
       "kind": "scenario_choice",
       "prompt": "A client sends DELETE /orders/42 to a route that supports GET and PATCH on /orders/:id. Returning 404 misleads callers into believing order 42 does not exist. Which response contract follows RFC 9110?",
+      "prompt_id": "Klien mengirim DELETE /orders/42 ke rute yang hanya mendukung GET dan PATCH pada /orders/:id. Mengembalikan 404 menyesatkan pemanggil seolah-olah order 42 tidak ada. Kontrak respons mana yang sesuai dengan RFC 9110?",
       "options": [
-        { "id": "opt-a", "text": "Return 405 Method Not Allowed with an Allow: GET, PATCH response header" },
-        { "id": "opt-b", "text": "Return 400 Bad Request because DELETE cannot target a parameterized URL" },
-        { "id": "opt-c", "text": "Return 204 No Content and ignore the unsupported method" },
-        { "id": "opt-d", "text": "Return 501 Not Implemented whenever a route lacks a handler for one verb" }
+        {
+          "id": "opt-a",
+          "text": "Return 405 Method Not Allowed with an Allow: GET, PATCH response header",
+          "text_id": "Kembalikan 405 Method Not Allowed beserta header respons Allow: GET, PATCH"
+        },
+        {
+          "id": "opt-b",
+          "text": "Return 400 Bad Request because DELETE cannot target a parameterized URL",
+          "text_id": "Kembalikan 400 Bad Request karena DELETE tidak boleh menargetkan URL berparameter"
+        },
+        {
+          "id": "opt-c",
+          "text": "Return 204 No Content and ignore the unsupported method",
+          "text_id": "Kembalikan 204 No Content dan abaikan method yang tidak didukung"
+        },
+        {
+          "id": "opt-d",
+          "text": "Return 501 Not Implemented whenever a route lacks a handler for one verb",
+          "text_id": "Kembalikan 501 Not Implemented setiap kali suatu rute tidak memiliki handler untuk satu verb HTTP"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "405 Method Not Allowed signals that the target resource exists but forbids that HTTP method, and RFC 9110 requires an Allow header listing the supported verbs. 501 means the server does not understand the HTTP method at all."
+      "explanation": "405 Method Not Allowed signals that the target resource exists but forbids that HTTP method, and RFC 9110 requires an Allow header listing the supported verbs. 501 means the server does not understand the HTTP method at all.",
+      "explanation_id": "405 Method Not Allowed menandakan resource target ada tetapi melarang method HTTP tersebut, dan RFC 9110 mewajibkan header Allow yang mencantumkan verb yang didukung. 501 berarti server sama sekali tidak memahami method HTTP tersebut."
     },
     {
       "id": "pre-q6-idempotency-retry",
       "kind": "scenario_choice",
       "prompt": "A client sends POST /orders with Idempotency-Key: ord-991. The server commits the order, but the TCP connection drops before the 201 response reaches the client. Later, the client retries once with the exact same payload and then accidentally reuses ord-991 with a different item quantity. How must the API respond?",
+      "prompt_id": "Klien mengirim POST /orders dengan Idempotency-Key: ord-991. Server berhasil commit order tersebut, tetapi koneksi TCP terputus sebelum respons 201 sampai ke klien. Kemudian klien melakukan retry sekali dengan payload yang persis sama, lalu secara tidak sengaja memakai ulang ord-991 dengan jumlah item berbeda. Bagaimana API harus merespons?",
       "options": [
-        { "id": "opt-a", "text": "Replay the cached 201 response for the identical retry, and return 409 Conflict for the mismatched payload" },
-        { "id": "opt-b", "text": "Create a second order on the identical retry and overwrite the order on the mismatched payload" },
-        { "id": "opt-c", "text": "Return 409 Conflict for both retries so the caller must invent a new key every time" },
-        { "id": "opt-d", "text": "Ignore Idempotency-Key on POST because RFC 9110 only allows PUT to be idempotent" }
+        {
+          "id": "opt-a",
+          "text": "Replay the cached 201 response for the identical retry, and return 409 Conflict for the mismatched payload",
+          "text_id": "Putar ulang respons 201 dari cache untuk retry yang identik, dan kembalikan 409 Conflict untuk payload yang tidak cocok"
+        },
+        {
+          "id": "opt-b",
+          "text": "Create a second order on the identical retry and overwrite the order on the mismatched payload",
+          "text_id": "Buat order kedua saat retry identik dan timpa order saat payload tidak cocok"
+        },
+        {
+          "id": "opt-c",
+          "text": "Return 409 Conflict for both retries so the caller must invent a new key every time",
+          "text_id": "Kembalikan 409 Conflict untuk kedua retry agar pemanggil selalu membuat key baru setiap kali"
+        },
+        {
+          "id": "opt-d",
+          "text": "Ignore Idempotency-Key on POST because RFC 9110 only allows PUT to be idempotent",
+          "text_id": "Abaikan Idempotency-Key pada POST karena RFC 9110 hanya mengizinkan PUT bersifat idempoten"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "Replaying the cached 201 gives the client its created resource without duplicate writes, while returning 409 on a payload hash mismatch prevents silent data corruption when a key is accidentally reused."
+      "explanation": "Replaying the cached 201 gives the client its created resource without duplicate writes, while returning 409 on a payload hash mismatch prevents silent data corruption when a key is accidentally reused.",
+      "explanation_id": "Memutar ulang 201 dari cache memberikan resource yang telah dibuat ke klien tanpa penulisan duplikat, sedangkan mengembalikan 409 saat hash payload tidak cocok mencegah korupsi data diam-diam ketika key tidak sengaja dipakai ulang."
     }
   ]
 }

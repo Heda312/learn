@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Bot, CheckCircle2, MessageSquareText, Sparkles } from "lucide-react";
 import type { ChatMessageRequest, UnitStatus } from "@learnforge/shared";
+import { useI18n } from "../context/I18nContext";
 import { useWorkspaceStatus } from "../context/WorkspaceStatusContext";
 
 interface FeynmanGateBoxProps {
@@ -16,6 +17,7 @@ export function FeynmanGateBox({
   prompt,
   status,
 }: FeynmanGateBoxProps) {
+  const { locale, t } = useI18n();
   const { openTutorDrawer } = useWorkspaceStatus();
   const storageKey = `learnforge:feynman:${moduleId}:${unitId}`;
 
@@ -49,9 +51,7 @@ export function FeynmanGateBox({
     event.preventDefault();
     const trimmed = explanation.trim();
     if (trimmed.length < 25) {
-      setFeedback(
-        "Write at least 2–3 clear sentences explaining the underlying causal mechanism before submitting.",
-      );
+      setFeedback(t.feynman.minLengthError);
       return;
     }
 
@@ -60,10 +60,14 @@ export function FeynmanGateBox({
       unitId,
       mode: "feynman",
       message: trimmed,
+      locale,
     };
 
     setFeedback(
-      `Draft saved locally (${requestPreview.message.length} chars). Live AI Feynman evaluation connects via /api/chat (mode: "${requestPreview.mode}") in Phase 4. Scoring ≥80% on the Pre-test also marks basic Feynman gates as skipped right now.`,
+      t.feynman.draftFeedback(
+        requestPreview.message.length,
+        requestPreview.mode,
+      ),
     );
   };
 
@@ -76,18 +80,20 @@ export function FeynmanGateBox({
         <div className="flex items-center gap-2">
           <MessageSquareText className="h-4 w-4 text-amber-400" />
           <h3 className="text-sm font-semibold text-amber-100">
-            Feynman Conceptual Gate
+            {t.feynman.title}
           </h3>
         </div>
 
         {isUnlocked ? (
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-mono text-emerald-300">
             <CheckCircle2 className="h-3 w-3" />
-            {status === "skipped" ? "Skipped via Pre-test" : "Gate Passed"}
+            {status === "skipped"
+              ? t.feynman.skippedBadge
+              : t.feynman.passedBadge}
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-mono text-amber-200">
-            Awaiting Explanation (10% weight)
+            {t.feynman.awaitingBadge}
           </span>
         )}
       </div>
@@ -101,14 +107,13 @@ export function FeynmanGateBox({
           rows={4}
           value={explanation}
           onChange={(e) => handleChange(e.target.value)}
-          placeholder="Explain the causal mechanism in 2–3 sentences in your own words..."
+          placeholder={t.feynman.placeholder}
           className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] text-slate-400">
-            {explanation.trim().length} characters &bull; draft auto-saved
-            locally
+            {t.feynman.charsAutoSaved(explanation.trim().length)}
           </span>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -124,7 +129,7 @@ export function FeynmanGateBox({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
             >
               <Bot className="h-3.5 w-3.5 text-sky-400" />
-              Open in Tutor Drawer
+              {t.feynman.openInTutor}
             </button>
 
             <button
@@ -132,7 +137,7 @@ export function FeynmanGateBox({
               className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              Check Explanation
+              {t.feynman.checkExplanation}
             </button>
           </div>
         </div>

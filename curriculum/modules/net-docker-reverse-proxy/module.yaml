@@ -1,5 +1,6 @@
 id: net-docker-reverse-proxy
 title: "Container Networking, DNS Resolution & Reverse Proxy Topologies"
+title_id: "Jaringan Kontainer, Resolusi DNS & Topologi Reverse Proxy"
 domain: network
 difficulty: intermediate
 estimated_hours: 7
@@ -12,38 +13,53 @@ units:
   - id: lesson-1-container-namespaces-dns-routing
     type: feynman
     title: "Linux Network Namespaces, Bridge Subnets & Embedded Docker DNS"
+    title_id: "Linux Network Namespace, Bridge Subnet & Embedded Docker DNS"
     file: lessons/01-container-namespaces-dns-routing.md
+    file_id: lessons/01-container-namespaces-dns-routing.id.md
     feynman_prompt: "Explain in 2-3 sentences why '127.0.0.1' inside a proxy container never reaches a sibling backend container on the same Docker Compose bridge network, and how Docker's embedded DNS at 127.0.0.11 resolves service names."
+    feynman_prompt_id: "Jelaskan dalam 2–3 kalimat mengapa '127.0.0.1' di dalam kontainer proxy tidak pernah bisa menjangkau kontainer backend sebelah pada bridge network Docker Compose yang sama, dan bagaimana embedded DNS Docker di 127.0.0.11 meresolve nama service."
   - id: lesson-2-reverse-proxy-upstreams-timeouts
     type: feynman
     title: "Reverse Proxy Isolation, Forwarding Headers & Upstream Timeout Failover"
+    title_id: "Isolasi Reverse Proxy, Forwarding Header & Failover Timeout Upstream"
     file: lessons/02-reverse-proxy-upstreams-timeouts.md
+    file_id: lessons/02-reverse-proxy-upstreams-timeouts.id.md
     feynman_prompt: "Explain in 2-3 sentences the difference between a 502 Bad Gateway and a 504 Gateway Timeout at a reverse proxy, and why trusting client-supplied X-Forwarded-For or X-Real-IP headers blindly creates an IP spoofing vulnerability."
+    feynman_prompt_id: "Jelaskan dalam 2–3 kalimat perbedaan antara 502 Bad Gateway dan 504 Gateway Timeout pada reverse proxy, serta mengapa mempercayai header X-Forwarded-For atau X-Real-IP yang dikirim klien secara membabi buta menciptakan kerentanan IP spoofing."
   - id: lab-0-linux-netns-routing-dns
     type: lab
     level: under_the_hood
     lab_runtime: network
     title: "Lab 0: Manual Linux Subnet Routing, Packet Forwarding & DNS Diagnostics"
+    title_id: "Lab 0: Routing Subnet Linux Manual, Packet Forwarding & Diagnostik DNS"
   - id: lab-1-clean-reverse-proxy-split
     type: lab
     level: clean_build
     lab_runtime: network
     title: "Case 1 (Clean Build): Dual-Network Docker Isolation & Nginx Reverse Proxy"
+    title_id: "Kasus 1 (Clean Build): Isolasi Dual-Network Docker & Reverse Proxy Nginx"
   - id: lab-2-messy-timeouts-forwarded-headers
     type: lab
     level: messy_reality
     lab_runtime: network
     title: "Case 2 (Messy Reality): Upstream Timeouts, Failover Retries & Safe Forwarded Headers"
+    title_id: "Kasus 2 (Messy Reality): Timeout Upstream, Retry Failover & Forwarded Header yang Aman"
   - id: lab-3-fire-502-routing-loop
     type: lab
     level: production_fire
     lab_runtime: network
     title: "Case 3 (Production Fire): 502 Bad Gateway & Infinite Proxy Routing Loop Outage"
+    title_id: "Kasus 3 (Production Fire): 502 Bad Gateway & Insiden Infinite Proxy Routing Loop"
   - id: capstone-zero-trust-api-gateway
     type: capstone
     lab_runtime: network
     title: "Mini Capstone: Dual-Network Reverse Proxy Gateway with Failover & Rate Limiting"
+    title_id: "Mini Capstone: Dual-Network Reverse Proxy Gateway dengan Failover & Rate Limiting"
     grill_me_focus:
       - "Why did you attach the backend exclusively to an internal: true network with no published host ports, and how does Nginx still route traffic to it?"
       - "Explain your exact proxy_connect_timeout and proxy_read_timeout values and what fails in production if proxy_next_upstream retries non-idempotent POST requests."
       - "Trace what happens to a spoofed X-Real-IP header and a burst flood exceeding your limit_req_zone rate."
+    grill_me_focus_id:
+      - "Mengapa kamu menempelkan backend secara eksklusif ke network dengan internal: true tanpa memublikasikan port host, dan bagaimana Nginx tetap dapat merutekan trafik ke sana?"
+      - "Jelaskan nilai persis proxy_connect_timeout dan proxy_read_timeout milikmu serta apa yang gagal di produksi jika proxy_next_upstream melakukan retry pada request POST yang non-idempotent."
+      - "Telusuri apa yang terjadi pada header X-Real-IP yang dipalsukan dan banjir burst yang melebihi rate limit_req_zone milikmu."

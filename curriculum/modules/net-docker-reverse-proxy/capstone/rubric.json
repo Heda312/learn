@@ -6,9 +6,20 @@
     "Enforces edge rate limiting returning 429 Too Many Requests on burst floods while keeping /healthz exempt",
     "Overwrites spoofed X-Real-IP headers with $remote_addr and rejects >1MB payloads with 413"
   ],
+  "pass_criteria_id": [
+    "Mengisolasi api-1 dan api-2 secara ketat di internal_net (internal: true) tanpa satu pun port host yang dipublikasikan",
+    "Melakukan failover GET /api/ping secara transparan dari api-1 yang dihentikan ke api-2 yang sehat dalam batas timeout yang ditentukan",
+    "Menegakkan edge rate limiting yang mengembalikan 429 Too Many Requests pada banjir burst sambil mengecualikan /healthz",
+    "Menimpa header X-Real-IP palsu dengan $remote_addr dan menolak payload >1MB dengan status 413"
+  ],
   "grill_me_questions": [
     "Why did you key limit_req_zone on $binary_remote_addr instead of $http_x_forwarded_for, and when would that break behind an upstream CDN?",
     "Trace what happens to in-flight requests and subsequent requests when api-1 crashes mid-response.",
     "Why is limit_req_status 429 preferable to Nginx's default 503 when clients hit a rate limit?"
+  ],
+  "grill_me_questions_id": [
+    "Mengapa kamu menjadikan $binary_remote_addr sebagai key limit_req_zone alih-alih $http_x_forwarded_for, dan kapan pendekatan itu akan bermasalah di belakang CDN upstream?",
+    "Telusuri apa yang terjadi pada request yang sedang berjalan (in-flight) dan request berikutnya ketika api-1 crash di tengah respons.",
+    "Mengapa limit_req_status 429 lebih baik dibanding default 503 milik Nginx ketika klien mengenai rate limit?"
   ]
 }

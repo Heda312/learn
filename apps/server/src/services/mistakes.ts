@@ -2,6 +2,7 @@ import { and, desc, eq, type SQL } from "drizzle-orm";
 import type {
   CreateMistakeLogRequest,
   Domain,
+  Locale,
   MistakeLogItem,
   UpdateMistakeLogRequest,
 } from "@learnforge/shared";
@@ -153,26 +154,40 @@ export function deleteMistake(db: LearnForgeDb, id: number): boolean {
   return deleted !== undefined;
 }
 
-const DOMAIN_HEADINGS: Record<Domain, string> = {
-  web: "Web Development",
-  network: "Networking & Infra",
-  ml: "Data Science & AI/ML",
+const DOMAIN_HEADINGS: Record<Locale, Record<Domain, string>> = {
+  en: {
+    web: "Web Development",
+    network: "Networking & Infra",
+    ml: "Data Science & AI/ML",
+  },
+  id: {
+    web: "Pengembangan Web",
+    network: "Jaringan & Infrastruktur",
+    ml: "Sains Data & AI/ML",
+  },
 };
 
 export function exportMistakesMarkdown(
   items: ReadonlyArray<MistakeLogItem>,
+  locale: Locale = "en",
 ): string {
+  const isId = locale === "id";
   const exportedAt = new Date().toISOString();
   const lines: string[] = [
-    "# LearnForge Mistake Log",
+    isId ? "# Catatan Kesalahan LearnForge" : "# LearnForge Mistake Log",
     "",
-    `- **Exported:** ${exportedAt}`,
-    `- **Total Entries:** ${items.length}`,
+    `- **${isId ? "Diekspor" : "Exported"}:** ${exportedAt}`,
+    `- **${isId ? "Total Entri" : "Total Entries"}:** ${items.length}`,
     "",
   ];
 
   if (items.length === 0) {
-    lines.push("_No mistake logs recorded yet._", "");
+    lines.push(
+      isId
+        ? "_Belum ada catatan kesalahan yang terekam._"
+        : "_No mistake logs recorded yet._",
+      "",
+    );
     return lines.join("\n");
   }
 
@@ -188,7 +203,7 @@ export function exportMistakesMarkdown(
     const domainItems = byDomain.get(domain);
     if (!domainItems || domainItems.length === 0) continue;
 
-    lines.push(`## ${DOMAIN_HEADINGS[domain]} (\`${domain}\`)`, "");
+    lines.push(`## ${DOMAIN_HEADINGS[locale][domain]} (\`${domain}\`)`, "");
 
     const byModule = new Map<string, MistakeLogItem[]>();
     for (const item of domainItems) {
@@ -198,19 +213,27 @@ export function exportMistakesMarkdown(
     }
 
     for (const [moduleId, moduleItems] of byModule.entries()) {
-      lines.push(`### Module: \`${moduleId}\``, "");
+      lines.push(`### ${isId ? "Modul" : "Module"}: \`${moduleId}\``, "");
       for (const item of moduleItems) {
         const lastReviewText =
           item.lastReview !== null
             ? new Date(item.lastReview).toISOString()
-            : "Never";
+            : isId
+              ? "Belum pernah"
+              : "Never";
         lines.push(`#### ${item.topicTag} (#${item.id})`);
         lines.push("");
-        lines.push(`- **Symptom:** ${item.symptom}`);
-        lines.push(`- **Root Cause:** ${item.rootCause}`);
-        lines.push(`- **Takeaway:** ${item.takeaway}`);
+        lines.push(`- **${isId ? "Gejala" : "Symptom"}:** ${item.symptom}`);
         lines.push(
-          `- **Reviews:** ${item.reviewCnt} (Last reviewed: ${lastReviewText})`,
+          `- **${isId ? "Akar Masalah" : "Root Cause"}:** ${item.rootCause}`,
+        );
+        lines.push(
+          `- **${isId ? "Pelajaran Utama" : "Takeaway"}:** ${item.takeaway}`,
+        );
+        lines.push(
+          `- **${isId ? "Tinjauan" : "Reviews"}:** ${item.reviewCnt} (${
+            isId ? "Terakhir ditinjau" : "Last reviewed"
+          }: ${lastReviewText})`,
         );
         lines.push("");
       }

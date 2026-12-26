@@ -5,6 +5,7 @@ import {
 } from "@learnforge/shared";
 import type { CurriculumLoader } from "../curriculum/loader.js";
 import type { DatabaseHandle } from "../db/index.js";
+import { resolveRequestLocale } from "../i18n.js";
 import {
   AssessmentSubmissionError,
   submitAssessment,
@@ -40,7 +41,13 @@ export function registerAssessmentRoutes(
     }
 
     try {
-      const result = submitAssessment(dbHandle, loadedModule, parsed.data);
+      const locale = resolveRequestLocale(request, parsed.data.locale);
+      const result = submitAssessment(
+        dbHandle,
+        loadedModule,
+        parsed.data,
+        locale,
+      );
       return reply
         .code(200)
         .send(SubmitAssessmentResponseSchema.parse(result));

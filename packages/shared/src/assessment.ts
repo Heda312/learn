@@ -5,47 +5,57 @@ export const SpotTheBugQuestionObjectSchema = z.object({
   id: z.string().min(1),
   kind: z.literal("spot_the_bug"),
   prompt: z.string().min(1),
+  prompt_id: z.string().min(1).optional(),
   language: z.string().min(1),
   code: z.string().min(1),
   correct_lines: z.array(z.number().int().positive()).min(1),
   explanation: z.string().min(1),
+  explanation_id: z.string().min(1).optional(),
 });
 
 export const ParsonsOrderItemSchema = z.object({
   id: z.string().min(1),
   text: z.string().min(1),
+  text_id: z.string().min(1).optional(),
 });
 
 export const ParsonsOrderQuestionObjectSchema = z.object({
   id: z.string().min(1),
   kind: z.literal("parsons_order"),
   prompt: z.string().min(1),
+  prompt_id: z.string().min(1).optional(),
   items: z.array(ParsonsOrderItemSchema).min(2),
   correct_order: z.array(z.string().min(1)).min(2),
   explanation: z.string().min(1),
+  explanation_id: z.string().min(1).optional(),
 });
 
 export const ConfigFixQuestionObjectSchema = z.object({
   id: z.string().min(1),
   kind: z.literal("config_fix"),
   prompt: z.string().min(1),
+  prompt_id: z.string().min(1).optional(),
   template_with_blank: z.string().min(1),
   accepted_patterns: z.array(z.string().min(1)).min(1),
   explanation: z.string().min(1),
+  explanation_id: z.string().min(1).optional(),
 });
 
 export const ScenarioOptionSchema = z.object({
   id: z.string().min(1),
   text: z.string().min(1),
+  text_id: z.string().min(1).optional(),
 });
 
 export const ScenarioChoiceQuestionObjectSchema = z.object({
   id: z.string().min(1),
   kind: z.literal("scenario_choice"),
   prompt: z.string().min(1),
+  prompt_id: z.string().min(1).optional(),
   options: z.array(ScenarioOptionSchema).min(2),
   correct_option_id: z.string().min(1),
   explanation: z.string().min(1),
+  explanation_id: z.string().min(1).optional(),
 });
 
 export const AssessmentQuestionUnionSchema = z.discriminatedUnion("kind", [

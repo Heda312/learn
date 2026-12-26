@@ -9,13 +9,16 @@ import {
 export const MilestoneSchema = z.object({
   id: KebabIdSchema,
   title: z.string().min(1),
+  title_id: z.string().min(1).optional(),
   modules: z.array(KebabIdSchema).min(1),
 });
 
 export const LearningPathSchema = z.object({
   id: KebabIdSchema,
   title: z.string().min(1),
+  title_id: z.string().min(1).optional(),
   description: z.string().min(1),
+  description_id: z.string().min(1).optional(),
   milestones: z.array(MilestoneSchema).min(1),
 });
 
@@ -23,8 +26,11 @@ export const FeynmanUnitSchema = z.object({
   id: KebabIdSchema,
   type: z.literal("feynman"),
   title: z.string().min(1).optional(),
+  title_id: z.string().min(1).optional(),
   file: z.string().min(1),
+  file_id: z.string().min(1).optional(),
   feynman_prompt: z.string().min(1),
+  feynman_prompt_id: z.string().min(1).optional(),
 });
 
 export const LabUnitSchema = z.object({
@@ -33,6 +39,7 @@ export const LabUnitSchema = z.object({
   level: LabLevelSchema,
   lab_runtime: DomainSchema,
   title: z.string().min(1),
+  title_id: z.string().min(1).optional(),
 });
 
 export const CapstoneUnitSchema = z.object({
@@ -40,7 +47,9 @@ export const CapstoneUnitSchema = z.object({
   type: z.literal("capstone"),
   lab_runtime: DomainSchema,
   title: z.string().min(1),
+  title_id: z.string().min(1).optional(),
   grill_me_focus: z.array(z.string().min(1)).min(1).optional(),
+  grill_me_focus_id: z.array(z.string().min(1)).min(1).optional(),
 });
 
 export const ModuleUnitSchema = z.discriminatedUnion("type", [
@@ -57,6 +66,7 @@ export const PassThresholdsSchema = z.object({
 export const ModuleSchema = z.object({
   id: KebabIdSchema,
   title: z.string().min(1),
+  title_id: z.string().min(1).optional(),
   domain: DomainSchema,
   difficulty: DifficultySchema,
   estimated_hours: z.number().positive(),
@@ -68,7 +78,9 @@ export const ModuleSchema = z.object({
 export const CapstoneRubricSchema = z.object({
   module_id: KebabIdSchema,
   pass_criteria: z.array(z.string().min(1)).min(1),
+  pass_criteria_id: z.array(z.string().min(1)).min(1).optional(),
   grill_me_questions: z.array(z.string().min(1)).min(1),
+  grill_me_questions_id: z.array(z.string().min(1)).min(1).optional(),
 });
 
 export const StepThroughStepSchema = z.object({

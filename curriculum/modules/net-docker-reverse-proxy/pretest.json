@@ -6,69 +6,133 @@
       "id": "pre-q1-loopback-upstream",
       "kind": "spot_the_bug",
       "prompt": "This Nginx config runs inside a 'proxy' Docker container alongside an 'api-backend' container on the same Compose network, yet every /api/ call fails with 502 Connection Refused. Select the buggy line.",
+      "prompt_id": "Konfigurasi Nginx ini berjalan di dalam kontainer Docker 'proxy' berdampingan dengan kontainer 'api-backend' pada jaringan Compose yang sama, tetapi setiap panggilan /api/ gagal dengan 502 Connection Refused. Pilih baris yang mengandung bug.",
       "language": "nginx",
       "code": "server {\n  listen 80;\n  location /api/ {\n    proxy_pass http://127.0.0.1:3000/;\n    proxy_set_header Host $host;\n  }\n}",
       "correct_lines": [4],
-      "explanation": "127.0.0.1 inside the proxy container resolves to the proxy's own isolated network namespace loopback interface, not the sibling container. Use the Compose service DNS name http://api-backend:3000/ instead."
+      "explanation": "127.0.0.1 inside the proxy container resolves to the proxy's own isolated network namespace loopback interface, not the sibling container. Use the Compose service DNS name http://api-backend:3000/ instead.",
+      "explanation_id": "127.0.0.1 di dalam kontainer proxy mengarah ke interface loopback pada network namespace terisolasi milik proxy sendiri, bukan ke kontainer sebelah. Gunakan nama DNS service Compose http://api-backend:3000/ sebagai gantinya."
     },
     {
       "id": "pre-q2-backend-bind-loopback",
       "kind": "spot_the_bug",
       "prompt": "Even after fixing Nginx to proxy to http://api-backend:3000/, requests still fail with 111 Connection Refused while curl http://127.0.0.1:3000 inside api-backend succeeds. Select the buggy line in the backend server.",
+      "prompt_id": "Bahkan setelah memperbaiki Nginx agar mem-proxy ke http://api-backend:3000/, request masih gagal dengan 111 Connection Refused padahal curl http://127.0.0.1:3000 dari dalam api-backend berhasil. Pilih baris yang mengandung bug pada server backend.",
       "language": "javascript",
       "code": "import http from \"node:http\";\nconst server = http.createServer((req, res) => {\n  res.writeHead(200).end(\"ok\");\n});\nserver.listen(3000, \"127.0.0.1\");",
       "correct_lines": [5],
-      "explanation": "Binding exclusively to 127.0.0.1 accepts packets only on the container's local loopback interface. Bind to 0.0.0.0 so connections arriving over the Docker bridge eth0 interface are accepted."
+      "explanation": "Binding exclusively to 127.0.0.1 accepts packets only on the container's local loopback interface. Bind to 0.0.0.0 so connections arriving over the Docker bridge eth0 interface are accepted.",
+      "explanation_id": "Melakukan bind secara eksklusif ke 127.0.0.1 hanya menerima paket pada interface loopback lokal kontainer. Bind ke 0.0.0.0 agar koneksi yang datang melalui interface eth0 bridge Docker diterima."
     },
     {
       "id": "pre-q3-packet-dns-order",
       "kind": "parsons_order",
       "prompt": "Order the sequence of events when a 'proxy' container requests http://api-backend:3000/items over a user-defined Docker bridge network.",
+      "prompt_id": "Urutkan rangkaian peristiwa ketika kontainer 'proxy' merequest http://api-backend:3000/items melalui user-defined bridge network Docker.",
       "items": [
-        { "id": "n1", "text": "Proxy queries Docker's embedded DNS server at 127.0.0.11 for 'api-backend'" },
-        { "id": "n2", "text": "Embedded DNS returns the bridge subnet IP assigned to api-backend" },
-        { "id": "n3", "text": "Proxy consults its container routing table and transmits the packet out eth0 over its veth pair" },
-        { "id": "n4", "text": "The Linux bridge forwards the frame to api-backend's veth interface in its network namespace" },
-        { "id": "n5", "text": "The backend process bound to 0.0.0.0:3000 completes the TCP handshake and serves HTTP" }
+        {
+          "id": "n1",
+          "text": "Proxy queries Docker's embedded DNS server at 127.0.0.11 for 'api-backend'",
+          "text_id": "Proxy mengirim query ke server embedded DNS Docker di 127.0.0.11 untuk 'api-backend'"
+        },
+        {
+          "id": "n2",
+          "text": "Embedded DNS returns the bridge subnet IP assigned to api-backend",
+          "text_id": "Embedded DNS mengembalikan IP bridge subnet yang ditetapkan untuk api-backend"
+        },
+        {
+          "id": "n3",
+          "text": "Proxy consults its container routing table and transmits the packet out eth0 over its veth pair",
+          "text_id": "Proxy memeriksa routing table kontainernya lalu mengirim paket keluar melalui eth0 lewat veth pair miliknya"
+        },
+        {
+          "id": "n4",
+          "text": "The Linux bridge forwards the frame to api-backend's veth interface in its network namespace",
+          "text_id": "Linux bridge meneruskan frame ke interface veth milik api-backend di dalam network namespace-nya"
+        },
+        {
+          "id": "n5",
+          "text": "The backend process bound to 0.0.0.0:3000 completes the TCP handshake and serves HTTP",
+          "text_id": "Proses backend yang ter-bind pada 0.0.0.0:3000 menyelesaikan TCP handshake dan melayani HTTP"
+        }
       ],
       "correct_order": ["n1", "n2", "n3", "n4", "n5"],
-      "explanation": "Name resolution via 127.0.0.11 happens before L3 route lookup, which determines the outgoing interface across the veth bridge before the target socket can accept TCP."
+      "explanation": "Name resolution via 127.0.0.11 happens before L3 route lookup, which determines the outgoing interface across the veth bridge before the target socket can accept TCP.",
+      "explanation_id": "Resolusi nama melalui 127.0.0.11 terjadi sebelum pencarian rute L3, yang menentukan interface keluar melintasi veth bridge sebelum socket tujuan dapat menerima koneksi TCP."
     },
     {
       "id": "pre-q4-docker-embedded-dns",
       "kind": "config_fix",
       "prompt": "Fill in Docker's embedded DNS IPv4 address used inside user-defined bridge networks to resolve Compose service names.",
+      "prompt_id": "Isi alamat IPv4 embedded DNS Docker yang digunakan di dalam user-defined bridge network untuk meresolve nama service Compose.",
       "template_with_blank": "dig @____ api-backend +short",
       "accepted_patterns": [
         "^127\\.0\\.0\\.11$"
       ],
-      "explanation": "Docker runs an embedded DNS resolver at 127.0.0.11 inside user-defined bridge networks so containers can resolve sibling service names dynamically."
+      "explanation": "Docker runs an embedded DNS resolver at 127.0.0.11 inside user-defined bridge networks so containers can resolve sibling service names dynamically.",
+      "explanation_id": "Docker menjalankan embedded DNS resolver pada 127.0.0.11 di dalam user-defined bridge network agar kontainer dapat meresolve nama service sebelah secara dinamis."
     },
     {
       "id": "pre-q5-502-vs-504",
       "kind": "scenario_choice",
       "prompt": "Nginx logs show Error A: 'upstream timed out (110: Operation timed out) while reading response header from upstream' and Error B: 'connect() failed (111: Connection refused) while connecting to upstream'. Which HTTP status codes do clients receive?",
+      "prompt_id": "Log Nginx menampilkan Error A: 'upstream timed out (110: Operation timed out) while reading response header from upstream' dan Error B: 'connect() failed (111: Connection refused) while connecting to upstream'. Kode status HTTP mana yang diterima klien?",
       "options": [
-        { "id": "opt-a", "text": "504 Gateway Timeout for Error A, and 502 Bad Gateway for Error B" },
-        { "id": "opt-b", "text": "502 Bad Gateway for both errors because both occur at the upstream layer" },
-        { "id": "opt-c", "text": "503 Service Unavailable for Error A, and 404 Not Found for Error B" },
-        { "id": "opt-d", "text": "408 Request Timeout for Error A, and 500 Internal Server Error for Error B" }
+        {
+          "id": "opt-a",
+          "text": "504 Gateway Timeout for Error A, and 502 Bad Gateway for Error B",
+          "text_id": "504 Gateway Timeout untuk Error A, dan 502 Bad Gateway untuk Error B"
+        },
+        {
+          "id": "opt-b",
+          "text": "502 Bad Gateway for both errors because both occur at the upstream layer",
+          "text_id": "502 Bad Gateway untuk kedua error karena keduanya terjadi di lapisan upstream"
+        },
+        {
+          "id": "opt-c",
+          "text": "503 Service Unavailable for Error A, and 404 Not Found for Error B",
+          "text_id": "503 Service Unavailable untuk Error A, dan 404 Not Found untuk Error B"
+        },
+        {
+          "id": "opt-d",
+          "text": "408 Request Timeout for Error A, and 500 Internal Server Error for Error B",
+          "text_id": "408 Request Timeout untuk Error A, dan 500 Internal Server Error untuk Error B"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "504 means Nginx connected but waited past proxy_read_timeout without receiving a response; 502 means the upstream connection was refused or returned an invalid gateway response."
+      "explanation": "504 means Nginx connected but waited past proxy_read_timeout without receiving a response; 502 means the upstream connection was refused or returned an invalid gateway response.",
+      "explanation_id": "504 berarti Nginx berhasil terhubung tetapi menunggu melampaui proxy_read_timeout tanpa menerima respons; 502 berarti koneksi upstream ditolak atau mengembalikan respons gateway yang tidak valid."
     },
     {
       "id": "pre-q6-internal-network-isolation",
       "kind": "scenario_choice",
       "prompt": "In docker-compose.yml, api-backend is attached ONLY to internal_net (marked internal: true) with no host ports: mapping, while proxy attaches to both edge_net and internal_net. What does this topology guarantee?",
+      "prompt_id": "Pada docker-compose.yml, api-backend ditempelkan HANYA ke internal_net (bertanda internal: true) tanpa pemetaan host ports:, sementara proxy terhubung ke edge_net sekaligus internal_net. Apa yang dijamin oleh topologi ini?",
       "options": [
-        { "id": "opt-a", "text": "External clients cannot bypass proxy to hit api-backend directly, and internal_net has no default route for outbound Internet egress" },
-        { "id": "opt-b", "text": "proxy cannot connect to api-backend because internal: true disables container-to-container TCP" },
-        { "id": "opt-c", "text": "Docker automatically encrypts all HTTP packets between proxy and api-backend with mTLS" },
-        { "id": "opt-d", "text": "api-backend can no longer bind port 3000 inside its own network namespace" }
+        {
+          "id": "opt-a",
+          "text": "External clients cannot bypass proxy to hit api-backend directly, and internal_net has no default route for outbound Internet egress",
+          "text_id": "Klien eksternal tidak dapat mem-bypass proxy untuk menembak api-backend secara langsung, dan internal_net tidak memiliki default route untuk egress keluar ke Internet"
+        },
+        {
+          "id": "opt-b",
+          "text": "proxy cannot connect to api-backend because internal: true disables container-to-container TCP",
+          "text_id": "proxy tidak dapat terhubung ke api-backend karena internal: true menonaktifkan TCP antar-kontainer"
+        },
+        {
+          "id": "opt-c",
+          "text": "Docker automatically encrypts all HTTP packets between proxy and api-backend with mTLS",
+          "text_id": "Docker secara otomatis mengenkripsi seluruh paket HTTP antara proxy dan api-backend dengan mTLS"
+        },
+        {
+          "id": "opt-d",
+          "text": "api-backend can no longer bind port 3000 inside its own network namespace",
+          "text_id": "api-backend tidak lagi dapat melakukan bind port 3000 di dalam network namespace miliknya sendiri"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "Omitting host ports and using internal: true isolates backends from direct external reachability and public egress while allowing dual-homed proxy traffic across internal_net."
+      "explanation": "Omitting host ports and using internal: true isolates backends from direct external reachability and public egress while allowing dual-homed proxy traffic across internal_net.",
+      "explanation_id": "Menghilangkan port host dan memakai internal: true mengisolasi backend dari keterjangkauan eksternal langsung serta egress publik sambil tetap mengizinkan trafik proxy dual-homed melintasi internal_net."
     }
   ]
 }

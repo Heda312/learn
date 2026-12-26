@@ -1,9 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import mermaid from "mermaid";
 import { AlertTriangle, Code2 } from "lucide-react";
+import { useI18n } from "../context/I18nContext";
 
 let mermaidInitialized = false;
 let renderSequence = 0;
+
+const GEIST_FONT_STACK = '"Geist", ui-sans-serif, system-ui, sans-serif';
 
 function ensureMermaidInitialized(): void {
   if (mermaidInitialized) return;
@@ -11,7 +14,10 @@ function ensureMermaidInitialized(): void {
     startOnLoad: false,
     theme: "dark",
     securityLevel: "strict",
-    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
+    fontFamily: GEIST_FONT_STACK,
+    themeVariables: {
+      fontFamily: GEIST_FONT_STACK,
+    },
   });
   mermaidInitialized = true;
 }
@@ -21,6 +27,7 @@ interface MermaidDiagramProps {
 }
 
 export function MermaidDiagram({ code }: MermaidDiagramProps) {
+  const { t } = useI18n();
   const reactId = useId();
   const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,9 +53,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
         if (mountedRef.current) {
           setSvg(null);
           setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to render Mermaid diagram.",
+            err instanceof Error ? err.message : t.mermaid.defaultError,
           );
         }
       }
@@ -57,13 +62,13 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
     return () => {
       mountedRef.current = false;
     };
-  }, [code, reactId]);
+  }, [code, reactId, t.mermaid.defaultError]);
 
   return (
     <div className="my-5 rounded-xl border border-slate-800 bg-slate-950/90 overflow-hidden">
       <div className="flex items-center justify-between px-4 py-2 border-b border-slate-800 bg-slate-900/70">
         <span className="text-[11px] font-mono uppercase tracking-wider text-sky-300">
-          Mermaid Architecture Diagram
+          {t.mermaid.title}
         </span>
         <button
           type="button"
@@ -71,7 +76,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
           className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-200"
         >
           <Code2 className="h-3.5 w-3.5" />
-          {showSource ? "Hide Source" : "Source"}
+          {showSource ? t.mermaid.hideSource : t.mermaid.showSource}
         </button>
       </div>
 
@@ -79,7 +84,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
         <div className="p-4 space-y-2">
           <div className="flex items-center gap-2 text-xs text-amber-300">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>Diagram render failed: {error}</span>
+            <span>{t.mermaid.renderFailed(error)}</span>
           </div>
           <pre className="rounded-lg bg-slate-900 p-3 text-xs font-mono text-slate-300 overflow-x-auto">
             {code}
@@ -92,7 +97,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
         />
       ) : (
         <div className="p-6 text-center text-xs font-mono text-slate-500">
-          Rendering Mermaid diagram...
+          {t.mermaid.rendering}
         </div>
       )}
 

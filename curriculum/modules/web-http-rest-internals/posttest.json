@@ -6,93 +6,181 @@
       "id": "post-q1-keepalive-buffer",
       "kind": "spot_the_bug",
       "prompt": "When two keep-alive HTTP requests arrive coalesced in one TCP chunk, the second request disappears and the client stalls forever. Select the buggy line.",
+      "prompt_id": "Ketika dua HTTP request keep-alive tiba tergabung dalam satu chunk TCP, request kedua menghilang dan klien macet selamanya. Pilih baris yang mengandung bug.",
       "language": "javascript",
       "code": "function extractRequest(state, chunk) {\n  state.buf = Buffer.concat([state.buf, chunk]);\n  const headerEnd = state.buf.indexOf(\"\\r\\n\\r\\n\");\n  if (headerEnd === -1) return null;\n  const req = parseFrame(state.buf, headerEnd);\n  state.buf = Buffer.alloc(0);\n  return req;\n}",
       "correct_lines": [6],
-      "explanation": "Resetting state.buf to Buffer.alloc(0) destroys trailing bytes from the next keep-alive request that TCP already delivered. Slice only the consumed frame bytes with state.buf.subarray(consumed)."
+      "explanation": "Resetting state.buf to Buffer.alloc(0) destroys trailing bytes from the next keep-alive request that TCP already delivered. Slice only the consumed frame bytes with state.buf.subarray(consumed).",
+      "explanation_id": "Mereset state.buf ke Buffer.alloc(0) menghancurkan byte sisa milik request keep-alive berikutnya yang sudah dikirim TCP. Potong hanya byte frame yang dikonsumsi menggunakan state.buf.subarray(consumed)."
     },
     {
       "id": "post-q2-timeout-and-stack-leak",
       "kind": "spot_the_bug",
       "prompt": "This upstream inventory caller fails to return 504 on timeout and exposes internal stack traces to external clients. Select the buggy line.",
+      "prompt_id": "Pemanggil layanan inventori upstream ini gagal mengembalikan 504 saat timeout dan membocorkan stack trace internal ke klien eksternal. Pilih baris yang mengandung bug.",
       "language": "javascript",
       "code": "async function callInventory(url, timeoutMs) {\n  try {\n    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });\n    if (!res.ok) return { status: 502, body: { error: \"Upstream failed\" } };\n    return { status: 200, body: await res.json() };\n  } catch (err) {\n    return { status: 500, body: { error: err.stack } };\n  }\n}",
       "correct_lines": [7],
-      "explanation": "Returning 500 with err.stack hides upstream timeout diagnosis (504 Gateway Timeout on TimeoutError/AbortError vs 502 Bad Gateway on connection resets) and leaks server internals."
+      "explanation": "Returning 500 with err.stack hides upstream timeout diagnosis (504 Gateway Timeout on TimeoutError/AbortError vs 502 Bad Gateway on connection resets) and leaks server internals.",
+      "explanation_id": "Mengembalikan 500 beserta err.stack menyembunyikan diagnosis timeout upstream (504 Gateway Timeout pada TimeoutError/AbortError vs 502 Bad Gateway pada reset koneksi) sekaligus membocorkan detail internal server."
     },
     {
       "id": "post-q3-raw-tcp-parser-order",
       "kind": "parsons_order",
       "prompt": "Order the defensive steps a raw TCP HTTP/1.1 parser must execute as chunks arrive on a persistent socket.",
+      "prompt_id": "Urutkan langkah-langkah defensif yang wajib dijalankan oleh parser HTTP/1.1 TCP mentah setiap kali chunk masuk pada socket persisten.",
       "items": [
-        { "id": "p1", "text": "Abort with 431/400 if buffered bytes before \\r\\n\\r\\n exceed MAX_HEADER_BYTES" },
-        { "id": "p2", "text": "Locate \\r\\n\\r\\n, parse request line, and normalize header names to lowercase" },
-        { "id": "p3", "text": "Validate Content-Length is a non-negative integer within MAX_BODY_BYTES (else 413)" },
-        { "id": "p4", "text": "Wait until buf.length >= headerEnd + 4 + contentLength before slicing the body" },
-        { "id": "p5", "text": "Retain buf.subarray(headerEnd + 4 + contentLength) for the next keep-alive request" }
+        {
+          "id": "p1",
+          "text": "Abort with 431/400 if buffered bytes before \\r\\n\\r\\n exceed MAX_HEADER_BYTES",
+          "text_id": "Hentikan dengan 431/400 jika byte buffer sebelum \\r\\n\\r\\n melebihi MAX_HEADER_BYTES"
+        },
+        {
+          "id": "p2",
+          "text": "Locate \\r\\n\\r\\n, parse request line, and normalize header names to lowercase",
+          "text_id": "Temukan \\r\\n\\r\\n, parsing baris request, dan normalisasi nama header ke huruf kecil"
+        },
+        {
+          "id": "p3",
+          "text": "Validate Content-Length is a non-negative integer within MAX_BODY_BYTES (else 413)",
+          "text_id": "Validasi Content-Length adalah integer non-negatif dalam batas MAX_BODY_BYTES (jika tidak, kembalikan 413)"
+        },
+        {
+          "id": "p4",
+          "text": "Wait until buf.length >= headerEnd + 4 + contentLength before slicing the body",
+          "text_id": "Tunggu hingga buf.length >= headerEnd + 4 + contentLength sebelum memotong body"
+        },
+        {
+          "id": "p5",
+          "text": "Retain buf.subarray(headerEnd + 4 + contentLength) for the next keep-alive request",
+          "text_id": "Pertahankan buf.subarray(headerEnd + 4 + contentLength) untuk request keep-alive berikutnya"
+        }
       ],
       "correct_order": ["p1", "p2", "p3", "p4", "p5"],
-      "explanation": "Capping header bytes before searching for CRLFCRLF defends against Slowloris attacks, validating Content-Length before waiting stops huge allocations, and retaining trailing bytes preserves keep-alive framing."
+      "explanation": "Capping header bytes before searching for CRLFCRLF defends against Slowloris attacks, validating Content-Length before waiting stops huge allocations, and retaining trailing bytes preserves keep-alive framing.",
+      "explanation_id": "Membatasi byte header sebelum mencari CRLFCRLF melindungi dari serangan Slowloris, memvalidasi Content-Length sebelum menunggu mencegah alokasi memori raksasa, dan mempertahankan byte sisa menjaga framing keep-alive."
     },
     {
       "id": "post-q4-validation-precedence",
       "kind": "parsons_order",
       "prompt": "Order these HTTP error responses from outermost wire/transport check to innermost downstream dependency check on POST /checkout.",
+      "prompt_id": "Urutkan respons error HTTP ini dari pemeriksaan wire/transport paling luar hingga pemeriksaan dependensi downstream paling dalam pada POST /checkout.",
       "items": [
-        { "id": "v1", "text": "415 Unsupported Media Type when Content-Type is not application/json" },
-        { "id": "v2", "text": "413 Content Too Large when incoming payload bytes exceed body limit" },
-        { "id": "v3", "text": "400 Bad Request when buffered UTF-8 bytes fail JSON.parse()" },
-        { "id": "v4", "text": "422 Unprocessable Entity when valid JSON has negative quantities or missing SKU" },
-        { "id": "v5", "text": "504 Gateway Timeout when downstream inventory reservation exceeds timeoutMs" }
+        {
+          "id": "v1",
+          "text": "415 Unsupported Media Type when Content-Type is not application/json",
+          "text_id": "415 Unsupported Media Type saat Content-Type bukan application/json"
+        },
+        {
+          "id": "v2",
+          "text": "413 Content Too Large when incoming payload bytes exceed body limit",
+          "text_id": "413 Content Too Large saat byte payload masuk melebihi batas body"
+        },
+        {
+          "id": "v3",
+          "text": "400 Bad Request when buffered UTF-8 bytes fail JSON.parse()",
+          "text_id": "400 Bad Request saat byte UTF-8 dalam buffer gagal diparsing JSON.parse()"
+        },
+        {
+          "id": "v4",
+          "text": "422 Unprocessable Entity when valid JSON has negative quantities or missing SKU",
+          "text_id": "422 Unprocessable Entity saat JSON valid memiliki kuantitas negatif atau SKU yang hilang"
+        },
+        {
+          "id": "v5",
+          "text": "504 Gateway Timeout when downstream inventory reservation exceeds timeoutMs",
+          "text_id": "504 Gateway Timeout saat reservasi inventori downstream melebihi timeoutMs"
+        }
       ],
       "correct_order": ["v1", "v2", "v3", "v4", "v5"],
-      "explanation": "Rejecting unsupported media types and oversized payloads avoids wasted CPU/RAM on JSON parsing, syntax checks precede semantic schema validation, and external network calls happen only after the request is valid."
+      "explanation": "Rejecting unsupported media types and oversized payloads avoids wasted CPU/RAM on JSON parsing, syntax checks precede semantic schema validation, and external network calls happen only after the request is valid.",
+      "explanation_id": "Menolak media type yang tidak didukung dan payload berlebih menghindari pemborosan CPU/RAM saat parsing JSON, pemeriksaan sintaks mendahului validasi skema semantik, dan panggilan jaringan eksternal hanya dilakukan setelah request terbukti valid."
     },
     {
       "id": "post-q5-allow-header",
       "kind": "config_fix",
       "prompt": "Fill in the missing RFC 9110 response header name required alongside 405 Method Not Allowed.",
+      "prompt_id": "Lengkapi nama header respons RFC 9110 yang wajib disertakan bersama 405 Method Not Allowed.",
       "template_with_blank": "res.writeHead(405, { ____: \"GET, PATCH\", \"Content-Type\": \"application/json\" });",
       "accepted_patterns": [
         "^['\"]?Allow['\"]?$"
       ],
-      "explanation": "RFC 9110 mandates that an origin server generating a 405 Method Not Allowed response MUST include an Allow header listing the target resource's supported methods."
+      "explanation": "RFC 9110 mandates that an origin server generating a 405 Method Not Allowed response MUST include an Allow header listing the target resource's supported methods.",
+      "explanation_id": "RFC 9110 mewajibkan origin server yang menghasilkan respons 405 Method Not Allowed untuk menyertakan header Allow yang mencantumkan method yang didukung oleh resource target."
     },
     {
       "id": "post-q6-content-length-utf8",
       "kind": "config_fix",
       "prompt": "Fill in the Node.js expression that computes the exact UTF-8 byte length of string bodyText for an HTTP Content-Length header.",
+      "prompt_id": "Lengkapi ekspresi Node.js yang menghitung panjang byte UTF-8 secara persis dari string bodyText untuk header HTTP Content-Length.",
       "template_with_blank": "const contentLength = ____;",
       "accepted_patterns": [
         "^Buffer\\.byteLength\\(\\s*bodyText\\s*(,\\s*['\"]utf-?8['\"])?\\s*\\)$"
       ],
-      "explanation": "Buffer.byteLength(bodyText, 'utf8') measures actual encoded octets rather than UTF-16 string length, preventing body truncation on non-ASCII characters."
+      "explanation": "Buffer.byteLength(bodyText, 'utf8') measures actual encoded octets rather than UTF-16 string length, preventing body truncation on non-ASCII characters.",
+      "explanation_id": "Buffer.byteLength(bodyText, 'utf8') mengukur jumlah octet terenkode yang sebenarnya alih-alih panjang string UTF-16, sehingga mencegah pemotongan body pada karakter non-ASCII."
     },
     {
       "id": "post-q7-502-vs-504",
       "kind": "scenario_choice",
       "prompt": "Your checkout API calls an upstream inventory service with a 1,500 ms AbortSignal.timeout. Case A: the inventory service accepts TCP and hangs silently until AbortSignal triggers. Case B: the inventory service replies in 30 ms with HTTP 500 and an HTML crash page. Which status codes should your API return?",
+      "prompt_id": "API checkout Anda memanggil layanan inventori upstream dengan AbortSignal.timeout 1.500 ms. Kasus A: layanan inventori menerima koneksi TCP lalu menggantung tanpa respons hingga AbortSignal terpicu. Kasus B: layanan inventori membalas dalam 30 ms dengan HTTP 500 dan halaman crash HTML. Status code apa yang harus dikembalikan API Anda?",
       "options": [
-        { "id": "opt-a", "text": "504 Gateway Timeout for Case A and 502 Bad Gateway for Case B" },
-        { "id": "opt-b", "text": "502 Bad Gateway for Case A and 400 Bad Request for Case B" },
-        { "id": "opt-c", "text": "408 Request Timeout for Case A and 500 Internal Server Error forwarding the raw HTML for Case B" },
-        { "id": "opt-d", "text": "422 Unprocessable Entity for Case A and 404 Not Found for Case B" }
+        {
+          "id": "opt-a",
+          "text": "504 Gateway Timeout for Case A and 502 Bad Gateway for Case B",
+          "text_id": "504 Gateway Timeout untuk Kasus A dan 502 Bad Gateway untuk Kasus B"
+        },
+        {
+          "id": "opt-b",
+          "text": "502 Bad Gateway for Case A and 400 Bad Request for Case B",
+          "text_id": "502 Bad Gateway untuk Kasus A dan 400 Bad Request untuk Kasus B"
+        },
+        {
+          "id": "opt-c",
+          "text": "408 Request Timeout for Case A and 500 Internal Server Error forwarding the raw HTML for Case B",
+          "text_id": "408 Request Timeout untuk Kasus A dan 500 Internal Server Error dengan meneruskan HTML mentah untuk Kasus B"
+        },
+        {
+          "id": "opt-d",
+          "text": "422 Unprocessable Entity for Case A and 404 Not Found for Case B",
+          "text_id": "422 Unprocessable Entity untuk Kasus A dan 404 Not Found untuk Kasus B"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "504 signals the gateway timed out waiting for an upstream response, whereas 502 signals the upstream returned an invalid or failed gateway response. Returning 408 wrongly blames the client for an upstream hang."
+      "explanation": "504 signals the gateway timed out waiting for an upstream response, whereas 502 signals the upstream returned an invalid or failed gateway response. Returning 408 wrongly blames the client for an upstream hang.",
+      "explanation_id": "504 menandakan gateway mengalami timeout saat menunggu respons upstream, sedangkan 502 menandakan upstream mengembalikan respons yang tidak valid atau gagal. Mengembalikan 408 keliru menyalahkan klien atas gangguan upstream."
     },
     {
       "id": "post-q8-err-headers-sent",
       "kind": "scenario_choice",
       "prompt": "Production Node.js logs show 'Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client' immediately after requests with invalid Bearer tokens. What is the direct root cause?",
+      "prompt_id": "Log produksi Node.js menampilkan 'Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client' tepat setelah request dengan Bearer token tidak valid. Apa akar masalah langsungnya?",
       "options": [
-        { "id": "opt-a", "text": "The auth check called res.writeHead(401) and res.end(...) without returning, so control fell through and wrote a second response" },
-        { "id": "opt-b", "text": "HTTP/1.1 forbids sending a JSON response body with a 401 status code" },
-        { "id": "opt-c", "text": "The client closed the TCP socket before the server finished reading headers" },
-        { "id": "opt-d", "text": "JSON.stringify() mutated res.statusCode asynchronously after headers flushed" }
+        {
+          "id": "opt-a",
+          "text": "The auth check called res.writeHead(401) and res.end(...) without returning, so control fell through and wrote a second response",
+          "text_id": "Pemeriksaan autentikasi memanggil res.writeHead(401) dan res.end(...) tanpa return, sehingga eksekusi berlanjut ke bawah dan menulis respons kedua"
+        },
+        {
+          "id": "opt-b",
+          "text": "HTTP/1.1 forbids sending a JSON response body with a 401 status code",
+          "text_id": "HTTP/1.1 melarang pengiriman body respons JSON bersama status code 401"
+        },
+        {
+          "id": "opt-c",
+          "text": "The client closed the TCP socket before the server finished reading headers",
+          "text_id": "Klien menutup TCP socket sebelum server selesai membaca header"
+        },
+        {
+          "id": "opt-d",
+          "text": "JSON.stringify() mutated res.statusCode asynchronously after headers flushed",
+          "text_id": "JSON.stringify() mengubah res.statusCode secara asinkron setelah header selesai dikirim"
+        }
       ],
       "correct_option_id": "opt-a",
-      "explanation": "Calling res.end() does not exit the JavaScript function. Without an explicit return statement, subsequent route logic calls res.writeHead() again and throws ERR_HTTP_HEADERS_SENT."
+      "explanation": "Calling res.end() does not exit the JavaScript function. Without an explicit return statement, subsequent route logic calls res.writeHead() again and throws ERR_HTTP_HEADERS_SENT.",
+      "explanation_id": "Memanggil res.end() tidak menghentikan eksekusi fungsi JavaScript. Tanpa pernyataan return yang eksplisit, logika rute berikutnya memanggil res.writeHead() lagi dan melempar ERR_HTTP_HEADERS_SENT."
     }
   ]
 }

@@ -5,6 +5,7 @@ import {
   BridgeSnapshotResponseSchema,
   CreateMistakeLogRequestSchema,
   CurriculumSyncResponseSchema,
+  DEFAULT_LOCALE,
   DeleteMistakeLogResponseSchema,
   HealthResponseSchema,
   LaunchLabRequestSchema,
@@ -33,6 +34,7 @@ import {
   type HealthResponse,
   type LaunchLabRequest,
   type LaunchLabResponse,
+  type Locale,
   type MistakeLogItem,
   type MistakeLogListResponse,
   type ModuleDetailResponse,
@@ -60,9 +62,18 @@ export class ApiError extends Error {
 }
 
 let unauthorizedHandler: (() => void) | null = null;
+let currentLocale: Locale = DEFAULT_LOCALE;
 
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
+}
+
+export function setApiLocale(locale: Locale): void {
+  currentLocale = locale;
+}
+
+export function getApiLocale(): Locale {
+  return currentLocale;
 }
 
 interface RequestOptions {
@@ -79,6 +90,7 @@ async function requestJson<T>(
   const { method = "GET", body, notifyOnUnauthorized = true } = options;
   const headers: Record<string, string> = {
     Accept: "application/json",
+    "Accept-Language": currentLocale,
   };
   const init: RequestInit = {
     method,
@@ -173,13 +185,19 @@ export const apiClient = {
     });
   },
 
-  getPaths(): Promise<PathListResponse> {
-    return requestJson("/api/paths", PathListResponseSchema);
+  getPaths(locale: Locale = currentLocale): Promise<PathListResponse> {
+    return requestJson(
+      `/api/paths?lang=${encodeURIComponent(locale)}`,
+      PathListResponseSchema,
+    );
   },
 
-  getPathProgress(pathId: string): Promise<PathProgressResponse> {
+  getPathProgress(
+    pathId: string,
+    locale: Locale = currentLocale,
+  ): Promise<PathProgressResponse> {
     return requestJson(
-      `/api/paths/${encodeURIComponent(pathId)}/progress`,
+      `/api/paths/${encodeURIComponent(pathId)}/progress?lang=${encodeURIComponent(locale)}`,
       PathProgressResponseSchema,
     );
   },
@@ -202,9 +220,12 @@ export const apiClient = {
     );
   },
 
-  getModuleDetail(moduleId: string): Promise<ModuleDetailResponse> {
+  getModuleDetail(
+    moduleId: string,
+    locale: Locale = currentLocale,
+  ): Promise<ModuleDetailResponse> {
     return requestJson(
-      `/api/modules/${encodeURIComponent(moduleId)}`,
+      `/api/modules/${encodeURIComponent(moduleId)}?lang=${encodeURIComponent(locale)}`,
       ModuleDetailResponseSchema,
     );
   },
@@ -212,9 +233,10 @@ export const apiClient = {
   getAssessment(
     moduleId: string,
     testType: "pretest" | "posttest",
+    locale: Locale = currentLocale,
   ): Promise<PublicAssessmentResponse> {
     return requestJson(
-      `/api/modules/${encodeURIComponent(moduleId)}/assessments/${testType}`,
+      `/api/modules/${encodeURIComponent(moduleId)}/assessments/${testType}?lang=${encodeURIComponent(locale)}`,
       PublicAssessmentResponseSchema,
     );
   },
@@ -222,7 +244,10 @@ export const apiClient = {
   submitAssessment(
     payload: SubmitAssessmentRequest,
   ): Promise<SubmitAssessmentResponse> {
-    const validated = SubmitAssessmentRequestSchema.parse(payload);
+    const validated = SubmitAssessmentRequestSchema.parse({
+      ...payload,
+      locale: payload.locale ?? currentLocale,
+    });
     return requestJson(
       "/api/assessments/submit",
       SubmitAssessmentResponseSchema,
@@ -233,15 +258,21 @@ export const apiClient = {
     );
   },
 
-  getWarmup(limit = 3): Promise<WarmupResponse> {
+  getWarmup(
+    limit = 3,
+    locale: Locale = currentLocale,
+  ): Promise<WarmupResponse> {
     return requestJson(
-      `/api/warmup?limit=${encodeURIComponent(String(limit))}`,
+      `/api/warmup?limit=${encodeURIComponent(String(limit))}&lang=${encodeURIComponent(locale)}`,
       WarmupResponseSchema,
     );
   },
 
   submitWarmup(payload: SubmitWarmupRequest): Promise<SubmitWarmupResponse> {
-    const validated = SubmitWarmupRequestSchema.parse(payload);
+    const validated = SubmitWarmupRequestSchema.parse({
+      ...payload,
+      locale: payload.locale ?? currentLocale,
+    });
     return requestJson("/api/warmup/submit", SubmitWarmupResponseSchema, {
       method: "POST",
       body: validated,

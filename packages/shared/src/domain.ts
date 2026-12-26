@@ -4,6 +4,9 @@ export const KebabIdSchema = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Must be kebab-case");
 
+export const LocaleSchema = z.enum(["id", "en"]);
+export const DEFAULT_LOCALE = "id" as const;
+
 export const DomainSchema = z.enum(["web", "network", "ml"]);
 
 export const DifficultySchema = z.enum(["beginner", "intermediate", "advanced"]);
@@ -66,6 +69,7 @@ export const MODULE_WEIGHTS = {
 } as const;
 
 export type KebabId = z.infer<typeof KebabIdSchema>;
+export type Locale = z.infer<typeof LocaleSchema>;
 export type Domain = z.infer<typeof DomainSchema>;
 export type Difficulty = z.infer<typeof DifficultySchema>;
 export type LabLevel = z.infer<typeof LabLevelSchema>;

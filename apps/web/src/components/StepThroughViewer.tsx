@@ -6,6 +6,7 @@ import {
   Layers,
   RotateCcw,
 } from "lucide-react";
+import { useI18n } from "../context/I18nContext";
 import { parseStepThroughBlock } from "../lib/stepThrough";
 
 interface StepThroughViewerProps {
@@ -13,6 +14,7 @@ interface StepThroughViewerProps {
 }
 
 export function StepThroughViewer({ rawJson }: StepThroughViewerProps) {
+  const { t } = useI18n();
   const parsed = useMemo(() => parseStepThroughBlock(rawJson), [rawJson]);
   const [stepIndex, setStepIndex] = useState(0);
 
@@ -21,7 +23,7 @@ export function StepThroughViewer({ rawJson }: StepThroughViewerProps) {
       <div className="my-5 rounded-xl border border-rose-500/40 bg-rose-950/20 p-4 space-y-2">
         <div className="flex items-center gap-2 text-xs font-medium text-rose-300">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          Invalid Step-Through Block
+          {t.stepThrough.invalidTitle}
         </div>
         <p className="text-xs text-rose-200/90">{parsed.error}</p>
         <pre className="rounded bg-slate-950 p-3 text-xs font-mono text-slate-300 overflow-x-auto">
@@ -51,7 +53,7 @@ export function StepThroughViewer({ rawJson }: StepThroughViewerProps) {
           </span>
         </div>
         <span className="font-mono text-[11px] text-sky-300">
-          Step {clampedIndex + 1} / {block.steps.length}
+          {t.stepThrough.stepCounter(clampedIndex + 1, block.steps.length)}
         </span>
       </div>
 
@@ -79,7 +81,7 @@ export function StepThroughViewer({ rawJson }: StepThroughViewerProps) {
       <div className="p-4 space-y-3">
         <div className="rounded-lg border border-slate-800 bg-slate-950 p-3.5">
           <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1.5">
-            Runtime State
+            {t.stepThrough.runtimeState}
           </div>
           <code className="block font-mono text-xs text-emerald-300 whitespace-pre-wrap break-words">
             {currentStep.state}
@@ -100,7 +102,7 @@ export function StepThroughViewer({ rawJson }: StepThroughViewerProps) {
           className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs text-slate-400 hover:text-slate-100 disabled:opacity-40"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          Reset
+          {t.stepThrough.reset}
         </button>
 
         <div className="flex items-center gap-2">
@@ -111,7 +113,7 @@ export function StepThroughViewer({ rawJson }: StepThroughViewerProps) {
             className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1 text-xs text-slate-200 hover:bg-slate-800 disabled:opacity-40"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
-            Prev
+            {t.stepThrough.prev}
           </button>
           <button
             type="button"
@@ -121,7 +123,7 @@ export function StepThroughViewer({ rawJson }: StepThroughViewerProps) {
             disabled={clampedIndex >= block.steps.length - 1}
             className="inline-flex items-center gap-1 rounded-lg bg-sky-500 px-3 py-1 text-xs font-medium text-slate-950 hover:bg-sky-400 disabled:opacity-40"
           >
-            Next
+            {t.stepThrough.next}
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>

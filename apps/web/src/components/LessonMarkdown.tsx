@@ -2,10 +2,12 @@ import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Check, Copy } from "lucide-react";
+import { useI18n } from "../context/I18nContext";
 import { MermaidDiagram } from "./MermaidDiagram";
 import { StepThroughViewer } from "./StepThroughViewer";
 
 function CodeBlock({ language, code }: { language: string; code: string }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -22,7 +24,7 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
     <div className="my-4 rounded-xl border border-slate-800 bg-slate-950 overflow-hidden">
       <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-slate-800 bg-slate-900/70">
         <span className="text-[11px] font-mono text-slate-400">
-          {language || "text"}
+          {language || t.common.text}
         </span>
         <button
           type="button"
@@ -32,12 +34,12 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
           {copied ? (
             <>
               <Check className="h-3 w-3 text-emerald-400" />
-              Copied
+              {t.common.copied}
             </>
           ) : (
             <>
               <Copy className="h-3 w-3" />
-              Copy
+              {t.common.copy}
             </>
           )}
         </button>
@@ -124,7 +126,6 @@ export function LessonMarkdown({ markdown }: LessonMarkdownProps) {
               {children}
             </td>
           ),
-          // Unwrap <pre> so block components (Mermaid / StepThrough / CodeBlock) never nest <div> inside <pre>.
           pre: ({ children }) => <>{children}</>,
           code: ({ className, children }) => {
             const rawText = String(children);

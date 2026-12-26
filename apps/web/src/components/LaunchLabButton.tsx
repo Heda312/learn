@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { Domain } from "@learnforge/shared";
 import { apiClient } from "../api/client";
+import { useI18n } from "../context/I18nContext";
 import { useWorkspaceStatus } from "../context/WorkspaceStatusContext";
 
 interface LaunchLabButtonProps {
@@ -19,23 +20,22 @@ interface LaunchLabButtonProps {
   labRuntime: Domain;
 }
 
-const RUNTIME_LABELS: Record<Domain, string> = {
-  web: "Local Web / Node Runtime",
-  network: "Docker Compose Break-Fix Topology",
-  ml: "Local Notebook / Colab Bridge",
-};
-
 export function LaunchLabButton({
   moduleId,
   labId,
   title,
   labRuntime,
 }: LaunchLabButtonProps) {
+  const { t } = useI18n();
   const { vsCodeConnected, refreshHealth } = useWorkspaceStatus();
   const [launching, setLaunching] = useState(false);
   const [resultState, setResultState] = useState<
-    { kind: "success"; message: string } | { kind: "error"; message: string } | null
+    | { kind: "success"; message: string }
+    | { kind: "error"; message: string }
+    | null
   >(null);
+
+  const runtimeLabel = t.runtimeLabels[labRuntime];
 
   const handleLaunch = async () => {
     if (!vsCodeConnected || launching) {
@@ -49,14 +49,16 @@ export function LaunchLabButton({
       if (res.ok) {
         setResultState({
           kind: "success",
-          message: `Opened modules/${moduleId}/${labId}/ in VS Code${
-            labRuntime === "network" ? " and started docker compose up -d" : ""
-          }.`,
+          message: t.launchLab.openedMessage(
+            moduleId,
+            labId,
+            labRuntime === "network",
+          ),
         });
       } else {
         setResultState({
           kind: "error",
-          message: res.error ?? "VS Code failed to launch lab.",
+          message: res.error ?? t.launchLab.failedLaunch,
         });
         void refreshHealth();
       }
@@ -64,7 +66,7 @@ export function LaunchLabButton({
       setResultState({
         kind: "error",
         message:
-          err instanceof Error ? err.message : "Failed to dispatch LAUNCH_LAB.",
+          err instanceof Error ? err.message : t.launchLab.failedDispatch,
       });
       void refreshHealth();
     } finally {
@@ -81,8 +83,8 @@ export function LaunchLabButton({
           disabled={!vsCodeConnected || launching}
           title={
             vsCodeConnected
-              ? `Launch ${title} in VS Code (${RUNTIME_LABELS[labRuntime]})`
-              : "Connect VS Code Extension to enable 1-click lab launch"
+              ? t.launchLab.launchTooltip(title, runtimeLabel)
+              : t.launchLab.offlineTooltip
           }
           className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors border ${
             vsCodeConnected
@@ -95,7 +97,7 @@ export function LaunchLabButton({
           ) : (
             <Play className="h-3.5 w-3.5" />
           )}
-          {launching ? "Launching in VS Code..." : "Launch Lab in VS Code"}
+          {launching ? t.launchLab.launching : t.launchLab.launchButton}
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-mono ${
               vsCodeConnected
@@ -106,12 +108,12 @@ export function LaunchLabButton({
             {vsCodeConnected ? (
               <>
                 <Wifi className="h-2.5 w-2.5" />
-                Connected
+                {t.launchLab.connected}
               </>
             ) : (
               <>
                 <WifiOff className="h-2.5 w-2.5" />
-                Offline
+                {t.launchLab.offline}
               </>
             )}
           </span>
@@ -119,16 +121,22 @@ export function LaunchLabButton({
 
         <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
           <Terminal className="h-3 w-3 text-slate-500" />
-          {RUNTIME_LABELS[labRuntime]}
+          {runtimeLabel}
         </span>
       </div>
 
       {!vsCodeConnected && (
         <p className="text-[11px] text-amber-300/80">
-          Connect the <code className="font-mono">apps/vscode-ext</code> bridge
-          in VS Code to download <code className="font-mono">starter/</code>{" "}
-          into <code className="font-mono">modules/{moduleId}/{labId}/</code>
-          {labRuntime === "network" ? " and run docker compose up -d" : ""}.
+          {t.launchLab.offlineHelperPrefix}{" "}
+          <code className="font-mono">apps/vscode-ext</code>{" "}
+          {t.launchLab.offlineHelperMid}{" "}
+          <code className="font-mono">starter/</code>{" "}
+          {t.launchLab.offlineHelperInto}{" "}
+          <code className="font-mono">
+            modules/{moduleId}/{labId}/
+          </code>
+          {labRuntime === "network" ? ` ${t.launchLab.offlineHelperDocker}` : ""}
+          .
         </p>
       )}
 

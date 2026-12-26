@@ -9,8 +9,16 @@ import {
   TimelineResponseSchema,
 } from "@learnforge/shared";
 import type { CurriculumLoader } from "../curriculum/loader.js";
-import { sanitizeAssessmentForClient } from "../curriculum/loader.js";
+import {
+  localizeCapstoneReadme,
+  localizeCapstoneRubric,
+  localizeLearningPath,
+  localizeModuleConfig,
+  localizeModuleLessons,
+  sanitizeAssessmentForClient,
+} from "../curriculum/loader.js";
 import type { DatabaseHandle } from "../db/index.js";
+import { resolveRequestLocale } from "../i18n.js";
 import {
   computePathProgress,
   computeSingleModulePercent,
@@ -55,8 +63,13 @@ export function registerCurriculumRoutes(
     }
   });
 
-  app.get("/api/paths", async (_request, reply) => {
-    const paths = listPathSummaries(dbHandle.db, curriculumLoader.getSnapshot());
+  app.get("/api/paths", async (request, reply) => {
+    const locale = resolveRequestLocale(request);
+    const paths = listPathSummaries(
+      dbHandle.db,
+      curriculumLoader.getSnapshot(),
+      locale,
+    );
     return reply.code(200).send(PathListResponseSchema.parse({ paths }));
   });
 
@@ -78,7 +91,8 @@ export function registerCurriculumRoutes(
         .send({ error: `Learning path "${params.data.id}" not found` });
     }
 
-    return reply.code(200).send(learningPath);
+    const locale = resolveRequestLocale(request);
+    return reply.code(200).send(localizeLearningPath(learningPath, locale));
   });
 
   app.get("/api/paths/:id/progress", async (request, reply) => {
@@ -90,10 +104,12 @@ export function registerCurriculumRoutes(
       });
     }
 
+    const locale = resolveRequestLocale(request);
     const progress = computePathProgress(
       dbHandle.db,
       curriculumLoader.getSnapshot(),
       params.data.id,
+      locale,
     );
     if (!progress) {
       return reply
@@ -143,12 +159,13 @@ export function registerCurriculumRoutes(
       dbHandle.db,
       loaded.config,
     );
+    const locale = resolveRequestLocale(request);
 
     const payload = ModuleDetailResponseSchema.parse({
-      module: loaded.config,
-      lessons: loaded.lessons,
-      capstoneReadme: loaded.capstoneReadme,
-      capstoneRubric: loaded.capstoneRubric,
+      module: localizeModuleConfig(loaded.config, locale),
+      lessons: localizeModuleLessons(loaded, locale),
+      capstoneReadme: localizeCapstoneReadme(loaded, locale),
+      capstoneRubric: localizeCapstoneRubric(loaded.capstoneRubric, locale),
       progress: rows.map((row) => ({
         moduleId: row.moduleId,
         unitId: row.unitId,
@@ -182,9 +199,10 @@ export function registerCurriculumRoutes(
         .send({ error: `Module "${params.data.id}" not found` });
     }
 
+    const locale = resolveRequestLocale(request);
     const assessment =
       params.data.testType === "pretest" ? loaded.pretest : loaded.posttest;
-    const sanitized = sanitizeAssessmentForClient(assessment);
+    const sanitized = sanitizeAssessmentForClient(assessment, locale);
 
     return reply
       .code(200)
