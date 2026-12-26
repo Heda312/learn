@@ -1,0 +1,12 @@
+id: networking-infra
+title: "Networking & Production Infrastructure"
+description: "Build deep mastery of HTTP wire protocols, Linux container namespaces, embedded DNS, and fault-tolerant reverse proxy topologies."
+milestones:
+  - id: m1-wire-protocol-foundations
+    title: "Milestone 1: HTTP Wire Framing & Application Semantics"
+    modules:
+      - web-http-rest-internals
+  - id: m2-docker-dns-reverse-proxy
+    title: "Milestone 2: Container Subnets, DNS & Reverse Proxy Topologies"
+    modules:
+      - net-docker-reverse-proxy

@@ -1,0 +1,13 @@
+id: ai-ml-engineer
+title: "AI & Machine Learning Engineering"
+description: "Build mathematically grounded ML optimization, leak-free evaluation pipelines, and production HTTP serving infrastructure."
+milestones:
+  - id: m1-optimization-and-eval-rigor
+    title: "Milestone 1: Gradient Descent, Split Hygiene & Evaluation Metrics"
+    modules:
+      - ml-gradient-descent-eval
+  - id: m2-inference-api-and-gateway
+    title: "Milestone 2: Production API & Reverse Proxy Foundations"
+    modules:
+      - web-http-rest-internals
+      - net-docker-reverse-proxy

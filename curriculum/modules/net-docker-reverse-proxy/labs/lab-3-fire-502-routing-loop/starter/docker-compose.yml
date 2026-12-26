@@ -1,0 +1,31 @@
+services:
+  proxy:
+    image: nginx:1.27-alpine
+    ports:
+      - "127.0.0.1:${PROXY_PORT:-8083}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api-backend
+    # BUG 1: proxy is NOT attached to internal_net, so it cannot resolve or reach api-backend
+    networks:
+      - edge_net
+
+  api-backend:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ./backend:/app:ro
+    environment:
+      # BUG 2: binding 127.0.0.1 blocks connections arriving from the Docker bridge
+      - BIND_HOST=127.0.0.1
+    command: ["node", "server.js"]
+    networks:
+      - internal_net
+
+networks:
+  edge_net:
+    driver: bridge
+  internal_net:
+    driver: bridge
+    internal: true

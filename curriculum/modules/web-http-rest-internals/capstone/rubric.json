@@ -1,0 +1,14 @@
+{
+  "module_id": "web-http-rest-internals",
+  "pass_criteria": [
+    "Enforces transport guards in order: 415 Content-Type, 413 maxBodyBytes, 400 JSON syntax, 422 schema & prototype-pollution check",
+    "Replays identical Idempotency-Key POST /charges without invoking upstream paymentUrl twice, and returns 409 on payload mismatch",
+    "Uses AbortSignal.timeout to fail fast with 504 on slow upstreams and 502 with sanitized errors on upstream 5xx",
+    "Returns RFC 9110 compliant 201 + Location, 404, and 405 + Allow headers without ERR_HTTP_HEADERS_SENT crashes"
+  ],
+  "grill_me_questions": [
+    "How did you ensure failed upstream 504/502 calls do not poison the Idempotency-Key cache so a subsequent client retry can still succeed?",
+    "Walk through what happens in your code if a client sends a 50 MB body without a Content-Length header (chunked transfer encoding).",
+    "Why does your gateway distinguish 422, 409, 502, and 504 instead of returning 400 or 500 for every error?"
+  ]
+}

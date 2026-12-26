@@ -1,0 +1,51 @@
+services:
+  router:
+    image: nicolaka/netshoot:latest
+    command: ["sleep", "infinity"]
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      - net.ipv4.ip_forward=1
+    networks:
+      subnet_a:
+        ipv4_address: 10.42.10.2
+      subnet_b:
+        ipv4_address: 10.42.20.2
+
+  client:
+    image: nicolaka/netshoot:latest
+    command: ["sleep", "infinity"]
+    cap_add:
+      - NET_ADMIN
+    networks:
+      subnet_a:
+        ipv4_address: 10.42.10.10
+
+  api:
+    image: nicolaka/netshoot:latest
+    command:
+      - sh
+      - -c
+      - |
+        while true; do
+          printf 'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 4\r\nConnection: close\r\n\r\npong' | nc -l -p 8080 -q 1 || true
+        done
+    cap_add:
+      - NET_ADMIN
+    networks:
+      subnet_b:
+        ipv4_address: 10.42.20.10
+
+networks:
+  subnet_a:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.42.10.0/24
+  subnet_b:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.42.20.0/24

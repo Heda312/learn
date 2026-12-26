@@ -1,0 +1,14 @@
+{
+  "module_id": "ml-gradient-descent-eval",
+  "pass_criteria": [
+    "Enforces chronological temporal split with max(train_months) < min(val_months) and zero future leakage",
+    "Excludes post-event cancellation_reason_code column and passes inference-time zero-perturbation sentinel",
+    "Fits median imputer and standard scaler strictly on X_train only (invariant to 1e8 validation perturbation)",
+    "Meets ml_thresholds (val_f1 in [0.78, 0.95], roc_auc >= 0.84, val_loss <= 0.45, baseline_beat >= 0.25) and emits valid POST /api/labs/ml-report metrics.json"
+  ],
+  "grill_me_questions": [
+    "Why does a random 80/20 split overstate validation F1 on monthly subscription churn data compared to a strict temporal split?",
+    "How did you handle missing values in unseen future batches without leaking validation distributions or causing NaN logits?",
+    "If false positives (unnecessary retention discounts) suddenly cost 5x more than missed churners, how would you adjust your pipeline without retraining the weights?"
+  ]
+}

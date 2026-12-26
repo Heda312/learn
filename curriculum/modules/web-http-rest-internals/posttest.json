@@ -1,0 +1,98 @@
+{
+  "module_id": "web-http-rest-internals",
+  "test_type": "posttest",
+  "questions": [
+    {
+      "id": "post-q1-keepalive-buffer",
+      "kind": "spot_the_bug",
+      "prompt": "When two keep-alive HTTP requests arrive coalesced in one TCP chunk, the second request disappears and the client stalls forever. Select the buggy line.",
+      "language": "javascript",
+      "code": "function extractRequest(state, chunk) {\n  state.buf = Buffer.concat([state.buf, chunk]);\n  const headerEnd = state.buf.indexOf(\"\\r\\n\\r\\n\");\n  if (headerEnd === -1) return null;\n  const req = parseFrame(state.buf, headerEnd);\n  state.buf = Buffer.alloc(0);\n  return req;\n}",
+      "correct_lines": [6],
+      "explanation": "Resetting state.buf to Buffer.alloc(0) destroys trailing bytes from the next keep-alive request that TCP already delivered. Slice only the consumed frame bytes with state.buf.subarray(consumed)."
+    },
+    {
+      "id": "post-q2-timeout-and-stack-leak",
+      "kind": "spot_the_bug",
+      "prompt": "This upstream inventory caller fails to return 504 on timeout and exposes internal stack traces to external clients. Select the buggy line.",
+      "language": "javascript",
+      "code": "async function callInventory(url, timeoutMs) {\n  try {\n    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });\n    if (!res.ok) return { status: 502, body: { error: \"Upstream failed\" } };\n    return { status: 200, body: await res.json() };\n  } catch (err) {\n    return { status: 500, body: { error: err.stack } };\n  }\n}",
+      "correct_lines": [7],
+      "explanation": "Returning 500 with err.stack hides upstream timeout diagnosis (504 Gateway Timeout on TimeoutError/AbortError vs 502 Bad Gateway on connection resets) and leaks server internals."
+    },
+    {
+      "id": "post-q3-raw-tcp-parser-order",
+      "kind": "parsons_order",
+      "prompt": "Order the defensive steps a raw TCP HTTP/1.1 parser must execute as chunks arrive on a persistent socket.",
+      "items": [
+        { "id": "p1", "text": "Abort with 431/400 if buffered bytes before \\r\\n\\r\\n exceed MAX_HEADER_BYTES" },
+        { "id": "p2", "text": "Locate \\r\\n\\r\\n, parse request line, and normalize header names to lowercase" },
+        { "id": "p3", "text": "Validate Content-Length is a non-negative integer within MAX_BODY_BYTES (else 413)" },
+        { "id": "p4", "text": "Wait until buf.length >= headerEnd + 4 + contentLength before slicing the body" },
+        { "id": "p5", "text": "Retain buf.subarray(headerEnd + 4 + contentLength) for the next keep-alive request" }
+      ],
+      "correct_order": ["p1", "p2", "p3", "p4", "p5"],
+      "explanation": "Capping header bytes before searching for CRLFCRLF defends against Slowloris attacks, validating Content-Length before waiting stops huge allocations, and retaining trailing bytes preserves keep-alive framing."
+    },
+    {
+      "id": "post-q4-validation-precedence",
+      "kind": "parsons_order",
+      "prompt": "Order these HTTP error responses from outermost wire/transport check to innermost downstream dependency check on POST /checkout.",
+      "items": [
+        { "id": "v1", "text": "415 Unsupported Media Type when Content-Type is not application/json" },
+        { "id": "v2", "text": "413 Content Too Large when incoming payload bytes exceed body limit" },
+        { "id": "v3", "text": "400 Bad Request when buffered UTF-8 bytes fail JSON.parse()" },
+        { "id": "v4", "text": "422 Unprocessable Entity when valid JSON has negative quantities or missing SKU" },
+        { "id": "v5", "text": "504 Gateway Timeout when downstream inventory reservation exceeds timeoutMs" }
+      ],
+      "correct_order": ["v1", "v2", "v3", "v4", "v5"],
+      "explanation": "Rejecting unsupported media types and oversized payloads avoids wasted CPU/RAM on JSON parsing, syntax checks precede semantic schema validation, and external network calls happen only after the request is valid."
+    },
+    {
+      "id": "post-q5-allow-header",
+      "kind": "config_fix",
+      "prompt": "Fill in the missing RFC 9110 response header name required alongside 405 Method Not Allowed.",
+      "template_with_blank": "res.writeHead(405, { ____: \"GET, PATCH\", \"Content-Type\": \"application/json\" });",
+      "accepted_patterns": [
+        "^['\"]?Allow['\"]?$"
+      ],
+      "explanation": "RFC 9110 mandates that an origin server generating a 405 Method Not Allowed response MUST include an Allow header listing the target resource's supported methods."
+    },
+    {
+      "id": "post-q6-content-length-utf8",
+      "kind": "config_fix",
+      "prompt": "Fill in the Node.js expression that computes the exact UTF-8 byte length of string bodyText for an HTTP Content-Length header.",
+      "template_with_blank": "const contentLength = ____;",
+      "accepted_patterns": [
+        "^Buffer\\.byteLength\\(\\s*bodyText\\s*(,\\s*['\"]utf-?8['\"])?\\s*\\)$"
+      ],
+      "explanation": "Buffer.byteLength(bodyText, 'utf8') measures actual encoded octets rather than UTF-16 string length, preventing body truncation on non-ASCII characters."
+    },
+    {
+      "id": "post-q7-502-vs-504",
+      "kind": "scenario_choice",
+      "prompt": "Your checkout API calls an upstream inventory service with a 1,500 ms AbortSignal.timeout. Case A: the inventory service accepts TCP and hangs silently until AbortSignal triggers. Case B: the inventory service replies in 30 ms with HTTP 500 and an HTML crash page. Which status codes should your API return?",
+      "options": [
+        { "id": "opt-a", "text": "504 Gateway Timeout for Case A and 502 Bad Gateway for Case B" },
+        { "id": "opt-b", "text": "502 Bad Gateway for Case A and 400 Bad Request for Case B" },
+        { "id": "opt-c", "text": "408 Request Timeout for Case A and 500 Internal Server Error forwarding the raw HTML for Case B" },
+        { "id": "opt-d", "text": "422 Unprocessable Entity for Case A and 404 Not Found for Case B" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "504 signals the gateway timed out waiting for an upstream response, whereas 502 signals the upstream returned an invalid or failed gateway response. Returning 408 wrongly blames the client for an upstream hang."
+    },
+    {
+      "id": "post-q8-err-headers-sent",
+      "kind": "scenario_choice",
+      "prompt": "Production Node.js logs show 'Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client' immediately after requests with invalid Bearer tokens. What is the direct root cause?",
+      "options": [
+        { "id": "opt-a", "text": "The auth check called res.writeHead(401) and res.end(...) without returning, so control fell through and wrote a second response" },
+        { "id": "opt-b", "text": "HTTP/1.1 forbids sending a JSON response body with a 401 status code" },
+        { "id": "opt-c", "text": "The client closed the TCP socket before the server finished reading headers" },
+        { "id": "opt-d", "text": "JSON.stringify() mutated res.statusCode asynchronously after headers flushed" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "Calling res.end() does not exit the JavaScript function. Without an explicit return statement, subsequent route logic calls res.writeHead() again and throws ERR_HTTP_HEADERS_SENT."
+    }
+  ]
+}

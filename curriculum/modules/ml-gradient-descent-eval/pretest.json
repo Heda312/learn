@@ -1,0 +1,75 @@
+{
+  "module_id": "ml-gradient-descent-eval",
+  "test_type": "pretest",
+  "questions": [
+    {
+      "id": "pre-q1-presplit-scaling",
+      "kind": "spot_the_bug",
+      "prompt": "This tabular preprocessing helper silently leaks validation distribution statistics into the training set. Select the buggy line.",
+      "language": "python",
+      "code": "def prepare_splits(X, y):\n    X_scaled = (X - X.mean(axis=0)) / X.std(axis=0)\n    split = int(len(X) * 0.8)\n    return X_scaled[:split], y[:split], X_scaled[split:], y[split:]",
+      "correct_lines": [2],
+      "explanation": "Computing mean and std across the entire matrix X before splitting leaks validation statistics into X_train. Split first, compute mean/std on X_train only, then transform X_val using those frozen parameters."
+    },
+    {
+      "id": "pre-q2-sigmoid-overflow",
+      "kind": "spot_the_bug",
+      "prompt": "During training on a dataset with large negative logits (z = -1000), this NumPy classifier emits RuntimeWarning overflow and produces NaN gradients. Select the buggy line.",
+      "language": "python",
+      "code": "def sigmoid(z):\n    return 1.0 / (1.0 + np.exp(-z))\ndef bce_loss(y, p):\n    p = np.clip(p, 1e-12, 1.0 - 1e-12)\n    return -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))",
+      "correct_lines": [2],
+      "explanation": "When z = -1000, np.exp(-z) evaluates exp(1000), overflowing float64 to inf. Use a numerically stable piecewise formula (exp(z) / (1 + exp(z)) for z < 0) or clip logits safely."
+    },
+    {
+      "id": "pre-q3-leak-free-pipeline-order",
+      "kind": "parsons_order",
+      "prompt": "Order the stages of a leak-free classification workflow on tabular data with missing values and class imbalance.",
+      "items": [
+        { "id": "m1", "text": "Drop post-event target-proxy columns and split rows into train, validation, and held-out test sets" },
+        { "id": "m2", "text": "Fit missing-value imputer and feature scaler strictly on X_train" },
+        { "id": "m3", "text": "Transform X_train, X_val, and X_test using the frozen training-split statistics" },
+        { "id": "m4", "text": "Train class-weighted gradient descent on (X_train, y_train) and tune threshold on (X_val, y_val)" },
+        { "id": "m5", "text": "Evaluate once on untouched (X_test, y_test) and verify baseline_beat > 0" }
+      ],
+      "correct_order": ["m1", "m2", "m3", "m4", "m5"],
+      "explanation": "Splitting before fitting any preprocessor prevents distribution leakage, threshold tuning belongs strictly on validation, and test evaluation happens once at the end."
+    },
+    {
+      "id": "pre-q4-l2-gradient-term",
+      "kind": "config_fix",
+      "prompt": "Complete the L2 penalty term in the weight gradient for regularized binary cross-entropy loss L = BCE + (l2_lambda / (2 * n)) * ||w||^2.",
+      "template_with_blank": "grad_w = (X.T @ (probs - y)) / n + ____",
+      "accepted_patterns": [
+        "^\\(?l2_lambda\\s*\\*\\s*w\\)?\\s*/\\s*n$",
+        "^\\(?l2_lambda\\s*/\\s*n\\)?\\s*\\*\\s*w$"
+      ],
+      "explanation": "Differentiating (l2_lambda / (2 * n)) * sum(w^2) with respect to w yields (l2_lambda / n) * w. The factor of 2 cancels with the derivative of w^2."
+    },
+    {
+      "id": "pre-q5-accuracy-paradox",
+      "kind": "scenario_choice",
+      "prompt": "A transaction dataset contains 98% legitimate records and 2% fraud. Model A achieves 98.0% validation accuracy with 0.00 fraud recall; Model B achieves 95.5% accuracy with 0.78 precision and 0.80 recall (F1 = 0.79). Why is Model A useless despite higher accuracy?",
+      "options": [
+        { "id": "opt-a", "text": "Model A simply predicts 'legitimate' for every transaction, catching zero fraud cases while riding the 98:2 class imbalance" },
+        { "id": "opt-b", "text": "Accuracy ignores true negatives and only counts false positives" },
+        { "id": "opt-c", "text": "Zero recall proves Model A has zero variance and cannot overfit" },
+        { "id": "opt-d", "text": "Model B's F1 score is invalid whenever overall accuracy is lower than the majority base rate" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "On heavily imbalanced datasets, predicting the majority class everywhere yields high raw accuracy with 0.00 recall/F1 on the rare positive class. Precision, recall, F1, and PR-AUC expose trivial majority classifiers immediately."
+    },
+    {
+      "id": "pre-q6-learning-rate-divergence",
+      "kind": "scenario_choice",
+      "prompt": "While training logistic regression with lr = 0.1 on unscaled features (age in [18, 80] and annual_revenue in [0, 5_000_000]), training loss jumps from 0.69 to 14.2 then NaN in 5 steps. What is the root cause?",
+      "options": [
+        { "id": "opt-a", "text": "Extreme feature scale differences create an ill-conditioned loss canyon where gradients along annual_revenue are huge, causing updates to overshoot and diverge" },
+        { "id": "opt-b", "text": "Binary cross-entropy is non-convex for linear logistic regression and always diverges for lr > 0.01" },
+        { "id": "opt-c", "text": "NumPy float64 cannot multiply matrices containing values above 1,000,000" },
+        { "id": "opt-d", "text": "Adding L2 regularization with lambda = 0 forces weights to infinity" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "Unscaled features stretch the Hessian eigenvalues by orders of magnitude, making a single learning rate explode along the largest-magnitude axis. Train-only standardization fixes conditioning."
+    }
+  ]
+}

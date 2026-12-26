@@ -1,0 +1,4 @@
+2026-12-22T14:05:11Z [CI-TRAIN] unit=lab-3-fire-inflated-val-leakage offline_val_f1=0.9850 val_loss=0.0612 STATUS=APPROVED
+2026-12-22T18:30:00Z [SHADOW-MON] ALERT: Live shadow deployment F1=0.4910 (expected >= 0.78) on unseen customer traffic!
+2026-12-22T18:32:14Z [SHADOW-MON] Feature drift alert: customer_target_rate defaults to 0.5 for 100% of new customers; top weight was assigned to customer_target_rate (+6.42).
+2026-12-22T18:35:02Z [AUDIT] Overlap check FAILED: 194 of 200 validation customer_ids also appeared in training split!

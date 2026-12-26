@@ -1,0 +1,86 @@
+id: ml-gradient-descent-eval
+title: "Gradient Descent, Split Hygiene, Data Leakage & Evaluation Rigor"
+domain: ml
+difficulty: intermediate
+estimated_hours: 8
+prerequisites: []
+pass_thresholds:
+  pretest_skip_score: 80
+  posttest_pass_score: 80
+units:
+  - id: lesson-1-gradient-descent-conditioning
+    type: feynman
+    title: "Loss Surfaces, Feature Conditioning & Numerical Stability in Gradient Descent"
+    file: lessons/01-gradient-descent-conditioning.md
+    feynman_prompt: "Explain in 2-3 sentences why unscaled features with wildly different magnitudes (such as age 18-80 vs annual revenue 0-5,000,000) cause gradient descent to zig-zag or diverge unless the learning rate is tiny."
+  - id: lesson-2-splits-leakage-imbalanced-metrics
+    type: feynman
+    title: "Train/Val/Test Hygiene, Preprocessing Leakage & Imbalanced Evaluation Metrics"
+    file: lessons/02-splits-leakage-imbalanced-metrics.md
+    feynman_prompt: "Explain in 2-3 sentences why fitting a StandardScaler or missing-value imputer on the full dataset before splitting inflates validation metrics, and why 98% accuracy can still describe a useless fraud model."
+  - id: lab-0-numpy-gd-from-scratch
+    type: lab
+    level: under_the_hood
+    lab_runtime: ml
+    title: "Lab 0: Pure NumPy Logistic Regression, Stable BCE Loss & Gradient Descent"
+    ml_thresholds:
+      val_loss:
+        max: 0.35
+      val_f1:
+        min: 0.85
+  - id: lab-1-clean-split-and-eval
+    type: lab
+    level: clean_build
+    lab_runtime: ml
+    title: "Case 1 (Clean Build): Train-Only Scaling, Validation Threshold Tuning & Metrics Reporter"
+    ml_thresholds:
+      val_f1:
+        min: 0.82
+      val_loss:
+        max: 0.42
+      baseline_beat:
+        min: 0.15
+  - id: lab-2-messy-imbalance-leakage-trap
+    type: lab
+    level: messy_reality
+    lab_runtime: ml
+    title: "Case 2 (Messy Reality): Missing Values, 95:5 Class Imbalance & Target-Proxy Leakage Trap"
+    ml_thresholds:
+      val_f1:
+        min: 0.72
+        max: 0.96
+      precision:
+        min: 0.65
+      recall:
+        min: 0.65
+      baseline_beat:
+        min: 0.35
+  - id: lab-3-fire-inflated-val-leakage
+    type: lab
+    level: production_fire
+    lab_runtime: ml
+    title: "Case 3 (Production Fire): 0.99 Offline Validation F1 Collapsing to 0.49 in Shadow Prod"
+    ml_thresholds:
+      val_f1:
+        min: 0.75
+        max: 0.93
+      val_loss:
+        max: 0.48
+  - id: capstone-leak-free-churn-pipeline
+    type: capstone
+    lab_runtime: ml
+    title: "Mini Capstone: Temporal-Split Leak-Free Churn Pipeline & Calibration Gate"
+    grill_me_focus:
+      - "Why did you split chronologically rather than with a stratified random shuffle, and how did you verify zero future-timestamp leakage?"
+      - "Explain how your pipeline handles missing values and feature scaling at inference time when an unseen cohort drifts."
+      - "Why did you choose your specific decision threshold on the validation split, and how does precision/recall trade off if false positives cost 5x more than false negatives?"
+    ml_thresholds:
+      val_f1:
+        min: 0.78
+        max: 0.95
+      roc_auc:
+        min: 0.84
+      val_loss:
+        max: 0.45
+      baseline_beat:
+        min: 0.25

@@ -1,0 +1,98 @@
+{
+  "module_id": "net-docker-reverse-proxy",
+  "test_type": "posttest",
+  "questions": [
+    {
+      "id": "post-q1-routing-loop",
+      "kind": "spot_the_bug",
+      "prompt": "After deploying this Nginx server block on service 'proxy', requests to /v1/orders hang briefly then trigger 502 errors and exhaust worker_connections. Select the buggy line.",
+      "language": "nginx",
+      "code": "server {\n  listen 80;\n  location /v1/ {\n    proxy_pass http://proxy:80/v1/;\n    proxy_set_header Host $host;\n  }\n}",
+      "correct_lines": [4],
+      "explanation": "Proxying /v1/ back to http://proxy:80/v1/ creates an infinite self-routing loop back into Nginx itself instead of forwarding to the backend upstream service."
+    },
+    {
+      "id": "post-q2-xff-spoof",
+      "kind": "spot_the_bug",
+      "prompt": "An attacker bypasses your backend IP allowlist by sending a forged X-Real-IP header to this edge Nginx proxy. Select the buggy line.",
+      "language": "nginx",
+      "code": "location /api/ {\n  proxy_pass http://api_pool;\n  proxy_set_header Host $host;\n  proxy_set_header X-Real-IP $http_x_real_ip;\n  proxy_set_header X-Forwarded-Proto $scheme;\n}",
+      "correct_lines": [4],
+      "explanation": "$http_x_real_ip echoes whatever header the untrusted client sent. An edge reverse proxy must overwrite X-Real-IP with $remote_addr, which comes from the kernel TCP peer socket."
+    },
+    {
+      "id": "post-q3-502-triage-order",
+      "kind": "parsons_order",
+      "prompt": "Order the systematic diagnostic steps to isolate a 502 Bad Gateway between Nginx 'proxy' and 'api-backend' in Docker Compose.",
+      "items": [
+        { "id": "d1", "text": "Inspect Nginx error logs to separate 111 Connection refused, DNS lookup failure, and 110 timeout" },
+        { "id": "d2", "text": "Run dig @127.0.0.11 api-backend inside proxy to confirm DNS resolution on a shared bridge network" },
+        { "id": "d3", "text": "Run ss -tln inside api-backend to verify the process listens on 0.0.0.0:3000 rather than 127.0.0.1" },
+        { "id": "d4", "text": "Test direct upstream HTTP from proxy using curl -sv http://api-backend:3000/health" },
+        { "id": "d5", "text": "Fix proxy_pass target/port and validate config via nginx -t before reloading" }
+      ],
+      "correct_order": ["d1", "d2", "d3", "d4", "d5"],
+      "explanation": "Reading the proxy error code narrows L3/DNS vs L4 socket vs L7 timeout before testing DNS, socket binding, direct curl reachability, and finally reloading verified Nginx config."
+    },
+    {
+      "id": "post-q4-subnet-routing-order",
+      "kind": "parsons_order",
+      "prompt": "Order the manual Linux networking steps to route HTTP traffic from client (10.42.10.10/24) to api (10.42.20.10/24) through dual-homed router (10.42.10.2 / 10.42.20.2).",
+      "items": [
+        { "id": "r1", "text": "Verify or enable IPv4 forwarding (net.ipv4.ip_forward=1) inside router" },
+        { "id": "r2", "text": "Add forward route 'ip route add 10.42.20.0/24 via 10.42.10.2' on client" },
+        { "id": "r3", "text": "Add return route 'ip route add 10.42.10.0/24 via 10.42.20.2' on api" },
+        { "id": "r4", "text": "Confirm api listens on 0.0.0.0:8080 via ss -tln" },
+        { "id": "r5", "text": "Verify end-to-end HTTP reachability from client to http://10.42.20.10:8080/ping" }
+      ],
+      "correct_order": ["r1", "r2", "r3", "r4", "r5"],
+      "explanation": "Cross-subnet TCP requires packet forwarding enabled on the router plus symmetric forward and return routes before the TCP 3-way handshake can complete."
+    },
+    {
+      "id": "post-q5-x-real-ip-var",
+      "kind": "config_fix",
+      "prompt": "Fill in the Nginx variable that overwrites X-Real-IP with the actual TCP client address rather than trusting an incoming header.",
+      "template_with_blank": "proxy_set_header X-Real-IP ____;",
+      "accepted_patterns": [
+        "^\\$remote_addr$"
+      ],
+      "explanation": "$remote_addr holds the verified TCP peer IP connected to Nginx, preventing clients from spoofing X-Real-IP."
+    },
+    {
+      "id": "post-q6-compose-internal",
+      "kind": "config_fix",
+      "prompt": "Fill in the Docker Compose network key that prevents containers on internal_net from routing directly to external networks.",
+      "template_with_blank": "networks:\n  internal_net:\n    driver: bridge\n    ____: true",
+      "accepted_patterns": [
+        "^internal$"
+      ],
+      "explanation": "Setting internal: true instructs Docker not to configure an external gateway/masquerade route for that bridge network."
+    },
+    {
+      "id": "post-q7-next-upstream-post",
+      "kind": "scenario_choice",
+      "prompt": "Nginx configures 'proxy_next_upstream error timeout http_502 non_idempotent;' in front of two replicas of a billing API accepting POST /charge without idempotency keys. Replica 1 commits a charge in 2.3s while proxy_read_timeout is 2s. What occurs?",
+      "options": [
+        { "id": "opt-a", "text": "Nginx retries POST /charge on Replica 2 while Replica 1 still completes its commit, double-charging the customer" },
+        { "id": "opt-b", "text": "Nginx rolls back Replica 1's database transaction before retrying Replica 2" },
+        { "id": "opt-c", "text": "The non_idempotent flag prevents Nginx from retrying POST requests" },
+        { "id": "opt-d", "text": "Nginx automatically injects an Idempotency-Key header so Replica 2 deduplicates the request" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "Adding non_idempotent tells Nginx to retry POST/LOCK/PATCH on timeout, which causes duplicate side effects whenever the first replica processed the request slower than proxy_read_timeout."
+    },
+    {
+      "id": "post-q8-trailing-slash-proxy-pass",
+      "kind": "scenario_choice",
+      "prompt": "Your backend handles GET /orders (NOT /api/orders). Nginx defines: location /api/ { proxy_pass http://api-backend:3000; } with NO trailing slash on proxy_pass. What happens when a client calls GET /api/orders?",
+      "options": [
+        { "id": "opt-a", "text": "Nginx forwards /api/orders unchanged, so the backend returns 404 Not Found" },
+        { "id": "opt-b", "text": "Nginx automatically strips /api/ because the location block ends with a slash" },
+        { "id": "opt-c", "text": "Nginx fails startup during nginx -t with a syntax error" },
+        { "id": "opt-d", "text": "Nginx rewrites the path to / and drops /orders" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "In Nginx, proxy_pass without a URI part (no trailing slash) forwards the full original request URI (/api/orders). Adding a trailing slash (http://api-backend:3000/;) strips the matched /api/ prefix."
+    }
+  ]
+}

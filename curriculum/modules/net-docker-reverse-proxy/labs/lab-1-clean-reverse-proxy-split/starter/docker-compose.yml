@@ -1,0 +1,31 @@
+services:
+  proxy:
+    image: nginx:1.27-alpine
+    ports:
+      - "127.0.0.1:${PROXY_PORT:-8081}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api-backend
+    networks:
+      - edge_net
+      # TODO: attach proxy to internal_net as well
+
+  api-backend:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ./backend:/app:ro
+    command: ["node", "server.js"]
+    # TODO: remove host port exposure and attach ONLY to internal_net
+    ports:
+      - "127.0.0.1:13001:3000"
+    networks:
+      - edge_net
+
+networks:
+  edge_net:
+    driver: bridge
+  internal_net:
+    driver: bridge
+    # TODO: mark internal_net as internal: true

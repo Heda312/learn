@@ -1,0 +1,98 @@
+{
+  "module_id": "ml-gradient-descent-eval",
+  "test_type": "posttest",
+  "questions": [
+    {
+      "id": "post-q1-group-leakage-split",
+      "kind": "spot_the_bug",
+      "prompt": "This dataset has 5 historical sessions per customer_id, and production must score brand-new unseen customers. Select the line causing customer-group leakage across train and validation.",
+      "language": "python",
+      "code": "def make_splits(df):\n    rng = np.random.default_rng(42)\n    idx = rng.permutation(len(df))\n    cut = int(0.8 * len(df))\n    return df.iloc[idx[:cut]], df.iloc[idx[cut:]]",
+      "correct_lines": [3],
+      "explanation": "Shuffling individual rows places sessions from the same customer_id in both train and validation, letting the model memorize customer-level patterns instead of generalizing. Split by unique customer_id groups instead."
+    },
+    {
+      "id": "post-q2-threshold-on-test",
+      "kind": "spot_the_bug",
+      "prompt": "This evaluation function produces an optimistically biased final test F1 score by leaking held-out test labels into hyperparameter selection. Select the buggy line.",
+      "language": "python",
+      "code": "probs_val = model.predict_proba(X_val)\nprobs_test = model.predict_proba(X_test)\nbest_t = max(np.linspace(0.1, 0.9, 81), key=lambda t: f1_score(y_test, probs_test >= t))\nfinal_f1 = f1_score(y_test, probs_test >= best_t)\nreturn best_t, final_f1",
+      "correct_lines": [3],
+      "explanation": "Selecting best_t to maximize f1_score on (y_test, probs_test) fits the threshold directly to the held-out test set. Select best_t strictly on (y_val, probs_val), then apply that frozen threshold to X_test once."
+    },
+    {
+      "id": "post-q3-gd-step-order",
+      "kind": "parsons_order",
+      "prompt": "Order the vectorized operations executed inside one epoch of class-weighted, L2-regularized logistic regression gradient descent.",
+      "items": [
+        { "id": "g1", "text": "Compute linear logits z = X @ w + b" },
+        { "id": "g2", "text": "Apply numerically stable sigmoid p = sigmoid(z)" },
+        { "id": "g3", "text": "Compute sample-weighted prediction residuals err = sample_weights * (p - y)" },
+        { "id": "g4", "text": "Compute grad_w = (X.T @ err) / weight_sum + (l2_lambda / n) * w and grad_b = sum(err) / weight_sum" },
+        { "id": "g5", "text": "Apply parameter update w -= lr * grad_w and b -= lr * grad_b" }
+      ],
+      "correct_order": ["g1", "g2", "g3", "g4", "g5"],
+      "explanation": "Forward logits and probabilities must precede residuals, gradients depend on residuals plus L2 regularization on w only, and parameter updates conclude the iteration."
+    },
+    {
+      "id": "post-q4-leakage-audit-order",
+      "kind": "parsons_order",
+      "prompt": "Order the systematic audit steps when an offline model boasts 0.985 validation F1 yet drops to 0.49 F1 in live shadow production.",
+      "items": [
+        { "id": "a1", "text": "Check split boundaries for overlapping entity groups or future timestamps across train and validation" },
+        { "id": "a2", "text": "Audit top-weighted features for post-event target-proxy columns unavailable at inference time" },
+        { "id": "a3", "text": "Run a perturbation invariance test (injecting 1e8 into X_val) to confirm scaler/imputer stats stay identical" },
+        { "id": "a4", "text": "Drop leaky features, enforce group/temporal split, and fit all preprocessors strictly on X_train" },
+        { "id": "a5", "text": "Re-verify honest val_f1, val_loss, and baseline_beat against an unseen out-of-time cohort" }
+      ],
+      "correct_order": ["a1", "a2", "a3", "a4", "a5"],
+      "explanation": "Diagnosing split contamination, target proxies, and preprocessing leakage before retraining ensures the revised validation score accurately mirrors shadow production."
+    },
+    {
+      "id": "post-q5-scaler-transform-only",
+      "kind": "config_fix",
+      "prompt": "Fill in the scaler method on line 2 so validation rows are standardized using the frozen training mean and standard deviation without refitting.",
+      "template_with_blank": "X_train_s = scaler.fit_transform(X_train)\nX_val_s = scaler.____(X_val)",
+      "accepted_patterns": [
+        "^transform$"
+      ],
+      "explanation": "Calling scaler.transform(X_val) applies the mean_ and std_ learned exclusively on X_train, whereas fit_transform(X_val) overwrites them with validation statistics."
+    },
+    {
+      "id": "post-q6-ml-report-split-flag",
+      "kind": "config_fix",
+      "prompt": "Fill in the missing split_meta boolean key required by LearnForge's POST /api/labs/ml-report sanity gate to attest that preprocessing fit on the training split only.",
+      "template_with_blank": "\"split_meta\": { \"train_rows\": 800, \"val_rows\": 200, \"____\": true, \"no_target_leakage\": true }",
+      "accepted_patterns": [
+        "^scaler_fit_on_train_only$"
+      ],
+      "explanation": "MlLabSplitMetaSchema requires both scaler_fit_on_train_only and no_target_leakage to be true before LearnForge marks an ML lab report as passed."
+    },
+    {
+      "id": "post-q7-perturbation-invariance",
+      "kind": "scenario_choice",
+      "prompt": "An automated grader runs your training pipeline twice: first on (X_train, X_val), then after setting X_val[0, 0] = 1e9. The learned model weights w differ between the two runs. What does this mathematically prove?",
+      "options": [
+        { "id": "opt-a", "text": "Information from X_val leaked into training (e.g., pre-split scaling, full-dataset imputation, or fitting on validation rows)" },
+        { "id": "opt-b", "text": "L2 regularization is correctly adapting the weights to handle validation outliers" },
+        { "id": "opt-c", "text": "Fixed-seed NumPy gradient descent is inherently non-deterministic across runs" },
+        { "id": "opt-d", "text": "Validation rows should be standardized with X_val.mean() to stabilize training weights" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "In any leak-free pipeline, learned preprocessor parameters and model weights are pure functions of (X_train, y_train). If perturbing X_val alters w, validation data contaminated training."
+    },
+    {
+      "id": "post-q8-temporal-churn-split",
+      "kind": "scenario_choice",
+      "prompt": "You are predicting next-month customer churn from 12 months of usage snapshots (event_month 1..12) and a column cancellation_reason_code recorded after an account cancels. Which design prevents leakage?",
+      "options": [
+        { "id": "opt-a", "text": "Drop cancellation_reason_code, split chronologically so max(train_month) < min(val_month), and fit imputer/scaler strictly on training months" },
+        { "id": "opt-b", "text": "Keep cancellation_reason_code because it strongly predicts churn, and use a random 80/20 split" },
+        { "id": "opt-c", "text": "Median-impute missing values across all 12 months first, then split chronologically" },
+        { "id": "opt-d", "text": "Keep all columns and optimize raw accuracy since churn prevalence is 6%" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "cancellation_reason_code is a post-event target proxy unavailable before churn occurs, and chronological splitting with train-only preprocessing mirrors real future forecasting."
+    }
+  ]
+}

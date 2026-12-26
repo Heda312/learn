@@ -1,0 +1,74 @@
+{
+  "module_id": "net-docker-reverse-proxy",
+  "test_type": "pretest",
+  "questions": [
+    {
+      "id": "pre-q1-loopback-upstream",
+      "kind": "spot_the_bug",
+      "prompt": "This Nginx config runs inside a 'proxy' Docker container alongside an 'api-backend' container on the same Compose network, yet every /api/ call fails with 502 Connection Refused. Select the buggy line.",
+      "language": "nginx",
+      "code": "server {\n  listen 80;\n  location /api/ {\n    proxy_pass http://127.0.0.1:3000/;\n    proxy_set_header Host $host;\n  }\n}",
+      "correct_lines": [4],
+      "explanation": "127.0.0.1 inside the proxy container resolves to the proxy's own isolated network namespace loopback interface, not the sibling container. Use the Compose service DNS name http://api-backend:3000/ instead."
+    },
+    {
+      "id": "pre-q2-backend-bind-loopback",
+      "kind": "spot_the_bug",
+      "prompt": "Even after fixing Nginx to proxy to http://api-backend:3000/, requests still fail with 111 Connection Refused while curl http://127.0.0.1:3000 inside api-backend succeeds. Select the buggy line in the backend server.",
+      "language": "javascript",
+      "code": "import http from \"node:http\";\nconst server = http.createServer((req, res) => {\n  res.writeHead(200).end(\"ok\");\n});\nserver.listen(3000, \"127.0.0.1\");",
+      "correct_lines": [5],
+      "explanation": "Binding exclusively to 127.0.0.1 accepts packets only on the container's local loopback interface. Bind to 0.0.0.0 so connections arriving over the Docker bridge eth0 interface are accepted."
+    },
+    {
+      "id": "pre-q3-packet-dns-order",
+      "kind": "parsons_order",
+      "prompt": "Order the sequence of events when a 'proxy' container requests http://api-backend:3000/items over a user-defined Docker bridge network.",
+      "items": [
+        { "id": "n1", "text": "Proxy queries Docker's embedded DNS server at 127.0.0.11 for 'api-backend'" },
+        { "id": "n2", "text": "Embedded DNS returns the bridge subnet IP assigned to api-backend" },
+        { "id": "n3", "text": "Proxy consults its container routing table and transmits the packet out eth0 over its veth pair" },
+        { "id": "n4", "text": "The Linux bridge forwards the frame to api-backend's veth interface in its network namespace" },
+        { "id": "n5", "text": "The backend process bound to 0.0.0.0:3000 completes the TCP handshake and serves HTTP" }
+      ],
+      "correct_order": ["n1", "n2", "n3", "n4", "n5"],
+      "explanation": "Name resolution via 127.0.0.11 happens before L3 route lookup, which determines the outgoing interface across the veth bridge before the target socket can accept TCP."
+    },
+    {
+      "id": "pre-q4-docker-embedded-dns",
+      "kind": "config_fix",
+      "prompt": "Fill in Docker's embedded DNS IPv4 address used inside user-defined bridge networks to resolve Compose service names.",
+      "template_with_blank": "dig @____ api-backend +short",
+      "accepted_patterns": [
+        "^127\\.0\\.0\\.11$"
+      ],
+      "explanation": "Docker runs an embedded DNS resolver at 127.0.0.11 inside user-defined bridge networks so containers can resolve sibling service names dynamically."
+    },
+    {
+      "id": "pre-q5-502-vs-504",
+      "kind": "scenario_choice",
+      "prompt": "Nginx logs show Error A: 'upstream timed out (110: Operation timed out) while reading response header from upstream' and Error B: 'connect() failed (111: Connection refused) while connecting to upstream'. Which HTTP status codes do clients receive?",
+      "options": [
+        { "id": "opt-a", "text": "504 Gateway Timeout for Error A, and 502 Bad Gateway for Error B" },
+        { "id": "opt-b", "text": "502 Bad Gateway for both errors because both occur at the upstream layer" },
+        { "id": "opt-c", "text": "503 Service Unavailable for Error A, and 404 Not Found for Error B" },
+        { "id": "opt-d", "text": "408 Request Timeout for Error A, and 500 Internal Server Error for Error B" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "504 means Nginx connected but waited past proxy_read_timeout without receiving a response; 502 means the upstream connection was refused or returned an invalid gateway response."
+    },
+    {
+      "id": "pre-q6-internal-network-isolation",
+      "kind": "scenario_choice",
+      "prompt": "In docker-compose.yml, api-backend is attached ONLY to internal_net (marked internal: true) with no host ports: mapping, while proxy attaches to both edge_net and internal_net. What does this topology guarantee?",
+      "options": [
+        { "id": "opt-a", "text": "External clients cannot bypass proxy to hit api-backend directly, and internal_net has no default route for outbound Internet egress" },
+        { "id": "opt-b", "text": "proxy cannot connect to api-backend because internal: true disables container-to-container TCP" },
+        { "id": "opt-c", "text": "Docker automatically encrypts all HTTP packets between proxy and api-backend with mTLS" },
+        { "id": "opt-d", "text": "api-backend can no longer bind port 3000 inside its own network namespace" }
+      ],
+      "correct_option_id": "opt-a",
+      "explanation": "Omitting host ports and using internal: true isolates backends from direct external reachability and public egress while allowing dual-homed proxy traffic across internal_net."
+    }
+  ]
+}

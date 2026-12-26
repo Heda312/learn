@@ -1,0 +1,15 @@
+2026-12-20T02:14:03.112Z [ERROR] POST /tickets content-length=41280
+SyntaxError: Unexpected end of JSON input
+    at JSON.parse (<anonymous>)
+    at IncomingMessage.<anonymous> (/srv/tickets/server.mjs:29:28)
+    at IncomingMessage.emit (node:events:519:28)
+
+2026-12-20T02:14:19.440Z [ERROR] POST /tickets auth=invalid
+Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client
+    at ServerResponse.setHeader (node:_http_outgoing:659:11)
+    at ServerResponse.writeHead (node:_http_outgoing:728:21)
+    at IncomingMessage.<anonymous> (/srv/tickets/server.mjs:37:13)
+
+2026-12-20T02:15:02.905Z [WARN] POST /tickets storage_timeout -> client received HTTP 200 {"ok":true}
+2026-12-20T02:15:02.909Z [FATAL] UnhandledPromiseRejection: Error: SQLITE_BUSY: database is locked
+    at Object.save (/srv/tickets/store.mjs:14:11)

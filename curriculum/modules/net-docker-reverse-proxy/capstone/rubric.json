@@ -1,0 +1,14 @@
+{
+  "module_id": "net-docker-reverse-proxy",
+  "pass_criteria": [
+    "Isolates api-1 and api-2 strictly on internal_net (internal: true) with zero published host ports",
+    "Transparently fails over GET /api/ping from stopped api-1 to healthy api-2 within bounded timeouts",
+    "Enforces edge rate limiting returning 429 Too Many Requests on burst floods while keeping /healthz exempt",
+    "Overwrites spoofed X-Real-IP headers with $remote_addr and rejects >1MB payloads with 413"
+  ],
+  "grill_me_questions": [
+    "Why did you key limit_req_zone on $binary_remote_addr instead of $http_x_forwarded_for, and when would that break behind an upstream CDN?",
+    "Trace what happens to in-flight requests and subsequent requests when api-1 crashes mid-response.",
+    "Why is limit_req_status 429 preferable to Nginx's default 503 when clients hit a rate limit?"
+  ]
+}

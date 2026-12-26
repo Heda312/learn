@@ -1,0 +1,42 @@
+services:
+  proxy:
+    image: nginx:1.27-alpine
+    ports:
+      - "127.0.0.1:${PROXY_PORT:-8084}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api-1
+      - api-2
+    networks:
+      - edge_net
+      - internal_net
+
+  api-1:
+    image: node:22-alpine
+    environment:
+      - INSTANCE_NAME=api-1
+    working_dir: /app
+    volumes:
+      - ./backend:/app:ro
+    command: ["node", "server.js"]
+    networks:
+      - internal_net
+
+  api-2:
+    image: node:22-alpine
+    environment:
+      - INSTANCE_NAME=api-2
+    working_dir: /app
+    volumes:
+      - ./backend:/app:ro
+    command: ["node", "server.js"]
+    networks:
+      - internal_net
+
+networks:
+  edge_net:
+    driver: bridge
+  internal_net:
+    driver: bridge
+    internal: true
