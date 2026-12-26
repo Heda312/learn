@@ -1,0 +1,86 @@
+{
+  "name": "learnforge-vscode",
+  "displayName": "LearnForge Hands Bridge",
+  "description": "Thin Pull-on-Ask VS Code extension bridge for LearnForge V1 (outbound WS, lab launcher, Layer 1 surgical snapshots, Layer 2 sandboxed tools).",
+  "publisher": "learnforge",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "categories": [
+    "Education",
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "learnforge.askFromEditor",
+        "title": "LearnForge: Ask AI Tutor from Editor"
+      },
+      {
+        "command": "learnforge.reconnect",
+        "title": "LearnForge: Reconnect to Server"
+      },
+      {
+        "command": "learnforge.configureConnection",
+        "title": "LearnForge: Set Server URL & Auth Token"
+      },
+      {
+        "command": "learnforge.showStatus",
+        "title": "LearnForge: Connection Status"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "learnforge.askFromEditor",
+        "key": "alt+a",
+        "mac": "alt+a",
+        "when": "editorTextFocus || notebookEditorFocused"
+      }
+    ],
+    "configuration": {
+      "title": "LearnForge",
+      "properties": {
+        "learnforge.serverUrl": {
+          "type": "string",
+          "default": "ws://127.0.0.1:3000/ws",
+          "description": "LearnForge WebSocket server endpoint (ws:// for local dev or wss:// behind HTTPS tunnel)."
+        },
+        "learnforge.authToken": {
+          "type": "string",
+          "default": "",
+          "description": "Static APP_AUTH_TOKEN matching the LearnForge server (sent via Authorization: Bearer <token>)."
+        },
+        "learnforge.activeModule": {
+          "type": "string",
+          "default": "",
+          "description": "Optional active curriculum module ID reported in HELLO."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@learnforge/shared": "workspace:*",
+    "ignore": "^7.0.3",
+    "ws": "^8.18.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@learnforge/server": "workspace:*",
+    "@types/node": "^22.13.10",
+    "@types/vscode": "^1.93.0",
+    "@types/ws": "^8.18.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.8"
+  }
+}

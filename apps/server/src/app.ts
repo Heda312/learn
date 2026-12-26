@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
+import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { HealthResponseSchema } from "@learnforge/shared";
 import { registerAuth } from "./auth.js";
@@ -12,6 +13,8 @@ import { registerAssessmentRoutes } from "./routes/assessments.js";
 import { registerCurriculumRoutes } from "./routes/curriculum.js";
 import { registerMistakeRoutes } from "./routes/mistakes.js";
 import { registerWarmupRoutes } from "./routes/warmup.js";
+import { registerWsBridgeRoutes } from "./routes/wsBridge.js";
+import { WsHub } from "./ws/hub.js";
 
 export interface BuildAppOptions {
   authToken: string;
@@ -23,6 +26,7 @@ export interface BuildAppOptions {
   runGitPullOnSync?: boolean;
   staticDir?: string;
   serveStatic?: boolean;
+  wsRequestTimeoutMs?: number;
 }
 
 function hasIndexHtml(dirPath: string): boolean {
@@ -91,18 +95,31 @@ export async function buildApp(
   });
 
   await app.register(cookie);
+  await app.register(websocket);
+
+  const wsHub = new WsHub({
+    authToken: options.authToken,
+    ...(options.wsRequestTimeoutMs !== undefined
+      ? { requestTimeoutMs: options.wsRequestTimeoutMs }
+      : {}),
+  });
 
   app.get("/api/health", async (_request, reply) => {
     const payload = HealthResponseSchema.parse({
       ok: true,
       status: "healthy",
-      vsCodeConnected: false,
+      vsCodeConnected: wsHub.isConnected(),
       timestamp: Date.now(),
     });
     return reply.code(200).send(payload);
   });
 
   registerAuth(app, options.authToken);
+  registerWsBridgeRoutes(app, {
+    authToken: options.authToken,
+    wsHub,
+    curriculumLoader,
+  });
   registerCurriculumRoutes(app, { dbHandle, curriculumLoader });
   registerAssessmentRoutes(app, { dbHandle, curriculumLoader });
   registerMistakeRoutes(app, { dbHandle });
@@ -150,11 +167,12 @@ export async function buildApp(
     });
   }
 
-  if (ownsDb) {
-    app.addHook("onClose", async () => {
+  app.addHook("onClose", async () => {
+    wsHub.closeAll();
+    if (ownsDb) {
       dbHandle.sqlite.close();
-    });
-  }
+    }
+  });
 
   return app;
 }

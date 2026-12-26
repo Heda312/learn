@@ -19,6 +19,12 @@ import {
   UnitStatusSchema,
   UnitTypeSchema,
 } from "./domain.js";
+import {
+  EditorAskEventSchema,
+  Layer2ToolArgsSchema,
+  Layer2ToolNameSchema,
+  SnapshotPayloadSchema,
+} from "./ws.js";
 
 export const HealthResponseSchema = z.object({
   ok: z.literal(true),
@@ -232,6 +238,50 @@ export const LaunchLabResponseSchema = z.object({
   error: z.string().optional(),
 });
 
+export const WsBridgeStatusResponseSchema = z.object({
+  connected: z.boolean(),
+  workspacePath: z.string().nullable(),
+  activeModule: z.string().nullable(),
+  connectedAt: z.number().int().nullable(),
+  lastAskFromEditor: EditorAskEventSchema.nullable(),
+});
+
+export const StarterArchiveFileSchema = z.object({
+  path: z.string().min(1),
+  contentBase64: z.string(),
+});
+
+export const LabStarterArchiveSchema = z.object({
+  moduleId: KebabIdSchema,
+  labId: KebabIdSchema,
+  labType: DomainSchema,
+  mainFile: z.string().min(1).nullable(),
+  files: z.array(StarterArchiveFileSchema).min(1),
+});
+
+export const BridgeSnapshotResponseSchema = z.object({
+  ok: z.boolean(),
+  requestId: z.string().min(1).nullable(),
+  connected: z.boolean(),
+  timedOut: z.boolean(),
+  snapshot: SnapshotPayloadSchema.nullable(),
+  error: z.string().optional(),
+});
+
+export const BridgeToolCallRequestSchema = z.object({
+  tool: Layer2ToolNameSchema,
+  args: Layer2ToolArgsSchema.default({}),
+});
+
+export const BridgeToolCallResponseSchema = z.object({
+  ok: z.boolean(),
+  requestId: z.string().min(1).nullable(),
+  connected: z.boolean(),
+  timedOut: z.boolean(),
+  data: z.string().nullable(),
+  error: z.string().optional(),
+});
+
 export const ChatMessageRequestSchema = z.object({
   sessionId: z.string().min(1).optional(),
   moduleId: KebabIdSchema,
@@ -386,6 +436,12 @@ export type QuestionResult = z.infer<typeof QuestionResultSchema>;
 export type SubmitAssessmentResponse = z.infer<typeof SubmitAssessmentResponseSchema>;
 export type LaunchLabRequest = z.infer<typeof LaunchLabRequestSchema>;
 export type LaunchLabResponse = z.infer<typeof LaunchLabResponseSchema>;
+export type WsBridgeStatusResponse = z.infer<typeof WsBridgeStatusResponseSchema>;
+export type StarterArchiveFile = z.infer<typeof StarterArchiveFileSchema>;
+export type LabStarterArchive = z.infer<typeof LabStarterArchiveSchema>;
+export type BridgeSnapshotResponse = z.infer<typeof BridgeSnapshotResponseSchema>;
+export type BridgeToolCallRequest = z.infer<typeof BridgeToolCallRequestSchema>;
+export type BridgeToolCallResponse = z.infer<typeof BridgeToolCallResponseSchema>;
 export type ChatMessageRequest = z.infer<typeof ChatMessageRequestSchema>;
 export type ChatMessageResponse = z.infer<typeof ChatMessageResponseSchema>;
 export type MistakeLogItem = z.infer<typeof MistakeLogItemSchema>;

@@ -106,6 +106,33 @@ export const WsMessageSchema = z.discriminatedUnion("type", [
   WsAskFromEditorMessageSchema,
 ]);
 
+export const EditorAskEventSchema = z.object({
+  id: z.string().min(1),
+  prompt: z.string().min(1),
+  snapshot: SnapshotPayloadSchema,
+  receivedAt: z.number().int(),
+});
+
+export const UiWsStatusMessageSchema = z.object({
+  type: z.literal("WS_STATUS"),
+  connected: z.boolean(),
+  workspacePath: z.string().nullable(),
+  activeModule: z.string().nullable(),
+  connectedAt: z.number().int().nullable(),
+  lastAskFromEditor: EditorAskEventSchema.nullable(),
+  timestamp: z.number().int(),
+});
+
+export const UiWsEditorAskMessageSchema = z.object({
+  type: z.literal("EDITOR_ASK_RECEIVED"),
+  event: EditorAskEventSchema,
+});
+
+export const UiWsMessageSchema = z.discriminatedUnion("type", [
+  UiWsStatusMessageSchema,
+  UiWsEditorAskMessageSchema,
+]);
+
 export type DiagnosticSeverity = z.infer<typeof DiagnosticSeveritySchema>;
 export type SnapshotDiagnostic = z.infer<typeof SnapshotDiagnosticSchema>;
 export type CodeSlice = z.infer<typeof CodeSliceSchema>;
@@ -121,3 +148,7 @@ export type WsToolCallMessage = z.infer<typeof WsToolCallMessageSchema>;
 export type WsToolResultMessage = z.infer<typeof WsToolResultMessageSchema>;
 export type WsAskFromEditorMessage = z.infer<typeof WsAskFromEditorMessageSchema>;
 export type WsMessage = z.infer<typeof WsMessageSchema>;
+export type EditorAskEvent = z.infer<typeof EditorAskEventSchema>;
+export type UiWsStatusMessage = z.infer<typeof UiWsStatusMessageSchema>;
+export type UiWsEditorAskMessage = z.infer<typeof UiWsEditorAskMessageSchema>;
+export type UiWsMessage = z.infer<typeof UiWsMessageSchema>;

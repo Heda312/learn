@@ -31,7 +31,9 @@ export function verifyAuthToken(
   return crypto.timingSafeEqual(candidateDigest, expectedDigest);
 }
 
-export function extractRequestToken(request: FastifyRequest): string | undefined {
+export function extractBearerToken(
+  request: FastifyRequest,
+): string | undefined {
   const authHeader = request.headers.authorization;
   if (typeof authHeader === "string") {
     const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
@@ -39,6 +41,14 @@ export function extractRequestToken(request: FastifyRequest): string | undefined
     if (bearerToken) {
       return bearerToken;
     }
+  }
+  return undefined;
+}
+
+export function extractRequestToken(request: FastifyRequest): string | undefined {
+  const bearerToken = extractBearerToken(request);
+  if (bearerToken) {
+    return bearerToken;
   }
 
   const cookieToken = request.cookies?.[AUTH_COOKIE_NAME];

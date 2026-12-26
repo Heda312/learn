@@ -2,10 +2,13 @@ import { type ZodType, type ZodTypeDef } from "zod";
 import {
   AuthLoginRequestSchema,
   AuthStatusResponseSchema,
+  BridgeSnapshotResponseSchema,
   CreateMistakeLogRequestSchema,
   CurriculumSyncResponseSchema,
   DeleteMistakeLogResponseSchema,
   HealthResponseSchema,
+  LaunchLabRequestSchema,
+  LaunchLabResponseSchema,
   MistakeLogItemSchema,
   MistakeLogListResponseSchema,
   ModuleDetailResponseSchema,
@@ -19,13 +22,17 @@ import {
   TimelineResponseSchema,
   UpdateMistakeLogRequestSchema,
   WarmupResponseSchema,
+  WsBridgeStatusResponseSchema,
   type AuthLoginRequest,
   type AuthStatusResponse,
+  type BridgeSnapshotResponse,
   type CreateMistakeLogRequest,
   type CurriculumSyncResponse,
   type DeleteMistakeLogResponse,
   type Domain,
   type HealthResponse,
+  type LaunchLabRequest,
+  type LaunchLabResponse,
   type MistakeLogItem,
   type MistakeLogListResponse,
   type ModuleDetailResponse,
@@ -39,6 +46,7 @@ import {
   type TimelineResponse,
   type UpdateMistakeLogRequest,
   type WarmupResponse,
+  type WsBridgeStatusResponse,
 } from "@learnforge/shared";
 
 export class ApiError extends Error {
@@ -116,6 +124,24 @@ export const apiClient = {
   getHealth(): Promise<HealthResponse> {
     return requestJson("/api/health", HealthResponseSchema, {
       notifyOnUnauthorized: false,
+    });
+  },
+
+  getWsStatus(): Promise<WsBridgeStatusResponse> {
+    return requestJson("/api/ws/status", WsBridgeStatusResponseSchema);
+  },
+
+  launchLab(payload: LaunchLabRequest): Promise<LaunchLabResponse> {
+    const validated = LaunchLabRequestSchema.parse(payload);
+    return requestJson("/api/labs/launch", LaunchLabResponseSchema, {
+      method: "POST",
+      body: validated,
+    });
+  },
+
+  requestSnapshot(): Promise<BridgeSnapshotResponse> {
+    return requestJson("/api/ws/snapshot", BridgeSnapshotResponseSchema, {
+      method: "POST",
     });
   },
 

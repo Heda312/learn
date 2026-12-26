@@ -18,7 +18,7 @@ import { ChatTutorDrawer } from "./ChatTutorDrawer";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { logout } = useAuth();
-  const { vsCodeConnected, refreshHealth, openTutorDrawer } =
+  const { vsCodeConnected, workspacePath, refreshHealth, openTutorDrawer } =
     useWorkspaceStatus();
 
   const [syncing, setSyncing] = useState(false);
@@ -90,7 +90,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => void refreshHealth()}
-              title="VS Code Extension WebSocket status (Phase 3 bridge). Click to refresh."
+              title={
+                vsCodeConnected
+                  ? `VS Code Connected${workspacePath ? ` (${workspacePath})` : ""}. Click to refresh.`
+                  : "VS Code Extension offline. Connect apps/vscode-ext to enable Pull-on-Ask and 1-Click Lab Launch."
+              }
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-mono border transition-colors ${
                 vsCodeConnected
                   ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"

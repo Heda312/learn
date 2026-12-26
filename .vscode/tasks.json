@@ -1,0 +1,15 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build:vscode-ext",
+      "type": "shell",
+      "command": "pnpm --filter @learnforge/shared build && pnpm --filter learnforge-vscode build",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$tsc"
+    }
+  ]
+}

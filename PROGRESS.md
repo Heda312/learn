@@ -32,14 +32,14 @@
 - [x] **Gate:** `pnpm --filter @learnforge/web build` passes, local login + Skill Map + dummy Pre-test flow works end-to-end
 
 ## Phase 3: WebSocket Hub & Thin VS Code Extension
-- [ ] Server `/ws` hub with Bearer auth, `requestId` correlation (5s timeout), WS/REST bridge
-- [ ] `apps/vscode-ext`: outbound WS client + exponential backoff + status bar item
-- [ ] Passive 50-line terminal ring buffer (`onDidEndTerminalShellExecution`)
-- [ ] `LAUNCH_LAB` handler (starter download, open file, `docker compose up -d` for network labs)
-- [ ] Layer 1 `REQUEST_SNAPSHOT` (±25 lines, LSP diagnostics, `.ipynb` active cell only / strip base64, terminal buffer)
-- [ ] Layer 2 tools (`get_file_outline`, `read_lines`, `search_workspace`) with workspace boundary & 80-line cap
-- [ ] `Alt+A` editor shortcut (`ASK_FROM_EDITOR`) + live Web UI connection indicator
-- [ ] **Gate:** Test via VS Code Extension Host (`F5`); Web shows Connected; typo snapshot sends compact JSON slice + LSP diagnostic
+- [x] Server `/ws` hub with Bearer auth, `requestId` correlation (5s timeout), WS/REST bridge
+- [x] `apps/vscode-ext`: outbound WS client + exponential backoff + status bar item
+- [x] Passive 50-line terminal ring buffer (`onDidEndTerminalShellExecution`)
+- [x] `LAUNCH_LAB` handler (starter download, open file, `docker compose up -d` for network labs)
+- [x] Layer 1 `REQUEST_SNAPSHOT` (±25 lines, LSP diagnostics, `.ipynb` active cell only / strip base64, terminal buffer)
+- [x] Layer 2 tools (`get_file_outline`, `read_lines`, `search_workspace`) with workspace boundary & 80-line cap
+- [x] `Alt+A` editor shortcut (`ASK_FROM_EDITOR`) + live Web UI connection indicator
+- [x] **Gate:** Test via VS Code Extension Host (`F5`); Web shows Connected; typo snapshot sends compact JSON slice + LSP diagnostic
 
 ## Phase 4: AI Tutor & GitHub Actions Grading
 - [ ] OpenAI-compatible LLM client (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`)
@@ -82,3 +82,8 @@
   - Built `ModulePage` (Pre-test card, `LessonMarkdown` rendering Mermaid diagrams and interactive `StepThroughViewer` validated via `StepThroughBlockSchema`, `FeynmanGateBox` with local draft persistence, Labs + `LaunchLabButton` showing VS Code status, Post-test card, and Mini Capstone README/rubric), plus `ChatTutorDrawer` placeholder (Hint Ladder L1–L4, `tutor`/`feynman`/`grill_me` modes).
   - Built `AssessmentQuestionCard` supporting all 4 interactive kinds (`spot_the_bug` clickable code lines, `parsons_order` drag-and-drop + Up/Down buttons with deterministic initial shuffle, `config_fix` live template blank highlight + input, `scenario_choice` option cards) powering `AssessmentPage` (Pre/Post-test), `WarmupPage` (5-Minute Warmup), and `MistakesPage` (CRUD + `.md` export).
   - Configured `@fastify/static` in `apps/server/src/{app,index}.ts` (`resolveDefaultWebDistDir()` supporting `WEB_DIST_DIR`, `./public`, and `apps/web/dist` with SPA `index.html` fallback while preserving `/api/*` `401`/`404` and missing-asset `404`). Verified `pnpm validate:curriculum`, `pnpm -r build`, `pnpm --filter @learnforge/web build`, `pnpm test` (41/41 passing across all 4 packages), and live HTTP E2E login + SPA assets + Skill Map + dummy Pre-test (`0% -> 50%`, basic units auto-skipped). No Phase 3 WebSocket Hub or Phase 4 LLM Orchestrator added.
+- **Phase 3:**
+  - Extended `@learnforge/shared` (`packages/shared/src/{ws,api}.ts`) with Zod contracts for `/ws/ui` live status & `Alt+A` relay (`EditorAskEventSchema`, `UiWsMessageSchema`) and REST/WS bridge endpoints (`WsBridgeStatusResponseSchema`, `LabStarterArchiveSchema`, `BridgeSnapshotResponseSchema`, `BridgeToolCallRequestSchema`/`BridgeToolCallResponseSchema`; 17/17 shared tests passing).
+  - Built `@fastify/websocket` (`~11.2.0`) Hub (`apps/server/src/ws/hub.ts`), starter archive packer (`services/starterArchive.ts`), and bridge routes (`routes/wsBridge.ts`): `/ws` enforces strict `Authorization: Bearer <token>` auth, `/ws/ui` streams live connection status & `ASK_FROM_EDITOR` events via cookie/Bearer auth, `/api/health` reports live `vsCodeConnected`, and `WsHub` correlates `LAUNCH_LAB`, `REQUEST_SNAPSHOT`, and `TOOL_CALL` by `requestId` with a 5-second timeout and graceful offline fallback (18/18 server tests passing).
+  - Built thin VS Code extension (`apps/vscode-ext/`, bundled as CJS `dist/extension.js` via `esbuild` with `.vscode/{launch,tasks}.json` for `F5` Extension Host): outbound `ws` client with exponential backoff + Status Bar item (zero Webview UI), passive 50-line RAM `TerminalRingBuffer` (`onDidStart/EndTerminalShellExecution` with ANSI/OSC-633 stripping), `LAUNCH_LAB` starter extraction + `docker compose up -d` in terminal for `network` labs, Layer 1 surgical snapshots (±25 lines, LSP `error`/`warning` diagnostics, `.ipynb` active cell + plain-text traceback stripping all base64/HTML), Layer 2 sandboxed tools (`get_file_outline`, `read_lines`, `search_workspace` enforcing workspace realpath boundary, `.gitignore`, and 80-line max cap), and `Alt+A` (`ASK_FROM_EDITOR`) shortcut (7/7 extension unit + real-server E2E tests passing).
+  - Wired `apps/web` (`WorkspaceStatusContext.tsx`, `AppShell.tsx`, `LaunchLabButton.tsx`, `ChatTutorDrawer.tsx`, `api/client.ts`) to live `/ws/ui` push status, 1-click `POST /api/labs/launch` dispatch, and live Layer 1 snapshot + `Alt+A` prompt display. Verified `pnpm validate:curriculum`, `pnpm -r build` (all 5 packages), `pnpm test` (53/53 passing), and live E2E + CJS `dist/extension.js` smoke check. **Quirk:** `apps/vscode-ext` omits `"type": "module"` so `esbuild`'s CJS `dist/extension.js` loads cleanly inside VS Code's Electron Extension Host without `ERR_REQUIRE_ESM`. No Phase 4 LLM Orchestrator or GitHub webhook code added.

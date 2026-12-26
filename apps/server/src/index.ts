@@ -9,6 +9,7 @@ export {
 } from "./app.js";
 export {
   AUTH_COOKIE_NAME,
+  extractBearerToken,
   extractRequestToken,
   registerAuth,
   verifyAuthToken,
@@ -56,6 +57,12 @@ export {
   selectWarmupItems,
   submitWarmup,
 } from "./services/warmup.js";
+export { buildLabStarterArchive } from "./services/starterArchive.js";
+export {
+  DEFAULT_WS_REQUEST_TIMEOUT_MS,
+  WsHub,
+  type WsHubOptions,
+} from "./ws/hub.js";
 
 async function startServer(): Promise<void> {
   const authToken = process.env.APP_AUTH_TOKEN?.trim();

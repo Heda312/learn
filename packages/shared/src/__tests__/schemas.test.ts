@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   AssessmentFileSchema,
   AssessmentQuestionSchema,
+  BridgeSnapshotResponseSchema,
+  BridgeToolCallRequestSchema,
+  BridgeToolCallResponseSchema,
   CapstoneRubricSchema,
   ChatMessageRequestSchema,
   CreateMistakeLogRequestSchema,
   GitHubGradeWebhookPayloadSchema,
+  LabStarterArchiveSchema,
   LearningPathSchema,
   MODULE_WEIGHTS,
   MlLabReportPayloadSchema,
@@ -15,7 +19,9 @@ import {
   StepThroughBlockSchema,
   SubmitAssessmentRequestSchema,
   SubmitWarmupRequestSchema,
+  UiWsMessageSchema,
   WarmupResponseSchema,
+  WsBridgeStatusResponseSchema,
   WsMessageSchema,
 } from "../index.js";
 
@@ -555,6 +561,91 @@ describe("API Payload Schemas", () => {
           scaler_fit_on_train_only: true,
           no_target_leakage: true,
         },
+      }).success,
+    ).toBe(true);
+  });
+
+  it("validates Phase 3 UI WS and REST/WS bridge schemas", () => {
+    const editorAskEvent = {
+      id: "ask-1",
+      prompt: "Why does line 4 throw TypeError?",
+      snapshot: {
+        file: "modules/sample-http/lab-0-raw-http-parser/parser.mjs",
+        languageId: "javascript",
+        cursorLine: 4,
+        selectedRange: null,
+        codeSlice: { startLine: 1, endLine: 10, content: "1: export function parse() {}" },
+        diagnostics: [
+          { line: 4, severity: "error" as const, source: "ts", message: "Cannot find name" },
+        ],
+        lastTerminalLog: "TypeError: x is not a function",
+      },
+      receivedAt: 1700000001000,
+    };
+
+    expect(
+      UiWsMessageSchema.safeParse({
+        type: "WS_STATUS",
+        connected: true,
+        workspacePath: "/workspace/learnforge",
+        activeModule: "sample-http",
+        connectedAt: 1700000000000,
+        lastAskFromEditor: editorAskEvent,
+        timestamp: 1700000002000,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      UiWsMessageSchema.safeParse({
+        type: "EDITOR_ASK_RECEIVED",
+        event: editorAskEvent,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      WsBridgeStatusResponseSchema.safeParse({
+        connected: false,
+        workspacePath: null,
+        activeModule: null,
+        connectedAt: null,
+        lastAskFromEditor: null,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      LabStarterArchiveSchema.safeParse({
+        moduleId: "sample-http",
+        labId: "lab-0-raw-http-parser",
+        labType: "web",
+        mainFile: "parser.mjs",
+        files: [{ path: "parser.mjs", contentBase64: "ZXhwb3J0IHt9" }],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      BridgeSnapshotResponseSchema.safeParse({
+        ok: true,
+        requestId: "req-snap-1",
+        connected: true,
+        timedOut: false,
+        snapshot: editorAskEvent.snapshot,
+      }).success,
+    ).toBe(true);
+
+    const parsedToolReq = BridgeToolCallRequestSchema.parse({
+      tool: "search_workspace",
+      args: { query: "parseHttpRequest" },
+    });
+    expect(parsedToolReq.tool).toBe("search_workspace");
+
+    expect(
+      BridgeToolCallResponseSchema.safeParse({
+        ok: false,
+        requestId: null,
+        connected: false,
+        timedOut: false,
+        data: null,
+        error: "VS Code extension is offline",
       }).success,
     ).toBe(true);
   });
