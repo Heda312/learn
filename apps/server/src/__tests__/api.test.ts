@@ -1,0 +1,560 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { FastifyInstance } from "fastify";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  CurriculumSyncResponseSchema,
+  HealthResponseSchema,
+  MistakeLogItemSchema,
+  MistakeLogListResponseSchema,
+  ModuleDetailResponseSchema,
+  PathListResponseSchema,
+  PathProgressResponseSchema,
+  PublicAssessmentResponseSchema,
+  SubmitAssessmentResponseSchema,
+  SubmitWarmupResponseSchema,
+  TimelineResponseSchema,
+  WarmupResponseSchema,
+} from "@learnforge/shared";
+import { buildApp } from "../app.js";
+import { resolveDefaultCurriculumDir } from "../curriculum/loader.js";
+
+const TEST_TOKEN = "test-super-secret-token";
+const cleanups: Array<{ app: FastifyInstance; tmpDir: string }> = [];
+
+async function createTestServer(): Promise<FastifyInstance> {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "learnforge-api-"));
+  const dbPath = path.join(tmpDir, "learnforge.db");
+  const app = await buildApp({
+    authToken: TEST_TOKEN,
+    dbPath,
+    curriculumDir: resolveDefaultCurriculumDir(),
+    runGitPullOnSync: false,
+  });
+  cleanups.push({ app, tmpDir });
+  return app;
+}
+
+afterEach(async () => {
+  while (cleanups.length > 0) {
+    const item = cleanups.pop();
+    if (!item) continue;
+    await item.app.close();
+    if (fs.existsSync(item.tmpDir)) {
+      fs.rmSync(item.tmpDir, { recursive: true, force: true });
+    }
+  }
+});
+
+const bearerHeaders = {
+  authorization: `Bearer ${TEST_TOKEN}`,
+};
+
+describe("Fastify Server Core API (Phase 2A)", () => {
+  it("serves /api/health publicly and enforces static cookie + Bearer auth on protected routes", async () => {
+    const app = await createTestServer();
+
+    const healthRes = await app.inject({ method: "GET", url: "/api/health" });
+    expect(healthRes.statusCode).toBe(200);
+    expect(HealthResponseSchema.safeParse(healthRes.json()).success).toBe(true);
+
+    // Unauthenticated protected requests -> 401
+    for (const url of [
+      "/api/paths",
+      "/api/paths/sample/progress",
+      "/api/mistakes",
+      "/api/warmup",
+    ]) {
+      const unauth = await app.inject({ method: "GET", url });
+      expect(unauth.statusCode).toBe(401);
+    }
+
+    // Wrong Bearer token -> 401
+    const wrongBearer = await app.inject({
+      method: "GET",
+      url: "/api/paths",
+      headers: { authorization: "Bearer wrong-token" },
+    });
+    expect(wrongBearer.statusCode).toBe(401);
+
+    // Invalid login -> 401
+    const badLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { token: "nope" },
+    });
+    expect(badLogin.statusCode).toBe(401);
+
+    // Valid login sets HttpOnly SameSite=Lax cookie
+    const loginRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { token: TEST_TOKEN },
+    });
+    expect(loginRes.statusCode).toBe(200);
+    expect(loginRes.json()).toEqual({ authenticated: true });
+
+    const setCookieHeader = loginRes.headers["set-cookie"];
+    const cookieStr = Array.isArray(setCookieHeader)
+      ? setCookieHeader[0]
+      : setCookieHeader;
+    expect(cookieStr).toBeDefined();
+    expect(cookieStr).toContain("learnforge_token=");
+    expect(cookieStr).toContain("HttpOnly");
+    expect(cookieStr).toContain("SameSite=Lax");
+
+    const cookiePair = cookieStr?.split(";")[0] ?? "";
+
+    // Auth status + protected route work with cookie
+    const statusWithCookie = await app.inject({
+      method: "GET",
+      url: "/api/auth/status",
+      headers: { cookie: cookiePair },
+    });
+    expect(statusWithCookie.json()).toEqual({ authenticated: true });
+
+    const pathsWithCookie = await app.inject({
+      method: "GET",
+      url: "/api/paths",
+      headers: { cookie: cookiePair },
+    });
+    expect(pathsWithCookie.statusCode).toBe(200);
+
+    // Bearer header works too
+    const pathsWithBearer = await app.inject({
+      method: "GET",
+      url: "/api/paths",
+      headers: bearerHeaders,
+    });
+    expect(pathsWithBearer.statusCode).toBe(200);
+
+    // Logout clears cookie
+    const logoutRes = await app.inject({
+      method: "POST",
+      url: "/api/auth/logout",
+    });
+    expect(logoutRes.statusCode).toBe(200);
+    expect(logoutRes.json()).toEqual({ authenticated: false });
+  });
+
+  it("loads curriculum, strips assessment answer keys, grades pre/post-tests, and updates path progress", async () => {
+    const app = await createTestServer();
+
+    const syncRes = await app.inject({
+      method: "POST",
+      url: "/api/curriculum/sync",
+      headers: bearerHeaders,
+    });
+    expect(syncRes.statusCode).toBe(200);
+    const syncParsed = CurriculumSyncResponseSchema.parse(syncRes.json());
+    expect(syncParsed.ok).toBe(true);
+    expect(syncParsed.pathsLoaded).toBeGreaterThanOrEqual(1);
+    expect(syncParsed.modulesLoaded).toBeGreaterThanOrEqual(1);
+
+    const pathsRes = await app.inject({
+      method: "GET",
+      url: "/api/paths",
+      headers: bearerHeaders,
+    });
+    expect(pathsRes.statusCode).toBe(200);
+    const pathList = PathListResponseSchema.parse(pathsRes.json());
+    expect(pathList.paths.some((p) => p.id === "sample")).toBe(true);
+
+    const initialProgRes = await app.inject({
+      method: "GET",
+      url: "/api/paths/sample/progress",
+      headers: bearerHeaders,
+    });
+    expect(initialProgRes.statusCode).toBe(200);
+    const initialProg = PathProgressResponseSchema.parse(initialProgRes.json());
+    expect(initialProg.percentDone).toBe(0);
+    expect(initialProg.percentRemaining).toBe(100);
+    expect(initialProg.remaining).toEqual({
+      modules: 1,
+      feynmanGates: 1,
+      labs: 1,
+      posttests: 1,
+      capstones: 1,
+    });
+
+    const modRes = await app.inject({
+      method: "GET",
+      url: "/api/modules/sample-http",
+      headers: bearerHeaders,
+    });
+    expect(modRes.statusCode).toBe(200);
+    const modDetail = ModuleDetailResponseSchema.parse(modRes.json());
+    expect(modDetail.lessons).toHaveLength(1);
+    expect(modDetail.capstoneRubric?.module_id).toBe("sample-http");
+
+    // Sanitized pretest must NOT expose answer keys or explanations
+    const pretestGet = await app.inject({
+      method: "GET",
+      url: "/api/modules/sample-http/assessments/pretest",
+      headers: bearerHeaders,
+    });
+    expect(pretestGet.statusCode).toBe(200);
+    const rawPretest = pretestGet.json() as {
+      questions: Array<Record<string, unknown>>;
+    };
+    PublicAssessmentResponseSchema.parse(rawPretest);
+    for (const q of rawPretest.questions) {
+      expect(q).not.toHaveProperty("correct_lines");
+      expect(q).not.toHaveProperty("correct_order");
+      expect(q).not.toHaveProperty("accepted_patterns");
+      expect(q).not.toHaveProperty("correct_option_id");
+      expect(q).not.toHaveProperty("explanation");
+    }
+
+    // Submit 100% pretest for sample-http -> skips lesson-1-http-framing (10%) + lab-0-raw-http-parser (40%) => 50%
+    const pretestSubmit = await app.inject({
+      method: "POST",
+      url: "/api/assessments/submit",
+      headers: bearerHeaders,
+      payload: {
+        moduleId: "sample-http",
+        testType: "pretest",
+        answers: [
+          { questionId: "pre-q1-byte-length", kind: "spot_the_bug", selectedLines: [2] },
+          {
+            questionId: "pre-q2-parse-order",
+            kind: "parsons_order",
+            orderedIds: ["s1", "s2", "s3", "s4"],
+          },
+          {
+            questionId: "pre-q3-header-delimiter",
+            kind: "config_fix",
+            value: "'\\r\\n\\r\\n'",
+          },
+          {
+            questionId: "pre-q4-keepalive-coalesce",
+            kind: "scenario_choice",
+            selectedOptionId: "opt-a",
+          },
+        ],
+      },
+    });
+    expect(pretestSubmit.statusCode).toBe(200);
+    const preParsed = SubmitAssessmentResponseSchema.parse(pretestSubmit.json());
+    expect(preParsed.score).toBe(100);
+    expect(preParsed.passed).toBe(true);
+    expect(preParsed.skippedBasicUnits).toBe(true);
+
+    const afterPretest = PathProgressResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/paths/sample/progress",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(afterPretest.percentDone).toBe(50);
+    expect(afterPretest.remaining).toEqual({
+      modules: 1,
+      feynmanGates: 0,
+      labs: 0,
+      posttests: 1,
+      capstones: 1,
+    });
+
+    // Submit 75% posttest (1 missed question) -> fails (< 80%)
+    const failedPosttest = await app.inject({
+      method: "POST",
+      url: "/api/assessments/submit",
+      headers: bearerHeaders,
+      payload: {
+        moduleId: "sample-http",
+        testType: "posttest",
+        answers: [
+          { questionId: "post-q1-header-case", kind: "spot_the_bug", selectedLines: [4] },
+          {
+            questionId: "post-q2-slowloris-defense",
+            kind: "parsons_order",
+            orderedIds: ["p1", "p2", "p3", "p4"],
+          },
+          { questionId: "post-q3-status-413", kind: "config_fix", value: "413" },
+          {
+            questionId: "post-q4-colon-in-header",
+            kind: "scenario_choice",
+            selectedOptionId: "opt-b", // wrong!
+          },
+        ],
+      },
+    });
+    expect(failedPosttest.statusCode).toBe(200);
+    expect(SubmitAssessmentResponseSchema.parse(failedPosttest.json()).passed).toBe(
+      false,
+    );
+
+    // Submit 100% posttest -> passes (+20% => 70%) and appends posttest_passed event
+    const passedPosttest = await app.inject({
+      method: "POST",
+      url: "/api/assessments/submit",
+      headers: bearerHeaders,
+      payload: {
+        moduleId: "sample-http",
+        testType: "posttest",
+        answers: [
+          { questionId: "post-q1-header-case", kind: "spot_the_bug", selectedLines: [4] },
+          {
+            questionId: "post-q2-slowloris-defense",
+            kind: "parsons_order",
+            orderedIds: ["p1", "p2", "p3", "p4"],
+          },
+          { questionId: "post-q3-status-413", kind: "config_fix", value: "413" },
+          {
+            questionId: "post-q4-colon-in-header",
+            kind: "scenario_choice",
+            selectedOptionId: "opt-a",
+          },
+        ],
+      },
+    });
+    expect(passedPosttest.statusCode).toBe(200);
+    expect(SubmitAssessmentResponseSchema.parse(passedPosttest.json()).passed).toBe(
+      true,
+    );
+
+    const afterPosttest = PathProgressResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/paths/sample/progress",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(afterPosttest.percentDone).toBe(70);
+    expect(afterPosttest.remaining.posttests).toBe(0);
+    expect(afterPosttest.timeline).toHaveLength(1);
+    expect(afterPosttest.timeline[0]?.eventType).toBe("posttest_passed");
+
+    const globalTimeline = TimelineResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/progress/timeline?moduleId=sample-http",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(globalTimeline.events).toHaveLength(1);
+  });
+
+  it("supports Mistake Logs CRUD, filtering, and Markdown export", async () => {
+    const app = await createTestServer();
+
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/api/mistakes",
+      headers: bearerHeaders,
+      payload: {
+        moduleId: "sample-http",
+        domain: "web",
+        topicTag: "content-length",
+        symptom: "Body truncated for UTF-8 emoji",
+        rootCause: "Used body.length instead of Buffer.byteLength",
+        takeaway: "Always calculate Content-Length in UTF-8 bytes",
+      },
+    });
+    expect(createRes.statusCode).toBe(201);
+    const created = MistakeLogItemSchema.parse(createRes.json());
+    expect(created.reviewCnt).toBe(0);
+    expect(created.lastReview).toBeNull();
+
+    const listRes = await app.inject({
+      method: "GET",
+      url: "/api/mistakes?domain=web&moduleId=sample-http",
+      headers: bearerHeaders,
+    });
+    expect(listRes.statusCode).toBe(200);
+    expect(MistakeLogListResponseSchema.parse(listRes.json()).items).toHaveLength(
+      1,
+    );
+
+    const patchRes = await app.inject({
+      method: "PATCH",
+      url: `/api/mistakes/${created.id}`,
+      headers: bearerHeaders,
+      payload: {
+        takeaway: "Use Buffer.byteLength(body, 'utf8')",
+        markReviewed: true,
+      },
+    });
+    expect(patchRes.statusCode).toBe(200);
+    const patched = MistakeLogItemSchema.parse(patchRes.json());
+    expect(patched.reviewCnt).toBe(1);
+    expect(patched.lastReview).not.toBeNull();
+    expect(patched.takeaway).toBe("Use Buffer.byteLength(body, 'utf8')");
+
+    const exportRes = await app.inject({
+      method: "GET",
+      url: "/api/mistakes/export.md",
+      headers: bearerHeaders,
+    });
+    expect(exportRes.statusCode).toBe(200);
+    expect(exportRes.headers["content-type"]).toContain("text/markdown");
+    expect(exportRes.body).toContain("# LearnForge Mistake Log");
+    expect(exportRes.body).toContain("content-length");
+    expect(exportRes.body).toContain("Use Buffer.byteLength(body, 'utf8')");
+
+    const deleteRes = await app.inject({
+      method: "DELETE",
+      url: `/api/mistakes/${created.id}`,
+      headers: bearerHeaders,
+    });
+    expect(deleteRes.statusCode).toBe(200);
+    expect(deleteRes.json()).toEqual({ ok: true });
+
+    const missingRes = await app.inject({
+      method: "GET",
+      url: `/api/mistakes/${created.id}`,
+      headers: bearerHeaders,
+    });
+    expect(missingRes.statusCode).toBe(404);
+  });
+
+  it("selects 3 spaced-repetition 5-Minute Warmup items and records warmup completion", async () => {
+    const app = await createTestServer();
+
+    // Seed 2 mistakes (mark #1 reviewed so #2 has higher spaced-repetition priority)
+    const m1 = MistakeLogItemSchema.parse(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/api/mistakes",
+          headers: bearerHeaders,
+          payload: {
+            moduleId: "sample-http",
+            domain: "web",
+            topicTag: "header-case",
+            symptom: "Lowercase header missed",
+            rootCause: "Did not normalize header keys",
+            takeaway: "Lowercase HTTP header names",
+          },
+        })
+      ).json(),
+    );
+    await app.inject({
+      method: "PATCH",
+      url: `/api/mistakes/${m1.id}`,
+      headers: bearerHeaders,
+      payload: { markReviewed: true },
+    });
+
+    const m2 = MistakeLogItemSchema.parse(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/api/mistakes",
+          headers: bearerHeaders,
+          payload: {
+            moduleId: "sample-http",
+            domain: "web",
+            topicTag: "crlf-split",
+            symptom: "Keep-alive request dropped",
+            rootCause: "Cleared entire buffer after first frame",
+            takeaway: "Slice exact frame bytes and retain remainder",
+          },
+        })
+      ).json(),
+    );
+
+    // Record a posttest attempt where post-q4-colon-in-header was missed
+    await app.inject({
+      method: "POST",
+      url: "/api/assessments/submit",
+      headers: bearerHeaders,
+      payload: {
+        moduleId: "sample-http",
+        testType: "posttest",
+        answers: [
+          { questionId: "post-q1-header-case", kind: "spot_the_bug", selectedLines: [4] },
+          {
+            questionId: "post-q2-slowloris-defense",
+            kind: "parsons_order",
+            orderedIds: ["p1", "p2", "p3", "p4"],
+          },
+          { questionId: "post-q3-status-413", kind: "config_fix", value: "413" },
+          {
+            questionId: "post-q4-colon-in-header",
+            kind: "scenario_choice",
+            selectedOptionId: "opt-b", // missed!
+          },
+        ],
+      },
+    });
+
+    const warmupRes = await app.inject({
+      method: "GET",
+      url: "/api/warmup",
+      headers: bearerHeaders,
+    });
+    expect(warmupRes.statusCode).toBe(200);
+    const warmup = WarmupResponseSchema.parse(warmupRes.json());
+    expect(warmup.items).toHaveLength(3);
+
+    const mistakeItems = warmup.items.filter((i) => i.source === "mistake_log");
+    const questionItems = warmup.items.filter(
+      (i) => i.source === "posttest_question",
+    );
+    expect(mistakeItems).toHaveLength(2);
+    expect(questionItems).toHaveLength(1);
+
+    // Unreviewed mistake m2 must come before already-reviewed mistake m1
+    expect(mistakeItems[0]?.mistake.id).toBe(m2.id);
+    // Missed posttest question must be prioritized first
+    expect(questionItems[0]?.question.id).toBe("post-q4-colon-in-header");
+
+    // Submit warmup review + correct answer
+    const submitRes = await app.inject({
+      method: "POST",
+      url: "/api/warmup/submit",
+      headers: bearerHeaders,
+      payload: {
+        reviewedMistakeIds: [m2.id],
+        answers: [
+          {
+            moduleId: "sample-http",
+            answer: {
+              questionId: "post-q4-colon-in-header",
+              kind: "scenario_choice",
+              selectedOptionId: "opt-a",
+            },
+          },
+        ],
+      },
+    });
+    expect(submitRes.statusCode).toBe(200);
+    const submitted = SubmitWarmupResponseSchema.parse(submitRes.json());
+    expect(submitted.reviewedCount).toBe(1);
+    expect(submitted.score).toBe(100);
+    expect(submitted.results[0]?.correct).toBe(true);
+
+    // Verify m2 reviewCnt incremented and warmup_done logged
+    const updatedM2 = MistakeLogItemSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: `/api/mistakes/${m2.id}`,
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(updatedM2.reviewCnt).toBe(1);
+    expect(updatedM2.lastReview).not.toBeNull();
+
+    const timeline = TimelineResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/progress/timeline",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(timeline.events.some((e) => e.eventType === "warmup_done")).toBe(true);
+  });
+});

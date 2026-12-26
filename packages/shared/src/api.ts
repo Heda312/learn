@@ -1,11 +1,23 @@
 import { z } from "zod";
 import {
+  ParsonsOrderItemSchema,
+  ScenarioOptionSchema,
+} from "./assessment.js";
+import {
+  CapstoneRubricSchema,
+  LearningPathSchema,
+  ModuleSchema,
+} from "./curriculum.js";
+import {
   ChatModeSchema,
   DomainSchema,
   HintLevelSchema,
   KebabIdSchema,
+  LearningEventTypeSchema,
   SkillNodeStateSchema,
   TestTypeSchema,
+  UnitStatusSchema,
+  UnitTypeSchema,
 } from "./domain.js";
 
 export const HealthResponseSchema = z.object({
@@ -48,6 +60,25 @@ export const SkillMapNodeSchema = z.object({
   prerequisites: z.array(KebabIdSchema),
 });
 
+export const LearningEventItemSchema = z.object({
+  id: z.number().int().positive(),
+  moduleId: z.string().min(1),
+  unitId: z.string().min(1),
+  eventType: LearningEventTypeSchema,
+  meta: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.number().int(),
+});
+
+export const TimelineResponseSchema = z.object({
+  events: z.array(LearningEventItemSchema),
+});
+
+export const SkillMapEdgeSchema = z.object({
+  id: z.string().min(1),
+  source: KebabIdSchema,
+  target: KebabIdSchema,
+});
+
 export const PathProgressResponseSchema = z.object({
   pathId: KebabIdSchema,
   title: z.string().min(1),
@@ -56,6 +87,86 @@ export const PathProgressResponseSchema = z.object({
   milestones: z.array(MilestoneProgressSchema),
   remaining: RemainingCountsSchema,
   skillMap: z.array(SkillMapNodeSchema),
+  edges: z.array(SkillMapEdgeSchema).default([]),
+  timeline: z.array(LearningEventItemSchema).default([]),
+});
+
+export const PathSummarySchema = LearningPathSchema.extend({
+  percentDone: z.number().min(0).max(100),
+  completedModules: z.number().int().nonnegative(),
+  totalModules: z.number().int().nonnegative(),
+});
+
+export const PathListResponseSchema = z.object({
+  paths: z.array(PathSummarySchema),
+});
+
+export const UnitProgressItemSchema = z.object({
+  moduleId: KebabIdSchema,
+  unitId: z.string().min(1),
+  unitType: UnitTypeSchema,
+  status: UnitStatusSchema,
+  score: z.number().nullable(),
+  commitSha: z.string().nullable(),
+  updatedAt: z.number().int(),
+});
+
+export const ModuleLessonContentSchema = z.object({
+  unitId: KebabIdSchema,
+  title: z.string().min(1),
+  feynmanPrompt: z.string().min(1),
+  markdown: z.string().min(1),
+});
+
+export const ModuleDetailResponseSchema = z.object({
+  module: ModuleSchema,
+  lessons: z.array(ModuleLessonContentSchema),
+  capstoneReadme: z.string().nullable(),
+  capstoneRubric: CapstoneRubricSchema.nullable(),
+  progress: z.array(UnitProgressItemSchema),
+  percentDone: z.number().min(0).max(100),
+});
+
+export const PublicSpotTheBugQuestionSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal("spot_the_bug"),
+  prompt: z.string().min(1),
+  language: z.string().min(1),
+  code: z.string().min(1),
+});
+
+export const PublicParsonsOrderQuestionSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal("parsons_order"),
+  prompt: z.string().min(1),
+  items: z.array(ParsonsOrderItemSchema).min(2),
+});
+
+export const PublicConfigFixQuestionSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal("config_fix"),
+  prompt: z.string().min(1),
+  template_with_blank: z.string().min(1),
+});
+
+export const PublicScenarioChoiceQuestionSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal("scenario_choice"),
+  prompt: z.string().min(1),
+  options: z.array(ScenarioOptionSchema).min(2),
+});
+
+export const PublicAssessmentQuestionSchema = z.discriminatedUnion("kind", [
+  PublicSpotTheBugQuestionSchema,
+  PublicParsonsOrderQuestionSchema,
+  PublicConfigFixQuestionSchema,
+  PublicScenarioChoiceQuestionSchema,
+]);
+
+export const PublicAssessmentResponseSchema = z.object({
+  moduleId: KebabIdSchema,
+  testType: z.enum(["pretest", "posttest"]),
+  questions: z.array(PublicAssessmentQuestionSchema).min(1),
 });
 
 export const SpotTheBugAnswerSchema = z.object({
@@ -153,6 +264,71 @@ export const MistakeLogItemSchema = z.object({
   createdAt: z.number().int(),
 });
 
+export const CreateMistakeLogRequestSchema = z.object({
+  moduleId: KebabIdSchema,
+  domain: DomainSchema,
+  topicTag: z.string().trim().min(1),
+  symptom: z.string().trim().min(1),
+  rootCause: z.string().trim().min(1),
+  takeaway: z.string().trim().min(1),
+});
+
+export const UpdateMistakeLogRequestSchema = z.object({
+  topicTag: z.string().trim().min(1).optional(),
+  symptom: z.string().trim().min(1).optional(),
+  rootCause: z.string().trim().min(1).optional(),
+  takeaway: z.string().trim().min(1).optional(),
+  markReviewed: z.boolean().optional(),
+});
+
+export const MistakeLogListResponseSchema = z.object({
+  items: z.array(MistakeLogItemSchema),
+});
+
+export const DeleteMistakeLogResponseSchema = z.object({
+  ok: z.literal(true),
+});
+
+export const WarmupMistakeItemSchema = z.object({
+  itemId: z.string().min(1),
+  source: z.literal("mistake_log"),
+  mistake: MistakeLogItemSchema,
+});
+
+export const WarmupQuestionItemSchema = z.object({
+  itemId: z.string().min(1),
+  source: z.literal("posttest_question"),
+  moduleId: KebabIdSchema,
+  question: PublicAssessmentQuestionSchema,
+});
+
+export const WarmupItemSchema = z.discriminatedUnion("source", [
+  WarmupMistakeItemSchema,
+  WarmupQuestionItemSchema,
+]);
+
+export const WarmupResponseSchema = z.object({
+  items: z.array(WarmupItemSchema),
+  totalAvailable: z.number().int().nonnegative(),
+});
+
+export const WarmupQuestionSubmissionSchema = z.object({
+  moduleId: KebabIdSchema,
+  answer: AssessmentAnswerSchema,
+});
+
+export const SubmitWarmupRequestSchema = z.object({
+  reviewedMistakeIds: z.array(z.number().int().positive()).default([]),
+  answers: z.array(WarmupQuestionSubmissionSchema).default([]),
+});
+
+export const SubmitWarmupResponseSchema = z.object({
+  ok: z.literal(true),
+  reviewedCount: z.number().int().nonnegative(),
+  score: z.number().min(0).max(100).nullable(),
+  results: z.array(QuestionResultSchema),
+});
+
 export const CurriculumSyncResponseSchema = z.object({
   ok: z.boolean(),
   modulesLoaded: z.number().int().nonnegative(),
@@ -189,7 +365,21 @@ export type AuthStatusResponse = z.infer<typeof AuthStatusResponseSchema>;
 export type MilestoneProgress = z.infer<typeof MilestoneProgressSchema>;
 export type RemainingCounts = z.infer<typeof RemainingCountsSchema>;
 export type SkillMapNode = z.infer<typeof SkillMapNodeSchema>;
+export type LearningEventItem = z.infer<typeof LearningEventItemSchema>;
+export type TimelineResponse = z.infer<typeof TimelineResponseSchema>;
+export type SkillMapEdge = z.infer<typeof SkillMapEdgeSchema>;
 export type PathProgressResponse = z.infer<typeof PathProgressResponseSchema>;
+export type PathSummary = z.infer<typeof PathSummarySchema>;
+export type PathListResponse = z.infer<typeof PathListResponseSchema>;
+export type UnitProgressItem = z.infer<typeof UnitProgressItemSchema>;
+export type ModuleLessonContent = z.infer<typeof ModuleLessonContentSchema>;
+export type ModuleDetailResponse = z.infer<typeof ModuleDetailResponseSchema>;
+export type PublicSpotTheBugQuestion = z.infer<typeof PublicSpotTheBugQuestionSchema>;
+export type PublicParsonsOrderQuestion = z.infer<typeof PublicParsonsOrderQuestionSchema>;
+export type PublicConfigFixQuestion = z.infer<typeof PublicConfigFixQuestionSchema>;
+export type PublicScenarioChoiceQuestion = z.infer<typeof PublicScenarioChoiceQuestionSchema>;
+export type PublicAssessmentQuestion = z.infer<typeof PublicAssessmentQuestionSchema>;
+export type PublicAssessmentResponse = z.infer<typeof PublicAssessmentResponseSchema>;
 export type AssessmentAnswer = z.infer<typeof AssessmentAnswerSchema>;
 export type SubmitAssessmentRequest = z.infer<typeof SubmitAssessmentRequestSchema>;
 export type QuestionResult = z.infer<typeof QuestionResultSchema>;
@@ -199,6 +389,17 @@ export type LaunchLabResponse = z.infer<typeof LaunchLabResponseSchema>;
 export type ChatMessageRequest = z.infer<typeof ChatMessageRequestSchema>;
 export type ChatMessageResponse = z.infer<typeof ChatMessageResponseSchema>;
 export type MistakeLogItem = z.infer<typeof MistakeLogItemSchema>;
+export type CreateMistakeLogRequest = z.infer<typeof CreateMistakeLogRequestSchema>;
+export type UpdateMistakeLogRequest = z.infer<typeof UpdateMistakeLogRequestSchema>;
+export type MistakeLogListResponse = z.infer<typeof MistakeLogListResponseSchema>;
+export type DeleteMistakeLogResponse = z.infer<typeof DeleteMistakeLogResponseSchema>;
+export type WarmupMistakeItem = z.infer<typeof WarmupMistakeItemSchema>;
+export type WarmupQuestionItem = z.infer<typeof WarmupQuestionItemSchema>;
+export type WarmupItem = z.infer<typeof WarmupItemSchema>;
+export type WarmupResponse = z.infer<typeof WarmupResponseSchema>;
+export type WarmupQuestionSubmission = z.infer<typeof WarmupQuestionSubmissionSchema>;
+export type SubmitWarmupRequest = z.infer<typeof SubmitWarmupRequestSchema>;
+export type SubmitWarmupResponse = z.infer<typeof SubmitWarmupResponseSchema>;
 export type CurriculumSyncResponse = z.infer<typeof CurriculumSyncResponseSchema>;
 export type GitHubGradeWebhookPayload = z.infer<typeof GitHubGradeWebhookPayloadSchema>;
 export type MlLabSplitMeta = z.infer<typeof MlLabSplitMetaSchema>;

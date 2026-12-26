@@ -4,14 +4,18 @@ import {
   AssessmentQuestionSchema,
   CapstoneRubricSchema,
   ChatMessageRequestSchema,
+  CreateMistakeLogRequestSchema,
   GitHubGradeWebhookPayloadSchema,
   LearningPathSchema,
   MODULE_WEIGHTS,
   MlLabReportPayloadSchema,
   ModuleSchema,
   PathProgressResponseSchema,
+  PublicAssessmentResponseSchema,
   StepThroughBlockSchema,
   SubmitAssessmentRequestSchema,
+  SubmitWarmupRequestSchema,
+  WarmupResponseSchema,
   WsMessageSchema,
 } from "../index.js";
 
@@ -379,6 +383,122 @@ describe("API Payload Schemas", () => {
       ],
     });
     expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data.edges).toEqual([]);
+      expect(res.data.timeline).toEqual([]);
+    }
+
+    const withTimelineAndEdges = PathProgressResponseSchema.safeParse({
+      pathId: "sample",
+      title: "Sample Path",
+      percentDone: 50,
+      percentRemaining: 50,
+      milestones: [
+        {
+          milestoneId: "m1-http",
+          title: "Milestone 1",
+          percentDone: 50,
+          completedModules: 0,
+          totalModules: 1,
+        },
+      ],
+      remaining: {
+        modules: 1,
+        feynmanGates: 0,
+        labs: 0,
+        posttests: 1,
+        capstones: 1,
+      },
+      skillMap: [
+        {
+          moduleId: "sample-http",
+          title: "HTTP",
+          domain: "web",
+          state: "in_progress",
+          percentDone: 50,
+          prerequisites: [],
+        },
+      ],
+      edges: [{ id: "core->sample-http", source: "core", target: "sample-http" }],
+      timeline: [
+        {
+          id: 1,
+          moduleId: "sample-http",
+          unitId: "posttest",
+          eventType: "posttest_passed",
+          meta: { score: 100 },
+          createdAt: 1700000000000,
+        },
+      ],
+    });
+    expect(withTimelineAndEdges.success).toBe(true);
+  });
+
+  it("validates public assessment, mistake log CRUD, and warmup schemas", () => {
+    expect(
+      PublicAssessmentResponseSchema.safeParse({
+        moduleId: "sample-http",
+        testType: "pretest",
+        questions: [
+          {
+            id: "q1",
+            kind: "spot_the_bug",
+            prompt: "Find bug",
+            language: "js",
+            code: "const a = 1;",
+          },
+          {
+            id: "q2",
+            kind: "config_fix",
+            prompt: "Fix status",
+            template_with_blank: "HTTP/1.1 ____",
+          },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      CreateMistakeLogRequestSchema.safeParse({
+        moduleId: "sample-http",
+        domain: "web",
+        topicTag: "tcp-framing",
+        symptom: "Truncated payload",
+        rootCause: "Used string length instead of byte length",
+        takeaway: "Use Buffer.byteLength",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      WarmupResponseSchema.safeParse({
+        items: [
+          {
+            itemId: "mistake:1",
+            source: "mistake_log",
+            mistake: {
+              id: 1,
+              moduleId: "sample-http",
+              domain: "web",
+              topicTag: "tcp-framing",
+              symptom: "Truncated payload",
+              rootCause: "Used string length",
+              takeaway: "Use Buffer.byteLength",
+              reviewCnt: 0,
+              lastReview: null,
+              createdAt: 1700000000000,
+            },
+          },
+        ],
+        totalAvailable: 1,
+      }).success,
+    ).toBe(true);
+
+    const parsedSubmit = SubmitWarmupRequestSchema.safeParse({
+      reviewedMistakeIds: [1],
+    });
+    expect(parsedSubmit.success).toBe(true);
+    if (parsedSubmit.success) {
+      expect(parsedSubmit.data.answers).toEqual([]);
+    }
   });
 
   it("validates SubmitAssessmentRequestSchema, ChatMessageRequestSchema, Webhook, and ML Report", () => {

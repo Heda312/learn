@@ -16,11 +16,11 @@
 - [x] **Gate:** `pnpm -r build` passes, `pnpm validate:curriculum` passes, Zod unit tests pass
 
 ## Phase 2A: Backend Core API (No WS / No LLM)
-- [ ] Fastify server setup + static `APP_AUTH_TOKEN` auth (cookie + Bearer) + `/api/health`
-- [ ] Curriculum loader from `CURRICULUM_DIR` + `/api/curriculum/sync`
-- [ ] Progress Engine (compute on read, weighted %, concrete remaining counts, Skill Map states)
-- [ ] REST routes: paths, modules, pre/post-test grading (auto-skip >= 80%), mistake logs + `.md` export, 5-min warmup
-- [ ] **Gate:** `pnpm --filter @learnforge/server test` passes, `curl` to `/api/paths/sample/progress` returns valid JSON
+- [x] Fastify server setup + static `APP_AUTH_TOKEN` auth (cookie + Bearer) + `/api/health`
+- [x] Curriculum loader from `CURRICULUM_DIR` + `/api/curriculum/sync`
+- [x] Progress Engine (compute on read, weighted %, concrete remaining counts, Skill Map states)
+- [x] REST routes: paths, modules, pre/post-test grading (auto-skip >= 80%), mistake logs + `.md` export, 5-min warmup
+- [x] **Gate:** `pnpm --filter @learnforge/server test` passes, `curl` to `/api/paths/sample/progress` returns valid JSON
 
 ## Phase 2B: Frontend Web Portal
 - [ ] Vite + React + Tailwind consuming `@learnforge/shared`
@@ -70,3 +70,9 @@
   - Built `@learnforge/validator` (`packages/validator/src/{validate,cli}.ts`) wired to `pnpm validate:curriculum` validating schemas, `tests/grade.sh` & rubric existence, lesson `step-through` blocks, path traversal safety, orphan modules, and prerequisite cycles (7 Vitest tests passing).
   - Created Drizzle ORM SQLite schema for all 6 Section 4 tables (`apps/server/src/db/{schema,index}.ts`) with `WAL` mode, `foreign_keys = ON`, and idempotent DDL initialization (2 Vitest tests verifying WAL, CRUD, PKs, defaults, and FK cascade). **Quirk:** `better-sqlite3@13.2.0` ships bundled N-API prebuilds (`prebuilds/*.node`) and is listed under `ignoredBuiltDependencies` in `pnpm-workspace.yaml` so `pnpm install` does not trigger unnecessary `node-gyp` builds on Windows.
   - Seeded `curriculum/paths/sample.yaml` (`id: sample`, ready for Phase 2A `/api/paths/sample/progress`) and `curriculum/modules/sample-http/` (lesson, 4-kind pre/post-tests, `lab-0`, capstone rubric, and `tests/grade.sh`). No server routes, React UI, or VS Code extension files were added.
+- **Phase 2A:**
+  - Extended `@learnforge/shared` (`packages/shared/src/api.ts`) with Zod contracts for `LearningEventItem`, `SkillMapEdge`, `PathSummary`/`PathListResponse`, `ModuleDetailResponse`, sanitized `PublicAssessmentQuestion`/`PublicAssessmentResponse` (answer keys & explanations stripped), Mistake Logs CRUD, and 5-Minute Warmup request/response payloads; added `edges` and `timeline` (default `[]`) to `PathProgressResponseSchema` (16/16 shared tests passing).
+  - Built Fastify core server (`apps/server/src/{app,index,auth}.ts`) with constant-time SHA-256 + `crypto.timingSafeEqual` verification of `APP_AUTH_TOKEN` via HTTP-only `SameSite=Lax` cookie (`learnforge_token`) or `Authorization: Bearer` header, plus public `/api/health` and `/api/auth/{login,logout,status}`.
+  - Implemented atomic `CurriculumLoader` (`apps/server/src/curriculum/loader.ts`) reading/validating paths, modules, lessons (path-traversal guarded), assessments, and rubrics from `CURRICULUM_DIR`, with `POST /api/curriculum/sync` supporting optional `git pull --ff-only`.
+  - Implemented compute-on-read Progress Engine (`services/progress.ts`: 10% Feynman / 40% Labs / 20% Post-test / 30% Capstone, shared-module reflection, Skill Map `locked`/`in_progress`/`passed`/`mastered` nodes + edges, concrete remaining counts, `learning_events` timeline), 4-kind Assessment Grader (`services/assessments.ts`: pretest `>= 80%` auto-skipping basic `feynman` + `under_the_hood`/`clean_build` labs without downgrading passed units), Mistake Logs CRUD + `.md` export (`services/mistakes.ts`), and 5-Minute Warmup selector & submission (`services/warmup.ts`) wired across `apps/server/src/routes/{curriculum,assessments,mistakes,warmup}.ts`.
+  - Added Vitest suites (`progress.test.ts`, `assessments.test.ts`, `api.test.ts`; 13 server tests, 36 total workspace tests passing), verified `pnpm -r build`, `pnpm test`, `pnpm validate:curriculum`, and live HTTP `curl` against `/api/health` (`200`) and `/api/paths/sample/progress` (`401` unauthenticated, `200` valid JSON with Bearer token). No WebSocket Hub, LLM client, or Frontend UI added yet.
