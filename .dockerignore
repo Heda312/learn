@@ -1,0 +1,32 @@
+# Dependencies & build outputs (rebuilt cleanly inside Linux builder stage)
+node_modules
+packages/*/node_modules
+apps/*/node_modules
+dist
+packages/*/dist
+apps/*/dist
+*.tsbuildinfo
+coverage
+
+# Exclude VS Code extension source/artifacts from server Docker context
+# (keep package.json only so `pnpm install --frozen-lockfile` validates workspace importers)
+apps/vscode-ext/*
+!apps/vscode-ext/package.json
+
+# Runtime state, SQLite databases, and local secrets
+/data
+apps/server/data
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+
+# Git metadata, editor configs, docs, and packaged extensions
+.git
+.vscode
+docs
+*.vsix
+.DS_Store
+Thumbs.db
