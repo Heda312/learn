@@ -23,13 +23,13 @@
 - [x] **Gate:** `pnpm --filter @learnforge/server test` passes, `curl` to `/api/paths/sample/progress` returns valid JSON
 
 ## Phase 2B: Frontend Web Portal
-- [ ] Vite + React + Tailwind consuming `@learnforge/shared`
-- [ ] Auth gate + Dashboard (Path Switcher, Progress Header, React Flow Skill Map, Activity Heatmap, Completed Inventory)
-- [ ] Module view (Markdown + Mermaid.js + Step-Through JSON + Feynman Gate)
-- [ ] Interactive Assessment UI for all 4 question kinds
-- [ ] Chat Tutor drawer placeholder + Launch Lab button + VS Code connection badge
-- [ ] Fastify static serving of `apps/web/dist`
-- [ ] **Gate:** `pnpm --filter @learnforge/web build` passes, local login + Skill Map + dummy Pre-test flow works end-to-end
+- [x] Vite + React + Tailwind consuming `@learnforge/shared`
+- [x] Auth gate + Dashboard (Path Switcher, Progress Header, React Flow Skill Map, Activity Heatmap, Completed Inventory)
+- [x] Module view (Markdown + Mermaid.js + Step-Through JSON + Feynman Gate)
+- [x] Interactive Assessment UI for all 4 question kinds
+- [x] Chat Tutor drawer placeholder + Launch Lab button + VS Code connection badge
+- [x] Fastify static serving of `apps/web/dist`
+- [x] **Gate:** `pnpm --filter @learnforge/web build` passes, local login + Skill Map + dummy Pre-test flow works end-to-end
 
 ## Phase 3: WebSocket Hub & Thin VS Code Extension
 - [ ] Server `/ws` hub with Bearer auth, `requestId` correlation (5s timeout), WS/REST bridge
@@ -76,3 +76,9 @@
   - Implemented atomic `CurriculumLoader` (`apps/server/src/curriculum/loader.ts`) reading/validating paths, modules, lessons (path-traversal guarded), assessments, and rubrics from `CURRICULUM_DIR`, with `POST /api/curriculum/sync` supporting optional `git pull --ff-only`.
   - Implemented compute-on-read Progress Engine (`services/progress.ts`: 10% Feynman / 40% Labs / 20% Post-test / 30% Capstone, shared-module reflection, Skill Map `locked`/`in_progress`/`passed`/`mastered` nodes + edges, concrete remaining counts, `learning_events` timeline), 4-kind Assessment Grader (`services/assessments.ts`: pretest `>= 80%` auto-skipping basic `feynman` + `under_the_hood`/`clean_build` labs without downgrading passed units), Mistake Logs CRUD + `.md` export (`services/mistakes.ts`), and 5-Minute Warmup selector & submission (`services/warmup.ts`) wired across `apps/server/src/routes/{curriculum,assessments,mistakes,warmup}.ts`.
   - Added Vitest suites (`progress.test.ts`, `assessments.test.ts`, `api.test.ts`; 13 server tests, 36 total workspace tests passing), verified `pnpm -r build`, `pnpm test`, `pnpm validate:curriculum`, and live HTTP `curl` against `/api/health` (`200`) and `/api/paths/sample/progress` (`401` unauthenticated, `200` valid JSON with Bearer token). No WebSocket Hub, LLM client, or Frontend UI added yet.
+- **Phase 2B:**
+  - Scaffolded `@learnforge/web` (`apps/web/`) with Vite 6, React 18, Tailwind CSS v3 (pure JS for Alpine/pnpm compatibility), React Router, React Flow (`@xyflow/react`), Mermaid.js v11, and `react-markdown` + `remark-gfm`, with a typed REST client (`src/api/client.ts`) validating all responses strictly through `@learnforge/shared` Zod schemas.
+  - Built `AuthGate` (token/PIN cookie login via `/api/auth/login`), `AppShell` (live `/api/health` VS Code connection badge, curriculum sync, lock/logout, global AI Tutor drawer toggle), and `DashboardPage` (Path Switcher, server-computed Progress Header with `% done` / milestones / concrete remaining counts, interactive React Flow `SkillMap` colored by `locked`/`in_progress`/`passed`/`mastered`, 20-week `ActivityHeatmap` with zero gamification, and `CompletedInventory` tab).
+  - Built `ModulePage` (Pre-test card, `LessonMarkdown` rendering Mermaid diagrams and interactive `StepThroughViewer` validated via `StepThroughBlockSchema`, `FeynmanGateBox` with local draft persistence, Labs + `LaunchLabButton` showing VS Code status, Post-test card, and Mini Capstone README/rubric), plus `ChatTutorDrawer` placeholder (Hint Ladder L1–L4, `tutor`/`feynman`/`grill_me` modes).
+  - Built `AssessmentQuestionCard` supporting all 4 interactive kinds (`spot_the_bug` clickable code lines, `parsons_order` drag-and-drop + Up/Down buttons with deterministic initial shuffle, `config_fix` live template blank highlight + input, `scenario_choice` option cards) powering `AssessmentPage` (Pre/Post-test), `WarmupPage` (5-Minute Warmup), and `MistakesPage` (CRUD + `.md` export).
+  - Configured `@fastify/static` in `apps/server/src/{app,index}.ts` (`resolveDefaultWebDistDir()` supporting `WEB_DIST_DIR`, `./public`, and `apps/web/dist` with SPA `index.html` fallback while preserving `/api/*` `401`/`404` and missing-asset `404`). Verified `pnpm validate:curriculum`, `pnpm -r build`, `pnpm --filter @learnforge/web build`, `pnpm test` (41/41 passing across all 4 packages), and live HTTP E2E login + SPA assets + Skill Map + dummy Pre-test (`0% -> 50%`, basic units auto-skipped). No Phase 3 WebSocket Hub or Phase 4 LLM Orchestrator added.

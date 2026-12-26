@@ -1,4 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import cookie from "@fastify/cookie";
+import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance } from "fastify";
 import { HealthResponseSchema } from "@learnforge/shared";
 import { registerAuth } from "./auth.js";
@@ -17,6 +21,45 @@ export interface BuildAppOptions {
   curriculumLoader?: CurriculumLoader;
   logger?: boolean;
   runGitPullOnSync?: boolean;
+  staticDir?: string;
+  serveStatic?: boolean;
+}
+
+function hasIndexHtml(dirPath: string): boolean {
+  return (
+    fs.existsSync(dirPath) &&
+    fs.statSync(dirPath).isDirectory() &&
+    fs.existsSync(path.join(dirPath, "index.html"))
+  );
+}
+
+export function resolveDefaultWebDistDir(): string | null {
+  const candidates: string[] = [];
+
+  const envDir = process.env.WEB_DIST_DIR?.trim();
+  if (envDir) {
+    candidates.push(path.resolve(envDir));
+  }
+
+  // Docker Stage 2 serves built SPA from ./public; monorepo runs from root or apps/server
+  candidates.push(
+    path.resolve(process.cwd(), "public"),
+    path.resolve(process.cwd(), "apps/web/dist"),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist"),
+  );
+
+  for (const candidate of candidates) {
+    if (hasIndexHtml(candidate)) {
+      return candidate;
+    }
+  }
+
+  return null;
+}
+
+function getPathname(rawUrl: string): string {
+  const queryIndex = rawUrl.indexOf("?");
+  return queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
 }
 
 export async function buildApp(
@@ -64,6 +107,48 @@ export async function buildApp(
   registerAssessmentRoutes(app, { dbHandle, curriculumLoader });
   registerMistakeRoutes(app, { dbHandle });
   registerWarmupRoutes(app, { dbHandle, curriculumLoader });
+
+  const resolvedStaticDir = options.staticDir
+    ? path.resolve(options.staticDir)
+    : resolveDefaultWebDistDir();
+  const shouldServeStatic =
+    options.serveStatic ??
+    (process.env.NODE_ENV === "production" || Boolean(options.staticDir));
+
+  if (
+    shouldServeStatic &&
+    resolvedStaticDir &&
+    hasIndexHtml(resolvedStaticDir)
+  ) {
+    await app.register(fastifyStatic, {
+      root: resolvedStaticDir,
+      prefix: "/",
+      wildcard: false,
+    });
+
+    app.setNotFoundHandler((request, reply) => {
+      const pathname = getPathname(request.url);
+      if (
+        pathname === "/api" ||
+        pathname.startsWith("/api/") ||
+        pathname === "/ws" ||
+        pathname.startsWith("/ws/")
+      ) {
+        return reply.code(404).send({ error: "Not Found" });
+      }
+
+      if (
+        (request.method === "GET" || request.method === "HEAD") &&
+        path.posix.extname(pathname) === ""
+      ) {
+        return reply
+          .type("text/html; charset=utf-8")
+          .sendFile("index.html");
+      }
+
+      return reply.code(404).send({ error: "Not Found" });
+    });
+  }
 
   if (ownsDb) {
     app.addHook("onClose", async () => {

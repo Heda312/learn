@@ -557,4 +557,71 @@ describe("Fastify Server Core API (Phase 2A)", () => {
     );
     expect(timeline.events.some((e) => e.eventType === "warmup_done")).toBe(true);
   });
+
+  it("serves static SPA assets, falls back client routes to index.html, and preserves API 401/404 behavior", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "learnforge-spa-"));
+    const dbPath = path.join(tmpDir, "learnforge.db");
+    const staticDir = path.join(tmpDir, "dist");
+    fs.mkdirSync(path.join(staticDir, "assets"), { recursive: true });
+    fs.writeFileSync(
+      path.join(staticDir, "index.html"),
+      "<!doctype html><html><body><div id=\"root\">LearnForge SPA</div></body></html>",
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(staticDir, "assets", "app.js"),
+      "console.log('learnforge');",
+      "utf8",
+    );
+
+    const app = await buildApp({
+      authToken: TEST_TOKEN,
+      dbPath,
+      curriculumDir: resolveDefaultCurriculumDir(),
+      runGitPullOnSync: false,
+      staticDir,
+      serveStatic: true,
+    });
+    cleanups.push({ app, tmpDir });
+
+    const rootRes = await app.inject({ method: "GET", url: "/" });
+    expect(rootRes.statusCode).toBe(200);
+    expect(rootRes.headers["content-type"]).toContain("text/html");
+    expect(rootRes.body).toContain("LearnForge SPA");
+
+    const assetRes = await app.inject({
+      method: "GET",
+      url: "/assets/app.js",
+    });
+    expect(assetRes.statusCode).toBe(200);
+    expect(assetRes.body).toContain("learnforge");
+
+    const deepLinkRes = await app.inject({
+      method: "GET",
+      url: "/modules/sample-http",
+    });
+    expect(deepLinkRes.statusCode).toBe(200);
+    expect(deepLinkRes.headers["content-type"]).toContain("text/html");
+    expect(deepLinkRes.body).toContain("LearnForge SPA");
+
+    const missingAssetRes = await app.inject({
+      method: "GET",
+      url: "/assets/missing.js",
+    });
+    expect(missingAssetRes.statusCode).toBe(404);
+
+    const unauthApi404 = await app.inject({
+      method: "GET",
+      url: "/api/nonexistent",
+    });
+    expect(unauthApi404.statusCode).toBe(401);
+
+    const authApi404 = await app.inject({
+      method: "GET",
+      url: "/api/nonexistent",
+      headers: bearerHeaders,
+    });
+    expect(authApi404.statusCode).toBe(404);
+    expect(authApi404.json()).toEqual({ error: "Not Found" });
+  });
 });

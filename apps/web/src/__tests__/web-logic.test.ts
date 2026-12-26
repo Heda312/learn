@@ -1,0 +1,231 @@
+import { describe, expect, it } from "vitest";
+import type {
+  LearningEventItem,
+  PublicAssessmentQuestion,
+  SkillMapEdge,
+  SkillMapNode,
+} from "@learnforge/shared";
+import {
+  buildInitialAnswerMap,
+  collectCompleteAnswers,
+  createShuffledParsonsOrder,
+  isQuestionAnswered,
+  moveOrderedItem,
+  toggleSelectedLine,
+} from "../lib/assessmentState.js";
+import {
+  buildActivityHeatmap,
+  countToIntensity,
+  formatLocalDateKey,
+} from "../lib/heatmap.js";
+import { buildSkillMapLayout } from "../lib/skillMapLayout.js";
+import { parseStepThroughBlock } from "../lib/stepThrough.js";
+
+describe("apps/web pure logic modules", () => {
+  it("computes topological Skill Map DAG columns and edge styling", () => {
+    const skillNodes: SkillMapNode[] = [
+      {
+        moduleId: "core-tcp",
+        title: "TCP Foundations",
+        domain: "network",
+        state: "mastered",
+        percentDone: 100,
+        prerequisites: [],
+      },
+      {
+        moduleId: "sample-http",
+        title: "HTTP Framing",
+        domain: "web",
+        state: "in_progress",
+        percentDone: 50,
+        prerequisites: ["core-tcp"],
+      },
+      {
+        moduleId: "net-proxy",
+        title: "Reverse Proxy",
+        domain: "network",
+        state: "locked",
+        percentDone: 0,
+        prerequisites: ["sample-http"],
+      },
+    ];
+    const skillEdges: SkillMapEdge[] = [
+      { id: "core-tcp->sample-http", source: "core-tcp", target: "sample-http" },
+      { id: "sample-http->net-proxy", source: "sample-http", target: "net-proxy" },
+    ];
+
+    const layout = buildSkillMapLayout(skillNodes, skillEdges);
+    expect(layout.nodes).toHaveLength(3);
+    expect(layout.edges).toHaveLength(2);
+
+    const tcp = layout.nodes.find((n) => n.id === "core-tcp");
+    const http = layout.nodes.find((n) => n.id === "sample-http");
+    const proxy = layout.nodes.find((n) => n.id === "net-proxy");
+
+    expect(tcp).toBeDefined();
+    expect(http).toBeDefined();
+    expect(proxy).toBeDefined();
+    expect((tcp?.position.x ?? 0) < (http?.position.x ?? 0)).toBe(true);
+    expect((http?.position.x ?? 0) < (proxy?.position.x ?? 0)).toBe(true);
+
+    const completedEdge = layout.edges.find(
+      (e) => e.id === "core-tcp->sample-http",
+    );
+    expect(completedEdge?.style?.stroke).toBe("#10b981");
+  });
+
+  it("aggregates learning_events into a factual daily activity heatmap", () => {
+    const now = new Date(2026, 11, 26, 12, 0, 0);
+    const yesterday = new Date(2026, 11, 25, 15, 30, 0);
+    const events: LearningEventItem[] = [
+      {
+        id: 1,
+        moduleId: "sample-http",
+        unitId: "posttest",
+        eventType: "posttest_passed",
+        meta: { score: 100 },
+        createdAt: now.getTime(),
+      },
+      {
+        id: 2,
+        moduleId: "sample-http",
+        unitId: "warmup",
+        eventType: "warmup_done",
+        meta: null,
+        createdAt: now.getTime() - 1000,
+      },
+      {
+        id: 3,
+        moduleId: "sample-http",
+        unitId: "lab-0-raw-http-parser",
+        eventType: "lab_passed",
+        meta: null,
+        createdAt: yesterday.getTime(),
+      },
+    ];
+
+    const grid = buildActivityHeatmap(events, { weeks: 4, now });
+    expect(grid.weeks).toHaveLength(4);
+    expect(grid.totalEventsInRange).toBe(3);
+    expect(grid.activeDays).toBe(2);
+
+    const todayKey = formatLocalDateKey(now);
+    const allCells = grid.weeks.flatMap((w) => w.days);
+    const todayCell = allCells.find((c) => c.dateKey === todayKey);
+    expect(todayCell?.count).toBe(2);
+    expect(todayCell?.intensity).toBe(2);
+    expect(countToIntensity(0)).toBe(0);
+    expect(countToIntensity(5)).toBe(4);
+  });
+
+  it("validates step-through fenced JSON via @learnforge/shared schema", () => {
+    const validJson = JSON.stringify({
+      title: "HTTP Framing",
+      steps: [
+        { label: "1. Buffer", state: "len=12", note: "Wait for CRLFCRLF" },
+      ],
+    });
+    const okResult = parseStepThroughBlock(validJson);
+    expect(okResult.ok).toBe(true);
+    if (okResult.ok) {
+      expect(okResult.block.title).toBe("HTTP Framing");
+      expect(okResult.block.steps).toHaveLength(1);
+    }
+
+    const badJson = parseStepThroughBlock("{ invalid json");
+    expect(badJson.ok).toBe(false);
+
+    const badSchema = parseStepThroughBlock(
+      JSON.stringify({ title: "Empty", steps: [] }),
+    );
+    expect(badSchema.ok).toBe(false);
+  });
+
+  it("manages all 4 interactive assessment kinds and deterministic Parsons shuffle", () => {
+    const questions: PublicAssessmentQuestion[] = [
+      {
+        id: "q1",
+        kind: "spot_the_bug",
+        prompt: "Pick buggy line",
+        language: "javascript",
+        code: "const a = 1;\nconst b = body.length;",
+      },
+      {
+        id: "q2",
+        kind: "parsons_order",
+        prompt: "Order steps",
+        items: [
+          { id: "s1", text: "Step 1" },
+          { id: "s2", text: "Step 2" },
+          { id: "s3", text: "Step 3" },
+        ],
+      },
+      {
+        id: "q3",
+        kind: "config_fix",
+        prompt: "Fill delimiter",
+        template_with_blank: "buf.indexOf(____)",
+      },
+      {
+        id: "q4",
+        kind: "scenario_choice",
+        prompt: "Choose failure mode",
+        options: [
+          { id: "opt-a", text: "Buffer dropped" },
+          { id: "opt-b", text: "TCP retries" },
+        ],
+      },
+    ];
+
+    const parsonsQuestion = questions[1];
+    expect(parsonsQuestion?.kind).toBe("parsons_order");
+    if (parsonsQuestion && parsonsQuestion.kind === "parsons_order") {
+      const shuffled1 = createShuffledParsonsOrder(parsonsQuestion);
+      const shuffled2 = createShuffledParsonsOrder(parsonsQuestion);
+      expect(shuffled1).toEqual(shuffled2);
+      expect(shuffled1).not.toEqual(["s1", "s2", "s3"]);
+      expect([...shuffled1].sort()).toEqual(["s1", "s2", "s3"]);
+    }
+
+    const answers = buildInitialAnswerMap(questions);
+    expect(isQuestionAnswered(questions[0]!, answers["q1"])).toBe(false);
+    expect(isQuestionAnswered(questions[1]!, answers["q2"])).toBe(true);
+    expect(isQuestionAnswered(questions[2]!, answers["q3"])).toBe(false);
+    expect(isQuestionAnswered(questions[3]!, answers["q4"])).toBe(false);
+    expect(collectCompleteAnswers(questions, answers)).toBeNull();
+
+    answers["q1"] = {
+      questionId: "q1",
+      kind: "spot_the_bug",
+      selectedLines: toggleSelectedLine([], 2),
+    };
+    answers["q2"] = {
+      questionId: "q2",
+      kind: "parsons_order",
+      orderedIds: moveOrderedItem(["s2", "s1", "s3"], 1, 0),
+    };
+    answers["q3"] = {
+      questionId: "q3",
+      kind: "config_fix",
+      value: "'\\r\\n\\r\\n'",
+    };
+    answers["q4"] = {
+      questionId: "q4",
+      kind: "scenario_choice",
+      selectedOptionId: "opt-a",
+    };
+
+    const collected = collectCompleteAnswers(questions, answers);
+    expect(collected).toHaveLength(4);
+    expect(collected?.[0]).toEqual({
+      questionId: "q1",
+      kind: "spot_the_bug",
+      selectedLines: [2],
+    });
+    expect(collected?.[1]).toEqual({
+      questionId: "q2",
+      kind: "parsons_order",
+      orderedIds: ["s1", "s2", "s3"],
+    });
+  });
+});

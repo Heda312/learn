@@ -1,8 +1,12 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildApp } from "./app.js";
+import { buildApp, resolveDefaultWebDistDir } from "./app.js";
 
-export { buildApp, type BuildAppOptions } from "./app.js";
+export {
+  buildApp,
+  resolveDefaultWebDistDir,
+  type BuildAppOptions,
+} from "./app.js";
 export {
   AUTH_COOKIE_NAME,
   extractRequestToken,
@@ -67,10 +71,16 @@ async function startServer(): Promise<void> {
     process.exit(1);
   }
 
+  const serveStatic = process.env.SERVE_STATIC
+    ? process.env.SERVE_STATIC === "true"
+    : process.env.NODE_ENV === "production" ||
+      resolveDefaultWebDistDir() !== null;
+
   const app = await buildApp({
     authToken,
     dbPath: process.env.DB_PATH,
     curriculumDir: process.env.CURRICULUM_DIR,
+    serveStatic,
     logger: true,
   });
 
