@@ -7,12 +7,15 @@ import {
   BridgeToolCallResponseSchema,
   CapstoneRubricSchema,
   ChatMessageRequestSchema,
+  ChatMessageResponseSchema,
   CreateMistakeLogRequestSchema,
   GitHubGradeWebhookPayloadSchema,
+  GitHubGradeWebhookResponseSchema,
   LabStarterArchiveSchema,
   LearningPathSchema,
   MODULE_WEIGHTS,
   MlLabReportPayloadSchema,
+  MlLabReportResponseSchema,
   ModuleSchema,
   PathProgressResponseSchema,
   PublicAssessmentResponseSchema,
@@ -646,6 +649,65 @@ describe("API Payload Schemas", () => {
         timedOut: false,
         data: null,
         error: "VS Code extension is offline",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("validates Phase 4 chat, GitHub webhook, and ML report response schemas", () => {
+    expect(
+      ChatMessageRequestSchema.safeParse({
+        moduleId: "sample-http",
+        unitId: "lab-0-raw-http-parser",
+        mode: "tutor",
+        message: "Why does line 11 fail?",
+        requestedHintLevel: 2,
+        snapshot: {
+          file: "parser.mjs",
+          languageId: "javascript",
+          cursorLine: 11,
+          selectedRange: null,
+          codeSlice: { startLine: 1, endLine: 12, content: "11: return x;" },
+          diagnostics: [],
+          lastTerminalLog: "",
+        },
+      }).success,
+    ).toBe(true);
+
+    expect(
+      ChatMessageResponseSchema.safeParse({
+        sessionId: "sess-1",
+        mode: "tutor",
+        reply: "Check line 11 for the identifier mismatch.",
+        hintLevel: 2,
+        snapshotUsed: true,
+        snapshot: null,
+        toolCallsUsed: ["read_lines"],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      GitHubGradeWebhookResponseSchema.safeParse({
+        ok: true,
+        moduleId: "sample-http",
+        unitId: "capstone-framing-safe-server",
+        unitType: "capstone",
+        unitStatus: "passed",
+        grillMeUnlocked: true,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      MlLabReportResponseSchema.safeParse({
+        ok: true,
+        moduleId: "ml-gradient-descent",
+        unitId: "lab-1-gd",
+        passed: false,
+        unitStatus: "in_progress",
+        checks: {
+          sanityPassed: false,
+          metricsPassed: true,
+          failures: ["Data leakage detected"],
+        },
       }).success,
     ).toBe(true);
   });

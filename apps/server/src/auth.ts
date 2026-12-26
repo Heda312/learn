@@ -13,6 +13,8 @@ const PUBLIC_API_PATHS = new Set<string>([
   "/api/auth/login",
   "/api/auth/logout",
   "/api/auth/status",
+  // Authenticated via strict X-Hub-Signature-256 HMAC-SHA256 against GITHUB_WEBHOOK_SECRET
+  "/api/webhooks/github",
 ]);
 
 function sha256(value: string): Buffer {

@@ -3,6 +3,8 @@ import {
   AuthLoginRequestSchema,
   AuthStatusResponseSchema,
   BridgeSnapshotResponseSchema,
+  ChatMessageRequestSchema,
+  ChatMessageResponseSchema,
   CreateMistakeLogRequestSchema,
   CurriculumSyncResponseSchema,
   DeleteMistakeLogResponseSchema,
@@ -26,6 +28,8 @@ import {
   type AuthLoginRequest,
   type AuthStatusResponse,
   type BridgeSnapshotResponse,
+  type ChatMessageRequest,
+  type ChatMessageResponse,
   type CreateMistakeLogRequest,
   type CurriculumSyncResponse,
   type DeleteMistakeLogResponse,
@@ -142,6 +146,14 @@ export const apiClient = {
   requestSnapshot(): Promise<BridgeSnapshotResponse> {
     return requestJson("/api/ws/snapshot", BridgeSnapshotResponseSchema, {
       method: "POST",
+    });
+  },
+
+  sendChatMessage(payload: ChatMessageRequest): Promise<ChatMessageResponse> {
+    const validated = ChatMessageRequestSchema.parse(payload);
+    return requestJson("/api/chat", ChatMessageResponseSchema, {
+      method: "POST",
+      body: validated,
     });
   },
 

@@ -1,0 +1,242 @@
+name: LearnForge Auto-Grader
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "modules/**"
+  workflow_dispatch:
+    inputs:
+      module_id:
+        description: "Module ID to grade (e.g. sample-http)"
+        required: true
+        type: string
+      unit_id:
+        description: "Lab or Capstone Unit ID (e.g. lab-0-raw-http-parser)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  grade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout learnforge-workspace (depth 2 for HEAD~1 diff)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python 3.11 (for ML labs)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Detect changed module/unit submissions
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+          UNITS_FILE="${RUNNER_TEMP}/changed_units.txt"
+          : > "${UNITS_FILE}"
+
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            MODULE_ID="${{ github.event.inputs.module_id }}"
+            UNIT_ID="${{ github.event.inputs.unit_id }}"
+            if [[ ! "${MODULE_ID}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || [[ ! "${UNIT_ID}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+              echo "::error::Invalid kebab-case module_id or unit_id."
+              exit 1
+            fi
+            echo "${MODULE_ID}/${UNIT_ID}" >> "${UNITS_FILE}"
+          else
+            if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+              CHANGED_FILES="$(git diff --name-only HEAD~1 HEAD)"
+            else
+              CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r HEAD)"
+            fi
+
+            echo "${CHANGED_FILES}" | while IFS= read -r filepath; do
+              if [[ "${filepath}" =~ ^modules/([a-z0-9]+(-[a-z0-9]+)*)/([a-z0-9]+(-[a-z0-9]+)*)/ ]]; then
+                echo "${BASH_REMATCH[1]}/${BASH_REMATCH[3]}" >> "${UNITS_FILE}"
+              fi
+            done
+          fi
+
+          sort -u -o "${UNITS_FILE}" "${UNITS_FILE}"
+
+          if [[ ! -s "${UNITS_FILE}" ]]; then
+            echo "No changed modules/<module_id>/<unit_id>/ directories detected."
+            echo "has_units=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "Units queued for grading:"
+            cat "${UNITS_FILE}"
+            echo "has_units=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Run official anti-tamper graders and report signed webhook
+        if: steps.detect.outputs.has_units == 'true'
+        shell: bash
+        env:
+          LEARNFORGE_WEBHOOK_URL: ${{ secrets.LEARNFORGE_WEBHOOK_URL }}
+          LEARNFORGE_WEBHOOK_SECRET: ${{ secrets.LEARNFORGE_WEBHOOK_SECRET }}
+          LEARNFORGE_CURRICULUM_REPO: ${{ secrets.LEARNFORGE_CURRICULUM_REPO }}
+          LEARNFORGE_CURRICULUM_TOKEN: ${{ secrets.LEARNFORGE_CURRICULUM_TOKEN }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${LEARNFORGE_WEBHOOK_URL}" ]]; then
+            echo "::error::Missing required secret LEARNFORGE_WEBHOOK_URL"
+            exit 1
+          fi
+          if [[ -z "${LEARNFORGE_WEBHOOK_SECRET}" ]]; then
+            echo "::error::Missing required secret LEARNFORGE_WEBHOOK_SECRET"
+            exit 1
+          fi
+          if [[ -z "${LEARNFORGE_CURRICULUM_REPO}" ]]; then
+            echo "::error::Missing required secret LEARNFORGE_CURRICULUM_REPO (e.g. owner/learnforge)"
+            exit 1
+          fi
+
+          CURRICULUM_CLONE_DIR="${RUNNER_TEMP}/official-curriculum"
+          rm -rf "${CURRICULUM_CLONE_DIR}"
+
+          if [[ -n "${LEARNFORGE_CURRICULUM_TOKEN}" ]]; then
+            CLONE_URL="https://x-access-token:${LEARNFORGE_CURRICULUM_TOKEN}@github.com/${LEARNFORGE_CURRICULUM_REPO}.git"
+          else
+            CLONE_URL="https://github.com/${LEARNFORGE_CURRICULUM_REPO}.git"
+          fi
+
+          # Sparse-checkout ONLY official tests/grade.sh & module.yaml from curriculum repo (anti-tamper)
+          git clone --filter=blob:none --no-checkout --depth 1 "${CLONE_URL}" "${CURRICULUM_CLONE_DIR}" >/dev/null 2>&1
+
+          SPARSE_PATHS=()
+          while IFS= read -r target; do
+            [[ -z "${target}" ]] && continue
+            MODULE_ID="${target%%/*}"
+            UNIT_ID="${target#*/}"
+            # Support both monorepo layout (curriculum/modules/...) and standalone curriculum repo (modules/...)
+            SPARSE_PATHS+=(
+              "curriculum/modules/${MODULE_ID}/module.yaml"
+              "curriculum/modules/${MODULE_ID}/labs/${UNIT_ID}/tests"
+              "curriculum/modules/${MODULE_ID}/capstone/tests"
+              "modules/${MODULE_ID}/module.yaml"
+              "modules/${MODULE_ID}/labs/${UNIT_ID}/tests"
+              "modules/${MODULE_ID}/capstone/tests"
+            )
+          done < "${RUNNER_TEMP}/changed_units.txt"
+
+          git -C "${CURRICULUM_CLONE_DIR}" sparse-checkout set --no-cone "${SPARSE_PATHS[@]}"
+          git -C "${CURRICULUM_CLONE_DIR}" checkout >/dev/null 2>&1
+
+          OVERALL_FAILED=0
+
+          while IFS= read -r target; do
+            [[ -z "${target}" ]] && continue
+            MODULE_ID="${target%%/*}"
+            UNIT_ID="${target#*/}"
+            SUBMISSION_DIR="${GITHUB_WORKSPACE}/modules/${MODULE_ID}/${UNIT_ID}"
+
+            if [[ ! -d "${SUBMISSION_DIR}" ]]; then
+              echo "Skipping deleted submission directory: ${SUBMISSION_DIR}"
+              continue
+            fi
+
+            MODULE_ROOT=""
+            if [[ -d "${CURRICULUM_CLONE_DIR}/curriculum/modules/${MODULE_ID}" ]]; then
+              MODULE_ROOT="${CURRICULUM_CLONE_DIR}/curriculum/modules/${MODULE_ID}"
+            elif [[ -d "${CURRICULUM_CLONE_DIR}/modules/${MODULE_ID}" ]]; then
+              MODULE_ROOT="${CURRICULUM_CLONE_DIR}/modules/${MODULE_ID}"
+            fi
+
+            GRADE_SCRIPT=""
+            if [[ -n "${MODULE_ROOT}" && -f "${MODULE_ROOT}/labs/${UNIT_ID}/tests/grade.sh" ]]; then
+              GRADE_SCRIPT="${MODULE_ROOT}/labs/${UNIT_ID}/tests/grade.sh"
+            elif [[ -n "${MODULE_ROOT}" && -f "${MODULE_ROOT}/capstone/tests/grade.sh" ]]; then
+              if [[ "${UNIT_ID}" == "capstone" || "${UNIT_ID}" == capstone-* ]] || grep -Eq "id:[[:space:]]*['\"]?${UNIT_ID}['\"]?" "${MODULE_ROOT}/module.yaml" 2>/dev/null; then
+                GRADE_SCRIPT="${MODULE_ROOT}/capstone/tests/grade.sh"
+              fi
+            fi
+
+            LOG_FILE="${RUNNER_TEMP}/grade-${MODULE_ID}-${UNIT_ID}.log"
+            STATUS="failed"
+
+            if [[ -z "${GRADE_SCRIPT}" ]]; then
+              echo "FAIL: Official grade.sh not found in curriculum repo for ${MODULE_ID}/${UNIT_ID}" > "${LOG_FILE}"
+              OVERALL_FAILED=1
+            else
+              echo "=== Grading ${MODULE_ID}/${UNIT_ID} using official ${GRADE_SCRIPT} ==="
+              set +e
+              bash "${GRADE_SCRIPT}" "${SUBMISSION_DIR}" > "${LOG_FILE}" 2>&1
+              EXIT_CODE=$?
+              set -e
+
+              cat "${LOG_FILE}"
+
+              if [[ ${EXIT_CODE} -eq 0 ]]; then
+                STATUS="passed"
+              else
+                STATUS="failed"
+                OVERALL_FAILED=1
+              fi
+            fi
+
+            PAYLOAD_FILE="${RUNNER_TEMP}/payload-${MODULE_ID}-${UNIT_ID}.json"
+            SIG_FILE="${RUNNER_TEMP}/sig-${MODULE_ID}-${UNIT_ID}.txt"
+
+            # Build canonical JSON + HMAC-SHA256 signature over exact raw bytes
+            MODULE_ID="${MODULE_ID}" \
+            UNIT_ID="${UNIT_ID}" \
+            STATUS="${STATUS}" \
+            LOG_FILE="${LOG_FILE}" \
+            PAYLOAD_FILE="${PAYLOAD_FILE}" \
+            SIG_FILE="${SIG_FILE}" \
+            node -e '
+              const crypto = require("node:crypto");
+              const fs = require("node:fs");
+
+              const rawLog = fs.existsSync(process.env.LOG_FILE)
+                ? fs.readFileSync(process.env.LOG_FILE, "utf8")
+                : "";
+              const logTail = rawLog.split(/\r?\n/).slice(-80).join("\n").slice(-4000);
+
+              const payload = {
+                module_id: process.env.MODULE_ID,
+                unit_id: process.env.UNIT_ID,
+                status: process.env.STATUS,
+                commit_sha: process.env.COMMIT_SHA,
+                log_tail: logTail,
+              };
+
+              const bodyBuffer = Buffer.from(JSON.stringify(payload), "utf8");
+              fs.writeFileSync(process.env.PAYLOAD_FILE, bodyBuffer);
+
+              const hmac = crypto
+                .createHmac("sha256", process.env.LEARNFORGE_WEBHOOK_SECRET)
+                .update(bodyBuffer)
+                .digest("hex");
+              fs.writeFileSync(process.env.SIG_FILE, `sha256=${hmac}`, "utf8");
+            '
+
+            SIGNATURE="$(cat "${SIG_FILE}")"
+
+            echo "Reporting ${MODULE_ID}/${UNIT_ID} (${STATUS}) to LearnForge webhook..."
+            curl --fail-with-body -sS -X POST "${LEARNFORGE_WEBHOOK_URL}" \
+              -H "Content-Type: application/json" \
+              -H "X-Hub-Signature-256: ${SIGNATURE}" \
+              --data-binary "@${PAYLOAD_FILE}"
+            echo ""
+          done < "${RUNNER_TEMP}/changed_units.txt"
+
+          if [[ ${OVERALL_FAILED} -ne 0 ]]; then
+            echo "::error::One or more lab/capstone submissions failed grading."
+            exit 1
+          fi

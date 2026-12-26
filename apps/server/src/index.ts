@@ -63,6 +63,61 @@ export {
   WsHub,
   type WsHubOptions,
 } from "./ws/hub.js";
+export {
+  GitHubDiffClient,
+  MAX_DIFF_CHARS,
+  normalizeGitHubRepo,
+  type GitHubDiffClientOptions,
+  type GitHubDiffResult,
+} from "./ai/githubDiff.js";
+export {
+  LlmNotConfiguredError,
+  LlmUpstreamError,
+  OpenAiCompatibleLlmClient,
+  redactSecrets,
+  resolveLlmConfigFromEnv,
+  type LlmChatMessage,
+  type LlmClient,
+  type LlmCompletionInput,
+  type LlmCompletionOutput,
+  type LlmConfig,
+  type LlmToolCall,
+  type LlmToolDefinition,
+} from "./ai/llmClient.js";
+export {
+  AiTutorOrchestrator,
+  ChatOrchestratorError,
+  MAX_TOOL_ITERATIONS,
+  type AiTutorOrchestratorDeps,
+} from "./ai/orchestrator.js";
+export {
+  ExtractedMistakeSchema,
+  LAYER2_LLM_TOOLS,
+  buildFeynmanSystemPrompt,
+  buildGrillMeSystemPrompt,
+  buildTutorSystemPrompt,
+  formatLayer1SnapshotContext,
+  parseEvaluationTag,
+  parseTutorReplyAndMistake,
+  resolveEffectiveHintLevel,
+  type ExtractedMistake,
+  type FeynmanPromptInput,
+  type GrillMePromptInput,
+  type ResolveHintLevelInput,
+  type ResolveHintLevelResult,
+  type TutorPromptInput,
+} from "./ai/prompts.js";
+export {
+  WebhookProcessingError,
+  processGitHubGradeWebhook,
+  signGitHubWebhookPayload,
+  verifyGitHubWebhookSignature,
+} from "./services/githubWebhook.js";
+export {
+  MlReportProcessingError,
+  evaluateAndRecordMlLabReport,
+  evaluateMlReportChecks,
+} from "./services/mlReport.js";
 
 async function startServer(): Promise<void> {
   const authToken = process.env.APP_AUTH_TOKEN?.trim();

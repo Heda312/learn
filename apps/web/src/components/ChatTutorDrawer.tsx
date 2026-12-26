@@ -1,20 +1,27 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  AlertTriangle,
+  BookmarkCheck,
   Bot,
+  CheckCircle2,
   Code2,
   Info,
   Loader2,
+  RotateCcw,
   Send,
   ShieldAlert,
   Sparkles,
   Wifi,
   WifiOff,
+  Wrench,
   X,
 } from "lucide-react";
 import type {
   ChatMessageRequest,
   ChatMode,
   HintLevel,
+  Layer2ToolName,
+  MistakeLogItem,
   SnapshotPayload,
 } from "@learnforge/shared";
 import { apiClient } from "../api/client";
@@ -27,6 +34,10 @@ interface DrawerChatEntry {
   hintLevel: HintLevel;
   content: string;
   snapshot?: SnapshotPayload | null;
+  toolCallsUsed?: Layer2ToolName[];
+  mistakeLogged?: MistakeLogItem;
+  passedGate?: boolean;
+  isError?: boolean;
   source?: "web" | "editor";
   timestamp: number;
 }
@@ -80,18 +91,12 @@ function SnapshotSummaryCard({ snapshot }: { snapshot: SnapshotPayload }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-[10px]">
-        <span
-          className={
-            errorCount > 0 ? "text-rose-300" : "text-slate-400"
-          }
-        >
+        <span className={errorCount > 0 ? "text-rose-300" : "text-slate-400"}>
           {errorCount} error{errorCount === 1 ? "" : "s"}
         </span>
         <span className="text-slate-600">&bull;</span>
         <span
-          className={
-            warningCount > 0 ? "text-amber-300" : "text-slate-400"
-          }
+          className={warningCount > 0 ? "text-amber-300" : "text-slate-400"}
         >
           {warningCount} warning{warningCount === 1 ? "" : "s"}
         </span>
@@ -124,9 +129,11 @@ export function ChatTutorDrawer() {
     drawerContext,
     vsCodeConnected,
     workspacePath,
+    activeModule,
     lastAskFromEditor,
     closeTutorDrawer,
     setDrawerMode,
+    notifyGatePassed,
   } = useWorkspaceStatus();
 
   const [hintLevel, setHintLevel] = useState<HintLevel>(1);
@@ -134,102 +141,179 @@ export function ChatTutorDrawer() {
   const [input, setInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [messages, setMessages] = useState<DrawerChatEntry[]>([]);
-  const seenEditorAskIds = useRef<Set<string>>(new Set());
 
-  // Append live Alt+A (ASK_FROM_EDITOR) messages delivered over /ws/ui
+  const seenEditorAskIds = useRef<Set<string>>(new Set());
+  const sessionIdsByKey = useRef<Map<string, string>>(new Map());
+  const hintLevelRef = useRef<HintLevel>(hintLevel);
+  const confirmRef = useRef<boolean>(confirmFullSolution);
+  const contextRef = useRef(drawerContext);
+  const activeModuleRef = useRef(activeModule);
+
+  hintLevelRef.current = hintLevel;
+  confirmRef.current = confirmFullSolution;
+  contextRef.current = drawerContext;
+  activeModuleRef.current = activeModule;
+
+  const resolveContextIds = () => ({
+    moduleId: contextRef.current.moduleId ?? activeModuleRef.current ?? "sample-http",
+    unitId: contextRef.current.unitId ?? "workspace",
+  });
+
+  // Live Alt+A (ASK_FROM_EDITOR) messages delivered over /ws/ui trigger the AI Tutor Orchestrator
   useEffect(() => {
     if (!lastAskFromEditor) return;
     if (seenEditorAskIds.current.has(lastAskFromEditor.id)) return;
     seenEditorAskIds.current.add(lastAskFromEditor.id);
 
+    const { moduleId, unitId } = resolveContextIds();
+    const sessionKey = `tutor:${moduleId}:${unitId}`;
+    const existingSessionId = sessionIdsByKey.current.get(sessionKey);
+    const activeHint = hintLevelRef.current;
+
     const userEntry: DrawerChatEntry = {
       id: `editor-u-${lastAskFromEditor.id}`,
       role: "user",
       mode: "tutor",
-      hintLevel: 1,
+      hintLevel: activeHint,
       content: lastAskFromEditor.prompt,
       snapshot: lastAskFromEditor.snapshot,
       source: "editor",
       timestamp: lastAskFromEditor.receivedAt,
     };
 
-    const diagSummary =
-      lastAskFromEditor.snapshot.diagnostics.length > 0
-        ? ` and ${lastAskFromEditor.snapshot.diagnostics.length} LSP diagnostic(s)`
-        : "";
-    const assistantEntry: DrawerChatEntry = {
-      id: `editor-a-${lastAskFromEditor.id}`,
-      role: "assistant",
-      mode: "tutor",
-      hintLevel: 1,
-      content: `[Phase 3 Live Bridge] Received Alt+A prompt with Layer 1 snapshot from ${lastAskFromEditor.snapshot.file ?? "editor"}${diagSummary}. Automated Hint Ladder LLM replies activate in Phase 4.`,
-      timestamp: lastAskFromEditor.receivedAt + 1,
-    };
+    setMessages((prev) => [...prev, userEntry]);
+    setSubmitting(true);
 
-    setMessages((prev) => [...prev, userEntry, assistantEntry]);
+    void (async () => {
+      try {
+        const payload: ChatMessageRequest = {
+          ...(existingSessionId ? { sessionId: existingSessionId } : {}),
+          moduleId,
+          unitId,
+          mode: "tutor",
+          message: lastAskFromEditor.prompt,
+          requestedHintLevel: activeHint,
+          ...(activeHint === 4 ? { confirmFullSolution: confirmRef.current } : {}),
+          snapshot: lastAskFromEditor.snapshot,
+        };
+
+        const response = await apiClient.sendChatMessage(payload);
+        sessionIdsByKey.current.set(sessionKey, response.sessionId);
+
+        const assistantEntry: DrawerChatEntry = {
+          id: `editor-a-${lastAskFromEditor.id}`,
+          role: "assistant",
+          mode: response.mode,
+          hintLevel: response.hintLevel,
+          content: response.reply,
+          ...(response.toolCallsUsed ? { toolCallsUsed: response.toolCallsUsed } : {}),
+          ...(response.mistakeLogged ? { mistakeLogged: response.mistakeLogged } : {}),
+          timestamp: Date.now(),
+        };
+        setMessages((prev) => [...prev, assistantEntry]);
+      } catch (err) {
+        const errorEntry: DrawerChatEntry = {
+          id: `editor-err-${lastAskFromEditor.id}`,
+          role: "assistant",
+          mode: "tutor",
+          hintLevel: activeHint,
+          content:
+            err instanceof Error
+              ? err.message
+              : "AI Tutor request failed for Alt+A prompt.",
+          isError: true,
+          timestamp: Date.now(),
+        };
+        setMessages((prev) => [...prev, errorEntry]);
+      } finally {
+        setSubmitting(false);
+      }
+    })();
   }, [lastAskFromEditor]);
 
   if (!drawerOpen) {
     return null;
   }
 
+  const handleResetSession = () => {
+    const { moduleId, unitId } = resolveContextIds();
+    sessionIdsByKey.current.delete(`${drawerMode}:${moduleId}:${unitId}`);
+    setMessages([]);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = input.trim();
     if (!trimmed || submitting) return;
 
+    const { moduleId, unitId } = resolveContextIds();
+    const sessionKey = `${drawerMode}:${moduleId}:${unitId}`;
+    const existingSessionId = sessionIdsByKey.current.get(sessionKey);
+    const now = Date.now();
+
+    const userEntryId = `u-${now}`;
+    const userEntry: DrawerChatEntry = {
+      id: userEntryId,
+      role: "user",
+      mode: drawerMode,
+      hintLevel: drawerMode === "tutor" ? hintLevel : 1,
+      content: trimmed,
+      source: "web",
+      timestamp: now,
+    };
+
+    setMessages((prev) => [...prev, userEntry]);
+    setInput("");
     setSubmitting(true);
+
     try {
-      const previewPayload: ChatMessageRequest = {
-        moduleId: drawerContext.moduleId ?? "sample-http",
-        unitId: drawerContext.unitId ?? "workspace",
+      const payload: ChatMessageRequest = {
+        ...(existingSessionId ? { sessionId: existingSessionId } : {}),
+        moduleId,
+        unitId,
         mode: drawerMode,
         message: trimmed,
-        requestedHintLevel: hintLevel,
-        ...(hintLevel === 4 ? { confirmFullSolution } : {}),
+        ...(drawerMode === "tutor" ? { requestedHintLevel: hintLevel } : {}),
+        ...(drawerMode === "tutor" && hintLevel === 4
+          ? { confirmFullSolution }
+          : {}),
       };
 
-      let capturedSnapshot: SnapshotPayload | null = null;
-      let snapshotNote = "VS Code is offline (no editor snapshot attached).";
+      const response = await apiClient.sendChatMessage(payload);
+      sessionIdsByKey.current.set(sessionKey, response.sessionId);
 
-      if (vsCodeConnected && drawerMode === "tutor") {
-        try {
-          const snapRes = await apiClient.requestSnapshot();
-          if (snapRes.ok && snapRes.snapshot) {
-            capturedSnapshot = snapRes.snapshot;
-            snapshotNote = `Pulled live Layer 1 snapshot (${snapRes.snapshot.file ?? "no file"}, ${snapRes.snapshot.diagnostics.length} diagnostic(s)).`;
-          } else {
-            snapshotNote = snapRes.error ?? "Snapshot request fell back cleanly.";
-          }
-        } catch (err) {
-          snapshotNote =
-            err instanceof Error ? err.message : "Snapshot fallback triggered.";
-        }
+      if (response.passedGate) {
+        notifyGatePassed();
       }
 
-      const now = Date.now();
-      const userEntry: DrawerChatEntry = {
-        id: `u-${now}`,
-        role: "user",
-        mode: drawerMode,
-        hintLevel,
-        content: trimmed,
-        snapshot: capturedSnapshot,
-        source: "web",
-        timestamp: now,
+      const assistantEntry: DrawerChatEntry = {
+        id: `a-${Date.now()}`,
+        role: "assistant",
+        mode: response.mode,
+        hintLevel: response.hintLevel,
+        content: response.reply,
+        ...(response.snapshot !== undefined ? { snapshot: response.snapshot } : {}),
+        ...(response.toolCallsUsed ? { toolCallsUsed: response.toolCallsUsed } : {}),
+        ...(response.mistakeLogged ? { mistakeLogged: response.mistakeLogged } : {}),
+        ...(response.passedGate !== undefined
+          ? { passedGate: response.passedGate }
+          : {}),
+        timestamp: Date.now(),
       };
 
-      const assistantEntry: DrawerChatEntry = {
-        id: `a-${now + 1}`,
+      setMessages((prev) => [...prev, assistantEntry]);
+    } catch (err) {
+      const errorEntry: DrawerChatEntry = {
+        id: `err-${Date.now()}`,
         role: "assistant",
         mode: drawerMode,
-        hintLevel,
-        content: `[Phase 3 Live Bridge] Prepared ${previewPayload.mode} request for ${previewPayload.moduleId}/${previewPayload.unitId} at Hint Level L${previewPayload.requestedHintLevel ?? 1}. ${snapshotNote} OpenAI-compatible AI Orchestrator connects in Phase 4.`,
-        timestamp: now + 1,
+        hintLevel: drawerMode === "tutor" ? hintLevel : 1,
+        content:
+          err instanceof Error ? err.message : "AI Tutor request failed.",
+        isError: true,
+        timestamp: Date.now(),
       };
-
-      setMessages((prev) => [...prev, userEntry, assistantEntry]);
-      setInput("");
+      setMessages((prev) => [...prev, errorEntry]);
     } finally {
       setSubmitting(false);
     }
@@ -258,20 +342,31 @@ export function ChatTutorDrawer() {
                 LearnForge AI Tutor
               </h2>
               <p className="text-[11px] text-slate-400 font-mono">
-                {drawerContext.moduleId
-                  ? `${drawerContext.moduleId}${drawerContext.unitId ? ` / ${drawerContext.unitId}` : ""}`
+                {drawerContext.moduleId ?? activeModule
+                  ? `${drawerContext.moduleId ?? activeModule}${drawerContext.unitId ? ` / ${drawerContext.unitId}` : ""}`
                   : "General Workbench Context"}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={closeTutorDrawer}
-            aria-label="Close AI Tutor drawer"
-            className="rounded-md p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleResetSession}
+              title="Start a fresh chat session"
+              aria-label="Reset chat session"
+              className="rounded-md p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-800"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={closeTutorDrawer}
+              aria-label="Close AI Tutor drawer"
+              className="rounded-md p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Live VS Code Pull-on-Ask Status Strip */}
@@ -367,20 +462,21 @@ export function ChatTutorDrawer() {
 
         {/* Message List */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-          <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5 text-xs text-slate-300 space-y-2">
-            <div className="flex items-center gap-2 text-sky-300 font-medium">
-              <Info className="h-3.5 w-3.5" />
-              Live Pull-on-Ask WebSocket Bridge (Phase 3)
+          {messages.length === 0 && (
+            <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5 text-xs text-slate-300 space-y-2">
+              <div className="flex items-center gap-2 text-sky-300 font-medium">
+                <Info className="h-3.5 w-3.5" />
+                Pull-on-Ask AI Orchestrator Ready
+              </div>
+              <p className="text-slate-400 leading-relaxed">
+                Ask here or press{" "}
+                <code className="font-mono text-slate-200">Alt+A</code> in VS
+                Code. Tutor mode pulls a Layer 1 surgical snapshot (±25 lines,
+                LSP diagnostics, 50-line terminal log), calls sandboxed Layer 2
+                tools only if needed, and enforces Hint Ladder L1–L4.
+              </p>
             </div>
-            <p className="text-slate-400 leading-relaxed">
-              Asking here or pressing{" "}
-              <code className="font-mono text-slate-200">Alt+A</code> in VS Code
-              captures a surgical Layer 1 snapshot (±25 lines, LSP diagnostics,
-              50-line terminal buffer). OpenAI-compatible LLM tutoring + Feynman
-              + Grill Me connect in{" "}
-              <strong className="text-slate-200">Phase 4</strong>.
-            </p>
-          </div>
+          )}
 
           {messages.map((msg) => (
             <div
@@ -388,23 +484,60 @@ export function ChatTutorDrawer() {
               className={`rounded-lg p-3 text-xs leading-relaxed ${
                 msg.role === "user"
                   ? "bg-sky-500/15 border border-sky-500/30 text-sky-100 ml-6"
-                  : "bg-slate-800/70 border border-slate-700/80 text-slate-200 mr-4"
+                  : msg.isError
+                    ? "bg-rose-950/40 border border-rose-500/40 text-rose-200 mr-4"
+                    : "bg-slate-800/70 border border-slate-700/80 text-slate-200 mr-4"
               }`}
             >
               <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 mb-1">
                 <span className="inline-flex items-center gap-1">
-                  {msg.role === "assistant" && (
-                    <Sparkles className="h-3 w-3 text-sky-400" />
-                  )}
+                  {msg.role === "assistant" &&
+                    (msg.isError ? (
+                      <AlertTriangle className="h-3 w-3 text-rose-400" />
+                    ) : (
+                      <Sparkles className="h-3 w-3 text-sky-400" />
+                    ))}
                   {msg.role === "user"
                     ? msg.source === "editor"
                       ? "You (VS Code Alt+A)"
                       : "You"
                     : `Tutor (${msg.mode})`}
                 </span>
-                <span className="font-mono">L{msg.hintLevel}</span>
+                {msg.mode === "tutor" && (
+                  <span className="font-mono">L{msg.hintLevel}</span>
+                )}
               </div>
+
               <p className="whitespace-pre-wrap">{msg.content}</p>
+
+              {msg.passedGate && (
+                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-mono text-emerald-300">
+                  <CheckCircle2 className="h-3 w-3" />
+                  {msg.mode === "grill_me"
+                    ? "Capstone Marked Mastered"
+                    : "Feynman Gate Passed"}
+                </div>
+              )}
+
+              {msg.toolCallsUsed && msg.toolCallsUsed.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-sky-300">
+                  <Wrench className="h-3 w-3" />
+                  <span>Tools: {msg.toolCallsUsed.join(", ")}</span>
+                </div>
+              )}
+
+              {msg.mistakeLogged && (
+                <div className="mt-2 flex items-center gap-1.5 rounded-md border border-amber-500/35 bg-amber-950/25 px-2 py-1 text-[10px] text-amber-200">
+                  <BookmarkCheck className="h-3 w-3 shrink-0" />
+                  <span className="truncate">
+                    Logged recurring mistake:{" "}
+                    <strong className="font-mono">
+                      {msg.mistakeLogged.topicTag}
+                    </strong>
+                  </span>
+                </div>
+              )}
+
               {msg.snapshot && <SnapshotSummaryCard snapshot={msg.snapshot} />}
             </div>
           ))}
@@ -426,7 +559,13 @@ export function ChatTutorDrawer() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={`Ask ${drawerMode === "grill_me" ? "about your capstone diff" : "a focused debugging question"}...`}
+              placeholder={
+                drawerMode === "grill_me"
+                  ? "Start or answer the 2 architectural Grill Me questions..."
+                  : drawerMode === "feynman"
+                    ? "Explain the causal mechanism in 2–3 sentences..."
+                    : "Ask a focused debugging question..."
+              }
               className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
             />
             <button

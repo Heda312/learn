@@ -40,6 +40,8 @@ interface WorkspaceStatusContextValue {
   }) => void;
   closeTutorDrawer: () => void;
   setDrawerMode: (mode: ChatMode) => void;
+  gatePassVersion: number;
+  notifyGatePassed: () => void;
 }
 
 const WorkspaceStatusContext =
@@ -68,6 +70,7 @@ export function WorkspaceStatusProvider({
   const [drawerContext, setDrawerContext] = useState<TutorDrawerContextTarget>(
     {},
   );
+  const [gatePassVersion, setGatePassVersion] = useState(0);
 
   const activeModuleRef = useRef<string | null>(null);
   activeModuleRef.current = activeModule;
@@ -222,6 +225,10 @@ export function WorkspaceStatusProvider({
     setDrawerOpen(false);
   }, []);
 
+  const notifyGatePassed = useCallback(() => {
+    setGatePassVersion((prev) => prev + 1);
+  }, []);
+
   const value = useMemo<WorkspaceStatusContextValue>(
     () => ({
       vsCodeConnected,
@@ -237,6 +244,8 @@ export function WorkspaceStatusProvider({
       openTutorDrawer,
       closeTutorDrawer,
       setDrawerMode,
+      gatePassVersion,
+      notifyGatePassed,
     }),
     [
       vsCodeConnected,
@@ -251,6 +260,8 @@ export function WorkspaceStatusProvider({
       drawerContext,
       openTutorDrawer,
       closeTutorDrawer,
+      gatePassVersion,
+      notifyGatePassed,
     ],
   );
 

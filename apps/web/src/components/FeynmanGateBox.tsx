@@ -1,6 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Bot, CheckCircle2, MessageSquareText, Sparkles } from "lucide-react";
-import type { ChatMessageRequest, UnitStatus } from "@learnforge/shared";
+import {
+  Bot,
+  CheckCircle2,
+  Loader2,
+  MessageSquareText,
+  Sparkles,
+} from "lucide-react";
+import type { UnitStatus } from "@learnforge/shared";
+import { apiClient } from "../api/client";
 import { useWorkspaceStatus } from "../context/WorkspaceStatusContext";
 
 interface FeynmanGateBoxProps {
@@ -8,6 +15,12 @@ interface FeynmanGateBoxProps {
   unitId: string;
   prompt: string;
   status?: UnitStatus;
+  onGatePassed?: () => void;
+}
+
+interface FeynmanFeedbackState {
+  tone: "pass" | "retry" | "error";
+  text: string;
 }
 
 export function FeynmanGateBox({
@@ -15,12 +28,15 @@ export function FeynmanGateBox({
   unitId,
   prompt,
   status,
+  onGatePassed,
 }: FeynmanGateBoxProps) {
-  const { openTutorDrawer } = useWorkspaceStatus();
+  const { openTutorDrawer, notifyGatePassed } = useWorkspaceStatus();
   const storageKey = `learnforge:feynman:${moduleId}:${unitId}`;
 
   const [explanation, setExplanation] = useState("");
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | undefined>(undefined);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<FeynmanFeedbackState | null>(null);
 
   useEffect(() => {
     try {
@@ -33,6 +49,7 @@ export function FeynmanGateBox({
     } catch {
       setExplanation("");
     }
+    setSessionId(undefined);
     setFeedback(null);
   }, [storageKey]);
 
@@ -45,26 +62,55 @@ export function FeynmanGateBox({
     }
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = explanation.trim();
     if (trimmed.length < 25) {
-      setFeedback(
-        "Write at least 2–3 clear sentences explaining the underlying causal mechanism before submitting.",
-      );
+      setFeedback({
+        tone: "retry",
+        text: "Write at least 2–3 clear sentences explaining the underlying causal mechanism before submitting.",
+      });
       return;
     }
 
-    const requestPreview: ChatMessageRequest = {
-      moduleId,
-      unitId,
-      mode: "feynman",
-      message: trimmed,
-    };
+    if (submitting) return;
+    setSubmitting(true);
+    setFeedback(null);
 
-    setFeedback(
-      `Draft saved locally (${requestPreview.message.length} chars). Live AI Feynman evaluation connects via /api/chat (mode: "${requestPreview.mode}") in Phase 4. Scoring ≥80% on the Pre-test also marks basic Feynman gates as skipped right now.`,
-    );
+    try {
+      const response = await apiClient.sendChatMessage({
+        ...(sessionId ? { sessionId } : {}),
+        moduleId,
+        unitId,
+        mode: "feynman",
+        message: trimmed,
+      });
+
+      setSessionId(response.sessionId);
+      if (response.passedGate) {
+        setFeedback({
+          tone: "pass",
+          text: response.reply,
+        });
+        notifyGatePassed();
+        onGatePassed?.();
+      } else {
+        setFeedback({
+          tone: "retry",
+          text: response.reply,
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        tone: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Failed to evaluate Feynman explanation.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const isUnlocked =
@@ -96,13 +142,14 @@ export function FeynmanGateBox({
         {prompt}
       </p>
 
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
         <textarea
           rows={4}
           value={explanation}
           onChange={(e) => handleChange(e.target.value)}
+          disabled={submitting}
           placeholder="Explain the causal mechanism in 2–3 sentences in your own words..."
-          className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+          className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400 disabled:opacity-60"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -129,18 +176,31 @@ export function FeynmanGateBox({
 
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300"
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              Check Explanation
+              {submitting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {submitting ? "Evaluating..." : "Check Explanation"}
             </button>
           </div>
         </div>
       </form>
 
       {feedback && (
-        <div className="rounded-lg border border-sky-500/30 bg-sky-950/25 px-3.5 py-2.5 text-xs text-sky-200 leading-relaxed">
-          {feedback}
+        <div
+          className={`rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
+            feedback.tone === "pass"
+              ? "border-emerald-500/40 bg-emerald-950/30 text-emerald-200"
+              : feedback.tone === "error"
+                ? "border-rose-500/40 bg-rose-950/30 text-rose-200"
+                : "border-sky-500/35 bg-sky-950/25 text-sky-200"
+          }`}
+        >
+          {feedback.text}
         </div>
       )}
     </div>

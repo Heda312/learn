@@ -282,25 +282,6 @@ export const BridgeToolCallResponseSchema = z.object({
   error: z.string().optional(),
 });
 
-export const ChatMessageRequestSchema = z.object({
-  sessionId: z.string().min(1).optional(),
-  moduleId: KebabIdSchema,
-  unitId: z.string().min(1),
-  mode: ChatModeSchema,
-  message: z.string().min(1),
-  requestedHintLevel: HintLevelSchema.optional(),
-  confirmFullSolution: z.boolean().optional(),
-});
-
-export const ChatMessageResponseSchema = z.object({
-  sessionId: z.string().min(1),
-  mode: ChatModeSchema,
-  reply: z.string(),
-  hintLevel: HintLevelSchema,
-  passedGate: z.boolean().optional(),
-  snapshotUsed: z.boolean(),
-});
-
 export const MistakeLogItemSchema = z.object({
   id: z.number().int().positive(),
   moduleId: KebabIdSchema,
@@ -312,6 +293,29 @@ export const MistakeLogItemSchema = z.object({
   reviewCnt: z.number().int().nonnegative(),
   lastReview: z.number().int().nullable(),
   createdAt: z.number().int(),
+});
+
+export const ChatMessageRequestSchema = z.object({
+  sessionId: z.string().min(1).optional(),
+  moduleId: KebabIdSchema,
+  unitId: z.string().min(1),
+  mode: ChatModeSchema,
+  message: z.string().min(1),
+  requestedHintLevel: HintLevelSchema.optional(),
+  confirmFullSolution: z.boolean().optional(),
+  snapshot: SnapshotPayloadSchema.optional(),
+});
+
+export const ChatMessageResponseSchema = z.object({
+  sessionId: z.string().min(1),
+  mode: ChatModeSchema,
+  reply: z.string(),
+  hintLevel: HintLevelSchema,
+  passedGate: z.boolean().optional(),
+  snapshotUsed: z.boolean(),
+  snapshot: SnapshotPayloadSchema.nullable().optional(),
+  toolCallsUsed: z.array(Layer2ToolNameSchema).optional(),
+  mistakeLogged: MistakeLogItemSchema.optional(),
 });
 
 export const CreateMistakeLogRequestSchema = z.object({
@@ -394,6 +398,15 @@ export const GitHubGradeWebhookPayloadSchema = z.object({
   log_tail: z.string().default(""),
 });
 
+export const GitHubGradeWebhookResponseSchema = z.object({
+  ok: z.literal(true),
+  moduleId: KebabIdSchema,
+  unitId: KebabIdSchema,
+  unitType: z.enum(["lab", "capstone"]),
+  unitStatus: UnitStatusSchema,
+  grillMeUnlocked: z.boolean(),
+});
+
 export const MlLabSplitMetaSchema = z.object({
   train_rows: z.number().int().positive(),
   val_rows: z.number().int().positive(),
@@ -407,6 +420,21 @@ export const MlLabReportPayloadSchema = z.object({
   metrics: z.record(z.string(), z.number().finite()),
   split_meta: MlLabSplitMetaSchema,
   commit_sha: z.string().regex(/^[0-9a-f]{7,40}$/i).optional(),
+});
+
+export const MlLabReportChecksSchema = z.object({
+  sanityPassed: z.boolean(),
+  metricsPassed: z.boolean(),
+  failures: z.array(z.string()),
+});
+
+export const MlLabReportResponseSchema = z.object({
+  ok: z.boolean(),
+  moduleId: KebabIdSchema,
+  unitId: KebabIdSchema,
+  passed: z.boolean(),
+  unitStatus: UnitStatusSchema,
+  checks: MlLabReportChecksSchema,
 });
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
@@ -458,5 +486,8 @@ export type SubmitWarmupRequest = z.infer<typeof SubmitWarmupRequestSchema>;
 export type SubmitWarmupResponse = z.infer<typeof SubmitWarmupResponseSchema>;
 export type CurriculumSyncResponse = z.infer<typeof CurriculumSyncResponseSchema>;
 export type GitHubGradeWebhookPayload = z.infer<typeof GitHubGradeWebhookPayloadSchema>;
+export type GitHubGradeWebhookResponse = z.infer<typeof GitHubGradeWebhookResponseSchema>;
 export type MlLabSplitMeta = z.infer<typeof MlLabSplitMetaSchema>;
 export type MlLabReportPayload = z.infer<typeof MlLabReportPayloadSchema>;
+export type MlLabReportChecks = z.infer<typeof MlLabReportChecksSchema>;
+export type MlLabReportResponse = z.infer<typeof MlLabReportResponseSchema>;

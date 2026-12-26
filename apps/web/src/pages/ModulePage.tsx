@@ -68,7 +68,7 @@ function UnitStatusBadge({ status }: { status?: UnitStatus }) {
 
 export function ModulePage() {
   const { moduleId } = useParams<{ moduleId: string }>();
-  const { openTutorDrawer } = useWorkspaceStatus();
+  const { openTutorDrawer, gatePassVersion } = useWorkspaceStatus();
   const [detail, setDetail] = useState<ModuleDetailResponse | null>(null);
   const [activeLessonIndex, setActiveLessonIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -94,6 +94,12 @@ export function ModulePage() {
   useEffect(() => {
     void loadModule();
   }, [loadModule]);
+
+  useEffect(() => {
+    if (gatePassVersion > 0) {
+      void loadModule();
+    }
+  }, [gatePassVersion, loadModule]);
 
   const progressByUnit = useMemo(() => {
     const map = new Map<string, UnitProgressItem>();
@@ -268,6 +274,9 @@ export function ModulePage() {
             unitId={activeLesson.unitId}
             prompt={activeLesson.feynmanPrompt}
             status={progressByUnit.get(activeLesson.unitId)?.status}
+            onGatePassed={() => {
+              void loadModule();
+            }}
           />
         </section>
       )}

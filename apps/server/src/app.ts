@@ -6,13 +6,22 @@ import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { HealthResponseSchema } from "@learnforge/shared";
+import { GitHubDiffClient } from "./ai/githubDiff.js";
+import {
+  OpenAiCompatibleLlmClient,
+  type LlmClient,
+  type LlmConfig,
+} from "./ai/llmClient.js";
+import { AiTutorOrchestrator } from "./ai/orchestrator.js";
 import { registerAuth } from "./auth.js";
 import { CurriculumLoader } from "./curriculum/loader.js";
 import { createDatabase, type DatabaseHandle } from "./db/index.js";
 import { registerAssessmentRoutes } from "./routes/assessments.js";
+import { registerChatRoutes } from "./routes/chat.js";
 import { registerCurriculumRoutes } from "./routes/curriculum.js";
 import { registerMistakeRoutes } from "./routes/mistakes.js";
 import { registerWarmupRoutes } from "./routes/warmup.js";
+import { registerWebhookRoutes } from "./routes/webhooks.js";
 import { registerWsBridgeRoutes } from "./routes/wsBridge.js";
 import { WsHub } from "./ws/hub.js";
 
@@ -27,6 +36,12 @@ export interface BuildAppOptions {
   staticDir?: string;
   serveStatic?: boolean;
   wsRequestTimeoutMs?: number;
+  llmClient?: LlmClient;
+  llmConfig?: Partial<LlmConfig>;
+  webhookSecret?: string;
+  githubWorkspaceRepo?: string;
+  githubReadToken?: string;
+  githubFetchImpl?: typeof fetch;
 }
 
 function hasIndexHtml(dirPath: string): boolean {
@@ -114,6 +129,25 @@ export async function buildApp(
     return reply.code(200).send(payload);
   });
 
+  const llmClient =
+    options.llmClient ?? new OpenAiCompatibleLlmClient(options.llmConfig);
+  const gitHubDiffClient = new GitHubDiffClient({
+    ...(options.githubWorkspaceRepo !== undefined
+      ? { workspaceRepo: options.githubWorkspaceRepo }
+      : {}),
+    ...(options.githubReadToken !== undefined
+      ? { readToken: options.githubReadToken }
+      : {}),
+    ...(options.githubFetchImpl ? { fetchImpl: options.githubFetchImpl } : {}),
+  });
+  const orchestrator = new AiTutorOrchestrator({
+    dbHandle,
+    curriculumLoader,
+    wsHub,
+    llmClient,
+    gitHubDiffClient,
+  });
+
   registerAuth(app, options.authToken);
   registerWsBridgeRoutes(app, {
     authToken: options.authToken,
@@ -124,6 +158,14 @@ export async function buildApp(
   registerAssessmentRoutes(app, { dbHandle, curriculumLoader });
   registerMistakeRoutes(app, { dbHandle });
   registerWarmupRoutes(app, { dbHandle, curriculumLoader });
+  registerChatRoutes(app, { orchestrator });
+  await registerWebhookRoutes(app, {
+    dbHandle,
+    curriculumLoader,
+    ...(options.webhookSecret !== undefined
+      ? { webhookSecret: options.webhookSecret }
+      : {}),
+  });
 
   const resolvedStaticDir = options.staticDir
     ? path.resolve(options.staticDir)
