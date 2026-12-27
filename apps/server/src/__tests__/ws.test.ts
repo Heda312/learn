@@ -18,7 +18,11 @@ import {
 } from "@learnforge/shared";
 import { buildApp } from "../app.js";
 import { resolveDefaultCurriculumDir } from "../curriculum/loader.js";
-import { DEFAULT_WS_REQUEST_TIMEOUT_MS, WsHub } from "../ws/hub.js";
+import {
+  DEFAULT_WS_LAUNCH_TIMEOUT_MS,
+  DEFAULT_WS_REQUEST_TIMEOUT_MS,
+  WsHub,
+} from "../ws/hub.js";
 
 const TEST_TOKEN = "phase3-ws-secret-token";
 const TEST_USERNAME = "admin";
@@ -31,6 +35,7 @@ const cleanups: Array<{
 
 async function startLiveTestServer(options?: {
   wsRequestTimeoutMs?: number;
+  wsLaunchTimeoutMs?: number;
 }): Promise<{
   app: FastifyInstance;
   httpBaseUrl: string;
@@ -48,6 +53,9 @@ async function startLiveTestServer(options?: {
     runGitPullOnSync: false,
     ...(options?.wsRequestTimeoutMs !== undefined
       ? { wsRequestTimeoutMs: options.wsRequestTimeoutMs }
+      : {}),
+    ...(options?.wsLaunchTimeoutMs !== undefined
+      ? { wsLaunchTimeoutMs: options.wsLaunchTimeoutMs }
       : {}),
   });
 
@@ -174,10 +182,56 @@ afterEach(async () => {
 });
 
 describe("Fastify WebSocket Hub & REST/WS Bridge (Phase 3)", () => {
-  it("defaults WsHub request timeout to 5000ms", () => {
+  it("defaults WsHub snapshot/tool timeout to 5000ms and launch timeout to 20000ms", () => {
     const hub = new WsHub({ authToken: TEST_TOKEN });
     expect(DEFAULT_WS_REQUEST_TIMEOUT_MS).toBe(5_000);
+    expect(DEFAULT_WS_LAUNCH_TIMEOUT_MS).toBe(20_000);
     expect(hub.getRequestTimeoutMs()).toBe(5_000);
+    expect(hub.getLaunchTimeoutMs()).toBe(20_000);
+  });
+
+  it("allows slow LAUNCH_ACK within launchTimeoutMs even when exceeding requestTimeoutMs", async () => {
+    const { httpBaseUrl, wsBaseUrl, sockets } = await startLiveTestServer({
+      wsRequestTimeoutMs: 100,
+      wsLaunchTimeoutMs: 600,
+    });
+
+    const { ws: extWs } = await openWs(
+      `${wsBaseUrl}/ws`,
+      { authorization: `Bearer ${TEST_TOKEN}` },
+      sockets,
+    );
+    extWs.on("message", (raw) => {
+      const msg = WsMessageSchema.parse(JSON.parse(rawToString(raw)) as unknown);
+      if (msg.type === "LAUNCH_LAB") {
+        setTimeout(() => {
+          extWs.send(
+            JSON.stringify({
+              type: "LAUNCH_ACK",
+              requestId: msg.requestId,
+              ok: true,
+            }),
+          );
+        }, 220);
+      }
+    });
+
+    const res = LaunchLabResponseSchema.parse(
+      await (
+        await fetch(`${httpBaseUrl}/api/labs/launch`, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${TEST_TOKEN}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            moduleId: "sample-http",
+            labId: "capstone-framing-safe-server",
+          }),
+        })
+      ).json(),
+    );
+    expect(res.ok).toBe(true);
   });
 
   it("enforces strict Bearer auth on /ws and cookie/Bearer auth on /ws/ui", async () => {

@@ -51,6 +51,7 @@ export interface BuildAppOptions {
   staticDir?: string;
   serveStatic?: boolean;
   wsRequestTimeoutMs?: number;
+  wsLaunchTimeoutMs?: number;
   llmBaseUrl?: string;
   llmApiKey?: string;
   llmModel?: string;
@@ -139,6 +140,9 @@ export async function buildApp(
     authToken: options.authToken,
     ...(options.wsRequestTimeoutMs !== undefined
       ? { requestTimeoutMs: options.wsRequestTimeoutMs }
+      : {}),
+    ...(options.wsLaunchTimeoutMs !== undefined
+      ? { launchTimeoutMs: options.wsLaunchTimeoutMs }
       : {}),
   });
 

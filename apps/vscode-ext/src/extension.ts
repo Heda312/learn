@@ -384,12 +384,55 @@ export function activate(context: vscode.ExtensionContext): void {
           authToken: cfg.authToken,
           openFile: async (absPath) => {
             const uri = vscode.Uri.file(absPath);
-            if (absPath.toLowerCase().endsWith(".ipynb")) {
-              const nbDoc = await vscode.workspace.openNotebookDocument(uri);
-              await vscode.window.showNotebookDocument(nbDoc);
-            } else {
-              const doc = await vscode.workspace.openTextDocument(uri);
-              await vscode.window.showTextDocument(doc, { preview: false });
+            const openPromise = (async () => {
+              if (absPath.toLowerCase().endsWith(".ipynb")) {
+                const nbDoc = await vscode.workspace.openNotebookDocument(uri);
+                await vscode.window.showNotebookDocument(nbDoc);
+              } else {
+                const doc = await vscode.workspace.openTextDocument(uri);
+                await vscode.window.showTextDocument(doc, { preview: false });
+              }
+            })();
+
+            // Opening a .ipynb notebook on cold start can activate the Jupyter
+            // extension for >5s. Wait briefly to catch immediate errors, then
+            // let VS Code finish rendering in the background so LAUNCH_ACK
+            // does not time out after starter files are already written.
+            const OPEN_FILE_ACK_GRACE_MS = 2_500;
+            let settled = false;
+            const trackedOpen = openPromise.then(
+              () => {
+                settled = true;
+              },
+              (err) => {
+                if (settled) {
+                  void vscode.window.showErrorMessage(
+                    `LearnForge failed to open ${path.basename(absPath)}: ${
+                      err instanceof Error ? err.message : String(err)
+                    }`,
+                  );
+                  return;
+                }
+                settled = true;
+                throw err;
+              },
+            );
+
+            let graceTimer: NodeJS.Timeout | null = null;
+            try {
+              await Promise.race([
+                trackedOpen,
+                new Promise<void>((resolve) => {
+                  graceTimer = setTimeout(() => {
+                    settled = true;
+                    resolve();
+                  }, OPEN_FILE_ACK_GRACE_MS);
+                }),
+              ]);
+            } finally {
+              if (graceTimer) {
+                clearTimeout(graceTimer);
+              }
             }
           },
           startDockerCompose: async (labDir, labId) => {

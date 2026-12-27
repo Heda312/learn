@@ -81,6 +81,8 @@ export {
 } from "./services/warmup.js";
 export { buildLabStarterArchive } from "./services/starterArchive.js";
 export {
+  DEFAULT_WS_HEARTBEAT_INTERVAL_MS,
+  DEFAULT_WS_LAUNCH_TIMEOUT_MS,
   DEFAULT_WS_REQUEST_TIMEOUT_MS,
   WsHub,
   type WsHubOptions,

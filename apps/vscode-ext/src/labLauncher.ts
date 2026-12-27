@@ -23,10 +23,27 @@ export interface LaunchLabResult {
   mainFileAbsPath?: string | null;
 }
 
+export const DEFAULT_STARTER_FETCH_TIMEOUT_MS = 12_000;
+
 export function deriveHttpBaseUrl(wsUrl: string): string {
   const parsed = new URL(wsUrl);
   const protocol = parsed.protocol === "wss:" ? "https:" : "http:";
   return `${protocol}//${parsed.host}`;
+}
+
+export function resolveStarterFetchUrl(
+  starterArchiveUrl: string,
+  wsUrl: string,
+): string {
+  const httpBase = deriveHttpBaseUrl(wsUrl);
+  const resolved = new URL(starterArchiveUrl, httpBase);
+  // Always route LearnForge starter API requests through the active WebSocket
+  // server origin so Docker port mappings, Vite dev proxy, or reverse-proxy Host
+  // header mismatches never stall or fail starter downloads.
+  if (resolved.pathname.startsWith("/api/labs/")) {
+    return new URL(`${resolved.pathname}${resolved.search}`, httpBase).toString();
+  }
+  return resolved.toString();
 }
 
 export async function handleLaunchLab(
@@ -51,8 +68,7 @@ export async function handleLaunchLab(
 
   let archiveUrl: string;
   try {
-    const httpBase = deriveHttpBaseUrl(deps.wsUrl);
-    archiveUrl = new URL(msg.starterArchiveUrl, httpBase).toString();
+    archiveUrl = resolveStarterFetchUrl(msg.starterArchiveUrl, deps.wsUrl);
   } catch {
     return { ok: false, error: "Invalid starterArchiveUrl received from server" };
   }
@@ -60,13 +76,18 @@ export async function handleLaunchLab(
   const fetchFn = deps.fetchImpl ?? fetch;
   let response: Response;
   try {
-    response = await fetchFn(archiveUrl, {
+    const fetchInit: RequestInit = {
       method: "GET",
       headers: {
         Authorization: `Bearer ${deps.authToken}`,
         Accept: "application/json",
       },
-    });
+      ...(typeof AbortSignal !== "undefined" &&
+      typeof AbortSignal.timeout === "function"
+        ? { signal: AbortSignal.timeout(DEFAULT_STARTER_FETCH_TIMEOUT_MS) }
+        : {}),
+    };
+    response = await fetchFn(archiveUrl, fetchInit);
   } catch (err) {
     return {
       ok: false,

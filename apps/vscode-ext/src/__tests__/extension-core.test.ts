@@ -11,7 +11,7 @@ import {
   type WsLaunchLabMessage,
 } from "@learnforge/shared";
 import { buildApp, resolveDefaultCurriculumDir } from "@learnforge/server";
-import { handleLaunchLab } from "../labLauncher.js";
+import { handleLaunchLab, resolveStarterFetchUrl } from "../labLauncher.js";
 import { TerminalRingBuffer, stripAnsiAndOsc } from "../ringBuffer.js";
 import {
   LAYER1_SLICE_RADIUS,
@@ -269,6 +269,29 @@ describe("Backoff, Lab Launcher & Full Server <-> Extension E2E Bridge", () => {
     expect(computeBackoffDelayMs(1, 1000, 30_000, () => 0.5)).toBe(2000);
     expect(computeBackoffDelayMs(2, 1000, 30_000, () => 0.5)).toBe(4000);
     expect(computeBackoffDelayMs(10, 1000, 30_000, () => 0.5)).toBe(30_000);
+  });
+
+  it("routes LearnForge /api/labs starter fetches through the active WS server origin", () => {
+    expect(
+      resolveStarterFetchUrl(
+        "http://localhost:3000/api/labs/ml-gd/capstone-1/starter",
+        "ws://127.0.0.1:3080/ws",
+      ),
+    ).toBe("http://127.0.0.1:3080/api/labs/ml-gd/capstone-1/starter");
+
+    expect(
+      resolveStarterFetchUrl(
+        "http://127.0.0.1:3000/api/labs/ml-gd/capstone-1/starter?v=1",
+        "wss://learn.example.com/ws",
+      ),
+    ).toBe("https://learn.example.com/api/labs/ml-gd/capstone-1/starter?v=1");
+
+    expect(
+      resolveStarterFetchUrl(
+        "https://cdn.example.com/custom-starter.json",
+        "wss://learn.example.com/ws",
+      ),
+    ).toBe("https://cdn.example.com/custom-starter.json");
   });
 
   it("runs docker compose up -d ONLY for network labs and preserves existing files on relaunch", async () => {

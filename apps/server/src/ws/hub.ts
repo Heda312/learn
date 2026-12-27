@@ -25,10 +25,14 @@ import {
 import { verifyAuthToken } from "../auth.js";
 
 export const DEFAULT_WS_REQUEST_TIMEOUT_MS = 5_000;
+export const DEFAULT_WS_LAUNCH_TIMEOUT_MS = 20_000;
+export const DEFAULT_WS_HEARTBEAT_INTERVAL_MS = 25_000;
 
 export interface WsHubOptions {
   authToken: string;
   requestTimeoutMs?: number;
+  launchTimeoutMs?: number;
+  heartbeatIntervalMs?: number;
 }
 
 interface ExtensionSession {
@@ -36,6 +40,8 @@ interface ExtensionSession {
   workspacePath: string | null;
   activeModule: string | null;
   connectedAt: number;
+  isAlive: boolean;
+  heartbeatTimer: NodeJS.Timeout | null;
 }
 
 type PendingRequest =
@@ -74,6 +80,8 @@ function rawDataToString(data: RawData): string {
 export class WsHub {
   private readonly authToken: string;
   private readonly requestTimeoutMs: number;
+  private readonly launchTimeoutMs: number;
+  private readonly heartbeatIntervalMs: number;
   private session: ExtensionSession | null = null;
   private readonly uiSockets = new Set<WebSocket>();
   private readonly pendingRequests = new Map<string, PendingRequest>();
@@ -83,10 +91,18 @@ export class WsHub {
     this.authToken = options.authToken;
     this.requestTimeoutMs =
       options.requestTimeoutMs ?? DEFAULT_WS_REQUEST_TIMEOUT_MS;
+    this.launchTimeoutMs =
+      options.launchTimeoutMs ?? DEFAULT_WS_LAUNCH_TIMEOUT_MS;
+    this.heartbeatIntervalMs =
+      options.heartbeatIntervalMs ?? DEFAULT_WS_HEARTBEAT_INTERVAL_MS;
   }
 
   public getRequestTimeoutMs(): number {
     return this.requestTimeoutMs;
+  }
+
+  public getLaunchTimeoutMs(): number {
+    return this.launchTimeoutMs;
   }
 
   public isConnected(): boolean {
@@ -107,7 +123,12 @@ export class WsHub {
   }
 
   public attachExtensionSocket(socket: WebSocket): void {
-    const previousSocket = this.session?.socket ?? null;
+    const previousSession = this.session;
+    const previousSocket = previousSession?.socket ?? null;
+    if (previousSession?.heartbeatTimer) {
+      clearInterval(previousSession.heartbeatTimer);
+      previousSession.heartbeatTimer = null;
+    }
     if (previousSocket && previousSocket !== socket) {
       this.failPendingForSocket(
         previousSocket,
@@ -120,8 +141,44 @@ export class WsHub {
       workspacePath: null,
       activeModule: null,
       connectedAt: Date.now(),
+      isAlive: true,
+      heartbeatTimer: null,
     };
     this.session = nextSession;
+
+    if (this.heartbeatIntervalMs > 0) {
+      const timer = setInterval(() => {
+        if (this.session !== nextSession) {
+          clearInterval(timer);
+          return;
+        }
+        if (socket.readyState !== WebSocket.OPEN) {
+          return;
+        }
+        if (!nextSession.isAlive) {
+          try {
+            socket.terminate();
+          } catch {
+            // Ignore terminate errors on dead socket
+          }
+          return;
+        }
+        nextSession.isAlive = false;
+        try {
+          socket.ping();
+        } catch {
+          // Close/error handler will clean up
+        }
+      }, this.heartbeatIntervalMs);
+      timer.unref?.();
+      nextSession.heartbeatTimer = timer;
+    }
+
+    socket.on("pong", () => {
+      if (this.session === nextSession) {
+        nextSession.isAlive = true;
+      }
+    });
 
     if (
       previousSocket &&
@@ -136,10 +193,17 @@ export class WsHub {
     }
 
     socket.on("message", (raw: RawData) => {
+      if (this.session === nextSession) {
+        nextSession.isAlive = true;
+      }
       this.handleExtensionMessage(socket, raw);
     });
 
     const handleDisconnect = () => {
+      if (nextSession.heartbeatTimer) {
+        clearInterval(nextSession.heartbeatTimer);
+        nextSession.heartbeatTimer = null;
+      }
       this.failPendingForSocket(
         socket,
         "VS Code WebSocket disconnected before responding",
@@ -212,10 +276,10 @@ export class WsHub {
           LaunchLabResponseSchema.parse({
             ok: false,
             requestId,
-            error: `Timed out after ${this.requestTimeoutMs}ms waiting for VS Code LAUNCH_ACK`,
+            error: `Timed out after ${this.launchTimeoutMs}ms waiting for VS Code LAUNCH_ACK`,
           }),
         );
-      }, this.requestTimeoutMs);
+      }, this.launchTimeoutMs);
 
       this.pendingRequests.set(requestId, {
         kind: "LAUNCH_LAB",
@@ -367,6 +431,10 @@ export class WsHub {
     }
 
     if (this.session) {
+      if (this.session.heartbeatTimer) {
+        clearInterval(this.session.heartbeatTimer);
+        this.session.heartbeatTimer = null;
+      }
       const activeSocket = this.session.socket;
       this.session = null;
       try {
