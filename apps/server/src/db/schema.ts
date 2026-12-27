@@ -72,6 +72,12 @@ export const chatSessions = sqliteTable("chat_sessions", {
   unitId: text("unit_id").notNull(),
   mode: text("mode", { enum: ["tutor", "feynman", "grill_me"] }).notNull(),
   hintLevel: integer("hint_level").notNull().default(1),
+  summary: text("summary"),
+  summaryUntilMessageId: integer("summary_until_message_id"),
+  promptTokens: integer("prompt_tokens").notNull().default(0),
+  completionTokens: integer("completion_tokens").notNull().default(0),
+  totalTokens: integer("total_tokens").notNull().default(0),
+  updatedAt: integer("updated_at"),
   createdAt: integer("created_at").notNull(),
 });
 

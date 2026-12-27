@@ -29,9 +29,16 @@ export interface LlmCompletionRequest {
   maxTokens?: number;
 }
 
+export interface LlmTokenUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
 export interface LlmCompletionResponse {
   content: string;
   toolCalls: LlmToolCall[];
+  usage?: LlmTokenUsage;
 }
 
 export interface LlmClient {
@@ -192,7 +199,18 @@ export class OpenAiCompatibleLlmClient implements LlmClient {
         }
       }
 
-      return { content, toolCalls };
+      const usage: LlmTokenUsage | undefined = response.usage
+        ? {
+            promptTokens: response.usage.prompt_tokens ?? 0,
+            completionTokens: response.usage.completion_tokens ?? 0,
+            totalTokens:
+              response.usage.total_tokens ??
+              (response.usage.prompt_tokens ?? 0) +
+                (response.usage.completion_tokens ?? 0),
+          }
+        : undefined;
+
+      return usage ? { content, toolCalls, usage } : { content, toolCalls };
     } catch (err) {
       if (err instanceof LlmConfigurationError) {
         throw err;

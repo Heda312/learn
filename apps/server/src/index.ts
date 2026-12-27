@@ -88,6 +88,22 @@ export {
   type WsHubOptions,
 } from "./ws/hub.js";
 export {
+  DEFAULT_CONTEXT_BUDGET,
+  buildCompactSummaryMessage,
+  buildExtractiveSummary,
+  estimateMessageTokens,
+  estimateMessagesTokens,
+  estimateTokens,
+  resolveContextBudgetConfig,
+  sanitizeSnapshotForBudget,
+  selectHistoryWindow,
+  truncateHead,
+  truncateTail,
+  type ChatContextBudgetConfig,
+  type HistoryCandidateMessage,
+  type HistoryWindowSelection,
+} from "./ai/contextBudget.js";
+export {
   LlmConfigurationError,
   LlmUpstreamError,
   OpenAiCompatibleLlmClient,
@@ -95,6 +111,7 @@ export {
   type LlmClient,
   type LlmCompletionRequest,
   type LlmCompletionResponse,
+  type LlmTokenUsage,
   type LlmToolCall,
   type LlmToolDefinition,
   type OpenAiClientConfig,
@@ -107,6 +124,7 @@ export {
   type RestGitHubDiffFetcherOptions,
 } from "./ai/githubClient.js";
 export {
+  buildCompactionSummaryPrompt,
   buildFeynmanSystemPrompt,
   buildGrillMeSystemPrompt,
   buildHintLadderDirective,
@@ -121,6 +139,7 @@ export {
   AiOrchestrator,
   AiOrchestratorError,
   type AiOrchestratorDeps,
+  type ListChatSessionsFilters,
 } from "./ai/orchestrator.js";
 export {
   GradingServiceError,

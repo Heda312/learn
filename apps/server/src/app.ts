@@ -15,6 +15,7 @@ import {
   type LlmClient,
 } from "./ai/llmClient.js";
 import { AiOrchestrator } from "./ai/orchestrator.js";
+import type { ChatContextBudgetConfig } from "./ai/contextBudget.js";
 import { registerAuth } from "./auth.js";
 import { CurriculumLoader } from "./curriculum/loader.js";
 import { createDatabase, type DatabaseHandle } from "./db/index.js";
@@ -56,6 +57,7 @@ export interface BuildAppOptions {
   llmApiKey?: string;
   llmModel?: string;
   llmClient?: LlmClient;
+  contextBudget?: Partial<ChatContextBudgetConfig>;
   githubWebhookSecret?: string;
   githubWorkspaceRepo?: string;
   githubReadToken?: string;
@@ -194,6 +196,7 @@ export async function buildApp(
     wsHub,
     llmClient,
     githubDiffFetcher,
+    ...(options.contextBudget ? { contextBudget: options.contextBudget } : {}),
   });
 
   registerCurriculumRoutes(app, { dbHandle, curriculumLoader });

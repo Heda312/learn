@@ -8,6 +8,10 @@ import type {
   ModuleConfig,
   SnapshotPayload,
 } from "@learnforge/shared";
+import {
+  sanitizeSnapshotForBudget,
+  truncateTail,
+} from "./contextBudget.js";
 import { pickLocaleArray, pickLocaleText } from "../curriculum/loader.js";
 
 export interface ResolvedHintLevel {
@@ -90,8 +94,10 @@ export function buildHintLadderDirective(
 }
 
 export function formatSnapshotForPrompt(
-  snapshot: SnapshotPayload | null,
+  rawSnapshot: SnapshotPayload | null,
+  maxSnapshotChars = 6_000,
 ): string {
+  const snapshot = sanitizeSnapshotForBudget(rawSnapshot, maxSnapshotChars);
   if (!snapshot) {
     return "VS Code Layer 1 Snapshot: UNAVAILABLE (VS Code extension offline or timed out). Answer using the learner's message and module context.";
   }
@@ -148,9 +154,17 @@ export function buildTutorSystemPrompt(params: {
   snapshot: SnapshotPayload | null;
   vsCodeConnected: boolean;
   locale: Locale;
+  maxSnapshotChars?: number;
 }): string {
-  const { moduleConfig, unitId, hintLevel, snapshot, vsCodeConnected, locale } =
-    params;
+  const {
+    moduleConfig,
+    unitId,
+    hintLevel,
+    snapshot,
+    vsCodeConnected,
+    locale,
+    maxSnapshotChars,
+  } = params;
   // Module name ALWAYS stays in English
   const moduleTitle = moduleConfig.title;
   const unit = moduleConfig.units.find((u) => u.id === unitId);
@@ -185,7 +199,7 @@ export function buildTutorSystemPrompt(params: {
     "",
     mistakeGuidance,
     "",
-    formatSnapshotForPrompt(snapshot),
+    formatSnapshotForPrompt(snapshot, maxSnapshotChars),
   ].join("\n");
 }
 
@@ -276,6 +290,14 @@ export function buildGrillMeSystemPrompt(params: {
 
   const canMasterNow = userTurnsIncludingCurrent >= 2;
 
+  const boundedDiff = commitDiff
+    ? truncateTail(
+        commitDiff,
+        12_000,
+        "\n... [diff truncated for token budget]",
+      )
+    : null;
+
   return [
     "You are LearnForge Capstone 'Grill Me' Architectural Reviewer.",
     `Module: ${moduleConfig.id} — "${moduleTitle}"`,
@@ -291,8 +313,8 @@ export function buildGrillMeSystemPrompt(params: {
     "Architectural Review Focus / Seed Questions:",
     ...[...focusList, ...rubricQuestions].map((q) => `- ${q}`),
     "",
-    commitDiff
-      ? `GitHub Commit Diff:\n\`\`\`diff\n${commitDiff}\n\`\`\``
+    boundedDiff
+      ? `GitHub Commit Diff:\n\`\`\`diff\n${boundedDiff}\n\`\`\``
       : "GitHub Commit Diff: Unavailable (ask architectural questions grounded in the rubric and the learner's explanation of their implementation).",
     "",
     "Grilling Protocol:",
@@ -388,4 +410,14 @@ export function parseGrillMeEvaluation(raw: string): {
       raw.trim() ||
       "Walk me through the main architectural trade-off in your capstone implementation.",
   };
+}
+
+export function buildCompactionSummaryPrompt(maxChars: number): string {
+  return [
+    "You compress earlier tutoring chat turns into a dense, factual memory note to save context tokens.",
+    `Hard limit: <= ${maxChars} characters.`,
+    "Preserve ONLY: active bugs/symptoms, exact file paths/lines, key concepts confirmed or misunderstood, and decisions/next steps.",
+    "Drop greetings, filler, long code blocks, and repetition.",
+    "Output plain bullet lines only (no intro, no markdown headers).",
+  ].join("\n");
 }

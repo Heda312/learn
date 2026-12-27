@@ -349,6 +349,29 @@ export const ChatMessageRequestSchema = z.object({
   locale: LocaleSchema.optional(),
 });
 
+export const ChatTokenUsageSchema = z.object({
+  promptTokens: z.number().int().nonnegative(),
+  completionTokens: z.number().int().nonnegative(),
+  totalTokens: z.number().int().nonnegative(),
+  sessionTotalTokens: z.number().int().nonnegative(),
+  estimatedContextTokens: z.number().int().nonnegative(),
+  contextBudgetTokens: z.number().int().positive(),
+});
+
+export const ChatContextBudgetConfigSchema = z.object({
+  maxContextTokens: z.number().int().positive(),
+  maxHistoryTokens: z.number().int().positive(),
+  maxHistoryMessages: z.number().int().positive(),
+  maxOutputTokens: z.number().int().positive(),
+  maxSnapshotChars: z.number().int().positive(),
+  maxToolOutputChars: z.number().int().positive(),
+  maxUserMessageChars: z.number().int().positive(),
+  compactTriggerTokens: z.number().int().positive(),
+  compactKeepRecent: z.number().int().nonnegative(),
+  summaryMaxChars: z.number().int().positive(),
+  autoCompact: z.boolean(),
+});
+
 export const ChatMessageResponseSchema = z.object({
   sessionId: z.string().min(1),
   mode: ChatModeSchema,
@@ -361,6 +384,8 @@ export const ChatMessageResponseSchema = z.object({
   mistakeLogged: z.boolean().optional(),
   unitStatus: UnitStatusSchema.optional(),
   diffUsed: z.boolean().optional(),
+  compacted: z.boolean().optional(),
+  tokenUsage: ChatTokenUsageSchema.optional(),
 });
 
 export const ChatHistoryMessageSchema = z.object({
@@ -371,6 +396,64 @@ export const ChatHistoryMessageSchema = z.object({
   createdAt: z.number().int(),
 });
 
+export const ChatSessionSummarySchema = z.object({
+  sessionId: z.string().min(1),
+  moduleId: KebabIdSchema,
+  unitId: z.string().min(1),
+  mode: ChatModeSchema,
+  hintLevel: HintLevelSchema,
+  messageCount: z.number().int().nonnegative(),
+  summary: z.string().nullable(),
+  summaryUntilMessageId: z.number().int().positive().nullable(),
+  promptTokens: z.number().int().nonnegative(),
+  completionTokens: z.number().int().nonnegative(),
+  totalTokens: z.number().int().nonnegative(),
+  estimatedHistoryTokens: z.number().int().nonnegative(),
+  lastMessagePreview: z.string().nullable(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
+
+export const ChatSessionListResponseSchema = z.object({
+  sessions: z.array(ChatSessionSummarySchema),
+  totals: z.object({
+    totalSessions: z.number().int().nonnegative(),
+    totalMessages: z.number().int().nonnegative(),
+    promptTokens: z.number().int().nonnegative(),
+    completionTokens: z.number().int().nonnegative(),
+    totalTokens: z.number().int().nonnegative(),
+  }),
+  budget: ChatContextBudgetConfigSchema,
+});
+
+export const CreateChatSessionRequestSchema = z.object({
+  moduleId: KebabIdSchema,
+  unitId: z.string().min(1),
+  mode: ChatModeSchema,
+  requestedHintLevel: HintLevelSchema.optional(),
+});
+
+export const DeleteChatSessionResponseSchema = z.object({
+  ok: z.literal(true),
+  deletedSessionId: z.string().min(1),
+});
+
+export const CompactChatSessionRequestSchema = z.object({
+  useLlm: z.boolean().optional(),
+  keepRecent: z.number().int().nonnegative().max(20).optional(),
+});
+
+export const CompactChatSessionResponseSchema = z.object({
+  sessionId: z.string().min(1),
+  compacted: z.boolean(),
+  compactedCount: z.number().int().nonnegative(),
+  method: z.enum(["extractive", "llm", "none"]),
+  summary: z.string().nullable(),
+  summaryUntilMessageId: z.number().int().positive().nullable(),
+  estimatedHistoryTokens: z.number().int().nonnegative(),
+  tokensUsed: z.number().int().nonnegative(),
+});
+
 export const ChatSessionDetailResponseSchema = z.object({
   sessionId: z.string().min(1),
   moduleId: KebabIdSchema,
@@ -378,6 +461,13 @@ export const ChatSessionDetailResponseSchema = z.object({
   mode: ChatModeSchema,
   hintLevel: HintLevelSchema,
   createdAt: z.number().int(),
+  updatedAt: z.number().int().optional(),
+  summary: z.string().nullable().optional(),
+  summaryUntilMessageId: z.number().int().positive().nullable().optional(),
+  promptTokens: z.number().int().nonnegative().optional(),
+  completionTokens: z.number().int().nonnegative().optional(),
+  totalTokens: z.number().int().nonnegative().optional(),
+  estimatedHistoryTokens: z.number().int().nonnegative().optional(),
   messages: z.array(ChatHistoryMessageSchema),
 });
 
@@ -807,8 +897,16 @@ export type BridgeSnapshotResponse = z.infer<typeof BridgeSnapshotResponseSchema
 export type BridgeToolCallRequest = z.infer<typeof BridgeToolCallRequestSchema>;
 export type BridgeToolCallResponse = z.infer<typeof BridgeToolCallResponseSchema>;
 export type ChatMessageRequest = z.infer<typeof ChatMessageRequestSchema>;
+export type ChatTokenUsage = z.infer<typeof ChatTokenUsageSchema>;
+export type ChatContextBudgetConfig = z.infer<typeof ChatContextBudgetConfigSchema>;
 export type ChatMessageResponse = z.infer<typeof ChatMessageResponseSchema>;
 export type ChatHistoryMessage = z.infer<typeof ChatHistoryMessageSchema>;
+export type ChatSessionSummary = z.infer<typeof ChatSessionSummarySchema>;
+export type ChatSessionListResponse = z.infer<typeof ChatSessionListResponseSchema>;
+export type CreateChatSessionRequest = z.infer<typeof CreateChatSessionRequestSchema>;
+export type DeleteChatSessionResponse = z.infer<typeof DeleteChatSessionResponseSchema>;
+export type CompactChatSessionRequest = z.infer<typeof CompactChatSessionRequestSchema>;
+export type CompactChatSessionResponse = z.infer<typeof CompactChatSessionResponseSchema>;
 export type ChatSessionDetailResponse = z.infer<typeof ChatSessionDetailResponseSchema>;
 export type MistakeLogItem = z.infer<typeof MistakeLogItemSchema>;
 export type CreateMistakeLogRequest = z.infer<typeof CreateMistakeLogRequestSchema>;

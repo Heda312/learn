@@ -149,6 +149,48 @@ export function initializeSchema(sqlite: SqliteDatabase): void {
       "ALTER TABLE custom_modules ADD COLUMN capstone_readme_id TEXT;",
     );
   }
+
+  // Backfill chat session compaction & token tracking columns safely.
+  const chatSessionCols = sqlite
+    .prepare("PRAGMA table_info(chat_sessions)")
+    .all() as Array<{ name: string }>;
+  const chatColNames = new Set(chatSessionCols.map((c) => c.name));
+  if (!chatColNames.has("summary")) {
+    sqlite.exec("ALTER TABLE chat_sessions ADD COLUMN summary TEXT;");
+  }
+  if (!chatColNames.has("summary_until_message_id")) {
+    sqlite.exec(
+      "ALTER TABLE chat_sessions ADD COLUMN summary_until_message_id INTEGER;",
+    );
+  }
+  if (!chatColNames.has("prompt_tokens")) {
+    sqlite.exec(
+      "ALTER TABLE chat_sessions ADD COLUMN prompt_tokens INTEGER NOT NULL DEFAULT 0;",
+    );
+  }
+  if (!chatColNames.has("completion_tokens")) {
+    sqlite.exec(
+      "ALTER TABLE chat_sessions ADD COLUMN completion_tokens INTEGER NOT NULL DEFAULT 0;",
+    );
+  }
+  if (!chatColNames.has("total_tokens")) {
+    sqlite.exec(
+      "ALTER TABLE chat_sessions ADD COLUMN total_tokens INTEGER NOT NULL DEFAULT 0;",
+    );
+  }
+  if (!chatColNames.has("updated_at")) {
+    sqlite.exec("ALTER TABLE chat_sessions ADD COLUMN updated_at INTEGER;");
+    sqlite.exec(
+      "UPDATE chat_sessions SET updated_at = created_at WHERE updated_at IS NULL;",
+    );
+  }
+
+  sqlite.exec(
+    "CREATE INDEX IF NOT EXISTS idx_chat_sessions_updated_at ON chat_sessions(updated_at DESC);",
+  );
+  sqlite.exec(
+    "CREATE INDEX IF NOT EXISTS idx_chat_messages_session_id ON chat_messages(session_id, id);",
+  );
 }
 
 export function createDatabase(

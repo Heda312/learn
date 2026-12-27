@@ -1,16 +1,26 @@
 import crypto from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   ChatMessageResponseSchema,
   ChatSessionDetailResponseSchema,
+  ChatSessionListResponseSchema,
+  ChatSessionSummarySchema,
+  CompactChatSessionResponseSchema,
   DEFAULT_LOCALE,
   HintLevelSchema,
   Layer2ToolArgsSchema,
   Layer2ToolNameSchema,
+  type ChatContextBudgetConfig,
   type ChatMessageRequest,
   type ChatMessageResponse,
+  type ChatMode,
   type ChatSessionDetailResponse,
+  type ChatSessionListResponse,
+  type ChatSessionSummary,
+  type CompactChatSessionRequest,
+  type CompactChatSessionResponse,
+  type CreateChatSessionRequest,
   type HintLevel,
   type Locale,
   type SnapshotPayload,
@@ -27,18 +37,32 @@ import {
   learningEvents,
   mistakeLogs,
   unitProgress,
+  type ChatSessionRow,
   type DatabaseHandle,
 } from "../db/index.js";
 import { createMistake } from "../services/mistakes.js";
 import { isCompletedStatus } from "../services/progress.js";
 import type { WsHub } from "../ws/hub.js";
+import {
+  buildCompactSummaryMessage,
+  buildExtractiveSummary,
+  estimateMessageTokens,
+  estimateMessagesTokens,
+  estimateTokens,
+  resolveContextBudgetConfig,
+  selectHistoryWindow,
+  truncateTail,
+  type HistoryCandidateMessage,
+} from "./contextBudget.js";
 import type { GitHubDiffFetcher } from "./githubClient.js";
 import type {
   LlmChatMessage,
   LlmClient,
+  LlmCompletionResponse,
   LlmToolDefinition,
 } from "./llmClient.js";
 import {
+  buildCompactionSummaryPrompt,
   buildFeynmanSystemPrompt,
   buildGrillMeSystemPrompt,
   buildL4ConfirmationRequiredMessage,
@@ -64,6 +88,28 @@ export interface AiOrchestratorDeps {
   wsHub: WsHub;
   llmClient: LlmClient;
   githubDiffFetcher: GitHubDiffFetcher;
+  contextBudget?: Partial<ChatContextBudgetConfig>;
+}
+
+export interface ListChatSessionsFilters {
+  moduleId?: string;
+  unitId?: string;
+  mode?: ChatMode;
+  limit?: number;
+}
+
+interface TokenUsageDelta {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
+interface ActiveSessionState {
+  id: string;
+  hintLevel: HintLevel;
+  summary: string | null;
+  summaryUntilMessageId: number | null;
+  totalTokens: number;
 }
 
 const RecordMistakeToolArgsSchema = z.object({
@@ -74,7 +120,9 @@ const RecordMistakeToolArgsSchema = z.object({
 });
 
 const MAX_TOOL_LOOP_STEPS = 4;
-const MAX_HISTORY_MESSAGES = 12;
+const DEFAULT_LIST_LIMIT = 50;
+const MAX_LIST_LIMIT = 200;
+const COMPACTION_LLM_MAX_TOKENS = 300;
 
 const LAYER2_WORKSPACE_TOOLS: LlmToolDefinition[] = [
   {
@@ -146,7 +194,8 @@ const RECORD_MISTAKE_TOOL: LlmToolDefinition = {
     properties: {
       topicTag: {
         type: "string",
-        description: "Short kebab-case or concise topic tag (e.g. 'utf8-byte-length', 'data-leakage').",
+        description:
+          "Short kebab-case or concise topic tag (e.g. 'utf8-byte-length', 'data-leakage').",
       },
       symptom: {
         type: "string",
@@ -207,12 +256,70 @@ function parseHintLevelOrDefault(raw: number): HintLevel {
   return parsed.success ? parsed.data : 1;
 }
 
+function addTokenUsage(a: TokenUsageDelta, b: TokenUsageDelta): TokenUsageDelta {
+  return {
+    promptTokens: a.promptTokens + b.promptTokens,
+    completionTokens: a.completionTokens + b.completionTokens,
+    totalTokens: a.totalTokens + b.totalTokens,
+  };
+}
+
+function measureCompletionUsage(
+  requestMessages: ReadonlyArray<LlmChatMessage>,
+  completion: LlmCompletionResponse,
+): TokenUsageDelta {
+  if (completion.usage) {
+    const promptTokens = Math.max(0, Math.round(completion.usage.promptTokens));
+    const completionTokens = Math.max(
+      0,
+      Math.round(completion.usage.completionTokens),
+    );
+    const totalTokens = Math.max(
+      promptTokens + completionTokens,
+      Math.round(completion.usage.totalTokens),
+    );
+    return { promptTokens, completionTokens, totalTokens };
+  }
+
+  const promptTokens = estimateMessagesTokens(requestMessages);
+  const completionTokens = estimateMessageTokens({
+    role: "assistant",
+    content: completion.content,
+    ...(completion.toolCalls.length > 0
+      ? { toolCalls: completion.toolCalls }
+      : {}),
+  });
+  return {
+    promptTokens,
+    completionTokens,
+    totalTokens: promptTokens + completionTokens,
+  };
+}
+
+function estimateHistoryListTokens(
+  rows: ReadonlyArray<{ role: string; content: string }>,
+): number {
+  let total = 0;
+  for (const row of rows) {
+    total += estimateMessageTokens({ role: row.role, content: row.content });
+  }
+  return total;
+}
+
+function toPreviewText(content: string | null | undefined): string | null {
+  if (!content) return null;
+  const compact = content.replace(/\s+/g, " ").trim();
+  if (!compact) return null;
+  return compact.length <= 120 ? compact : `${compact.slice(0, 117)}...`;
+}
+
 export class AiOrchestrator {
   private readonly dbHandle: DatabaseHandle;
   private readonly curriculumLoader: CurriculumLoader;
   private readonly wsHub: WsHub;
   private readonly llmClient: LlmClient;
   private readonly githubDiffFetcher: GitHubDiffFetcher;
+  private readonly contextBudget: ChatContextBudgetConfig;
 
   constructor(deps: AiOrchestratorDeps) {
     this.dbHandle = deps.dbHandle;
@@ -220,6 +327,273 @@ export class AiOrchestrator {
     this.wsHub = deps.wsHub;
     this.llmClient = deps.llmClient;
     this.githubDiffFetcher = deps.githubDiffFetcher;
+    this.contextBudget = resolveContextBudgetConfig(deps.contextBudget);
+  }
+
+  public getContextBudget(): ChatContextBudgetConfig {
+    return { ...this.contextBudget };
+  }
+
+  public createSession(req: CreateChatSessionRequest): ChatSessionSummary {
+    const loadedModule = this.curriculumLoader
+      .getSnapshot()
+      .modulesById.get(req.moduleId);
+    if (!loadedModule) {
+      throw new AiOrchestratorError(`Module "${req.moduleId}" not found`, 404);
+    }
+
+    const now = Date.now();
+    const id = crypto.randomUUID();
+    const initialHintLevel: HintLevel =
+      req.requestedHintLevel === 4 ? 3 : (req.requestedHintLevel ?? 1);
+
+    this.dbHandle.db
+      .insert(chatSessions)
+      .values({
+        id,
+        moduleId: req.moduleId,
+        unitId: req.unitId,
+        mode: req.mode,
+        hintLevel: initialHintLevel,
+        summary: null,
+        summaryUntilMessageId: null,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+        updatedAt: now,
+        createdAt: now,
+      })
+      .run();
+
+    return ChatSessionSummarySchema.parse({
+      sessionId: id,
+      moduleId: req.moduleId,
+      unitId: req.unitId,
+      mode: req.mode,
+      hintLevel: initialHintLevel,
+      messageCount: 0,
+      summary: null,
+      summaryUntilMessageId: null,
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      estimatedHistoryTokens: 0,
+      lastMessagePreview: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  public listSessions(
+    filters: ListChatSessionsFilters = {},
+  ): ChatSessionListResponse {
+    const limit = Math.min(
+      MAX_LIST_LIMIT,
+      Math.max(1, filters.limit ?? DEFAULT_LIST_LIMIT),
+    );
+
+    const conditions = [];
+    if (filters.moduleId) {
+      conditions.push(eq(chatSessions.moduleId, filters.moduleId));
+    }
+    if (filters.unitId) {
+      conditions.push(eq(chatSessions.unitId, filters.unitId));
+    }
+    if (filters.mode) {
+      conditions.push(eq(chatSessions.mode, filters.mode));
+    }
+
+    const baseQuery = this.dbHandle.db.select().from(chatSessions);
+    const sessionRows = (
+      conditions.length > 0 ? baseQuery.where(and(...conditions)) : baseQuery
+    )
+      .orderBy(
+        desc(sql`COALESCE(${chatSessions.updatedAt}, ${chatSessions.createdAt})`),
+        desc(chatSessions.createdAt),
+      )
+      .limit(limit)
+      .all();
+
+    const sessions: ChatSessionSummary[] = sessionRows.map((session) =>
+      this.buildSessionSummary(session),
+    );
+
+    const globalSessionsAgg = this.dbHandle.db
+      .select({
+        totalSessions: sql<number>`COUNT(*)`,
+        promptTokens: sql<number>`COALESCE(SUM(${chatSessions.promptTokens}), 0)`,
+        completionTokens: sql<number>`COALESCE(SUM(${chatSessions.completionTokens}), 0)`,
+        totalTokens: sql<number>`COALESCE(SUM(${chatSessions.totalTokens}), 0)`,
+      })
+      .from(chatSessions)
+      .get();
+
+    const globalMessagesAgg = this.dbHandle.db
+      .select({
+        totalMessages: sql<number>`COUNT(*)`,
+      })
+      .from(chatMessages)
+      .get();
+
+    return ChatSessionListResponseSchema.parse({
+      sessions,
+      totals: {
+        totalSessions: Number(globalSessionsAgg?.totalSessions ?? 0),
+        totalMessages: Number(globalMessagesAgg?.totalMessages ?? 0),
+        promptTokens: Number(globalSessionsAgg?.promptTokens ?? 0),
+        completionTokens: Number(globalSessionsAgg?.completionTokens ?? 0),
+        totalTokens: Number(globalSessionsAgg?.totalTokens ?? 0),
+      },
+      budget: this.getContextBudget(),
+    });
+  }
+
+  public deleteSession(sessionId: string): boolean {
+    const existing = this.dbHandle.db
+      .select({ id: chatSessions.id })
+      .from(chatSessions)
+      .where(eq(chatSessions.id, sessionId))
+      .get();
+    if (!existing) {
+      return false;
+    }
+
+    this.dbHandle.db
+      .delete(chatSessions)
+      .where(eq(chatSessions.id, sessionId))
+      .run();
+    return true;
+  }
+
+  public async compactSession(
+    sessionId: string,
+    options: CompactChatSessionRequest = {},
+  ): Promise<CompactChatSessionResponse | null> {
+    const session = this.dbHandle.db
+      .select()
+      .from(chatSessions)
+      .where(eq(chatSessions.id, sessionId))
+      .get();
+    if (!session) {
+      return null;
+    }
+
+    const keepRecent =
+      options.keepRecent ?? this.contextBudget.compactKeepRecent;
+    const uncompacted = this.loadUncompactedHistory(
+      session.id,
+      session.summaryUntilMessageId ?? null,
+    );
+
+    if (uncompacted.length <= keepRecent) {
+      return CompactChatSessionResponseSchema.parse({
+        sessionId: session.id,
+        compacted: false,
+        compactedCount: 0,
+        method: "none",
+        summary: session.summary ?? null,
+        summaryUntilMessageId: session.summaryUntilMessageId ?? null,
+        estimatedHistoryTokens:
+          estimateHistoryListTokens(uncompacted) +
+          (session.summary ? estimateTokens(session.summary) : 0),
+        tokensUsed: 0,
+      });
+    }
+
+    const cutoffIndex = uncompacted.length - keepRecent;
+    const toCompact = uncompacted.slice(0, cutoffIndex);
+    const remaining = uncompacted.slice(cutoffIndex);
+    const newCursorId = toCompact[toCompact.length - 1]!.id;
+
+    let nextSummary: string | null = null;
+    let method: "extractive" | "llm" = "extractive";
+    let usageDelta: TokenUsageDelta = {
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+    };
+
+    if (options.useLlm) {
+      method = "llm";
+      const transcriptLines = toCompact.map(
+        (m) =>
+          `${m.role === "user" ? "User" : "Assistant"}: ${truncateTail(
+            m.content,
+            600,
+            "...",
+          )}`,
+      );
+      const compactMessages: LlmChatMessage[] = [
+        {
+          role: "system",
+          content: buildCompactionSummaryPrompt(
+            this.contextBudget.summaryMaxChars,
+          ),
+        },
+        {
+          role: "user",
+          content: [
+            session.summary
+              ? `Existing summary:\n${session.summary}\n`
+              : "",
+            "New older turns to fold in:",
+            transcriptLines.join("\n"),
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        },
+      ];
+
+      const completion = await this.llmClient.complete({
+        messages: compactMessages,
+        temperature: 0.1,
+        maxTokens: COMPACTION_LLM_MAX_TOKENS,
+      });
+      usageDelta = measureCompletionUsage(compactMessages, completion);
+      const rawSummary = completion.content.trim();
+      nextSummary = rawSummary
+        ? truncateTail(rawSummary, this.contextBudget.summaryMaxChars, "...")
+        : buildExtractiveSummary(
+            session.summary ?? null,
+            toCompact,
+            this.contextBudget.summaryMaxChars,
+          );
+    } else {
+      nextSummary = buildExtractiveSummary(
+        session.summary ?? null,
+        toCompact,
+        this.contextBudget.summaryMaxChars,
+      );
+    }
+
+    const now = Date.now();
+    this.dbHandle.db
+      .update(chatSessions)
+      .set({
+        summary: nextSummary,
+        summaryUntilMessageId: newCursorId,
+        promptTokens: sql`${chatSessions.promptTokens} + ${usageDelta.promptTokens}`,
+        completionTokens: sql`${chatSessions.completionTokens} + ${usageDelta.completionTokens}`,
+        totalTokens: sql`${chatSessions.totalTokens} + ${usageDelta.totalTokens}`,
+        updatedAt: now,
+      })
+      .where(eq(chatSessions.id, session.id))
+      .run();
+
+    const estimatedHistoryTokens =
+      estimateHistoryListTokens(remaining) +
+      (nextSummary ? estimateTokens(nextSummary) : 0);
+
+    return CompactChatSessionResponseSchema.parse({
+      sessionId: session.id,
+      compacted: true,
+      compactedCount: toCompact.length,
+      method,
+      summary: nextSummary,
+      summaryUntilMessageId: newCursorId,
+      estimatedHistoryTokens,
+      tokensUsed: usageDelta.totalTokens,
+    });
   }
 
   public getSessionDetail(sessionId: string): ChatSessionDetailResponse | null {
@@ -239,6 +613,13 @@ export class AiOrchestrator {
       .orderBy(asc(chatMessages.id))
       .all();
 
+    const cursorId = session.summaryUntilMessageId ?? null;
+    const uncompactedRows =
+      cursorId === null ? rows : rows.filter((row) => row.id > cursorId);
+    const estimatedHistoryTokens =
+      estimateHistoryListTokens(uncompactedRows) +
+      (session.summary ? estimateTokens(session.summary) : 0);
+
     return ChatSessionDetailResponseSchema.parse({
       sessionId: session.id,
       moduleId: session.moduleId,
@@ -246,6 +627,13 @@ export class AiOrchestrator {
       mode: session.mode,
       hintLevel: parseHintLevelOrDefault(session.hintLevel),
       createdAt: session.createdAt,
+      updatedAt: session.updatedAt ?? session.createdAt,
+      summary: session.summary ?? null,
+      summaryUntilMessageId: cursorId,
+      promptTokens: session.promptTokens,
+      completionTokens: session.completionTokens,
+      totalTokens: session.totalTokens,
+      estimatedHistoryTokens,
       messages: rows.map((row) => ({
         id: row.id,
         role: row.role,
@@ -279,10 +667,51 @@ export class AiOrchestrator {
     }
   }
 
-  private ensureSession(req: ChatMessageRequest): {
-    id: string;
-    hintLevel: HintLevel;
-  } {
+  private buildSessionSummary(session: ChatSessionRow): ChatSessionSummary {
+    const countRow = this.dbHandle.db
+      .select({
+        messageCount: sql<number>`COUNT(*)`,
+      })
+      .from(chatMessages)
+      .where(eq(chatMessages.sessionId, session.id))
+      .get();
+
+    const lastMessage = this.dbHandle.db
+      .select({ content: chatMessages.content })
+      .from(chatMessages)
+      .where(eq(chatMessages.sessionId, session.id))
+      .orderBy(desc(chatMessages.id))
+      .limit(1)
+      .get();
+
+    const uncompacted = this.loadUncompactedHistory(
+      session.id,
+      session.summaryUntilMessageId ?? null,
+    );
+    const estimatedHistoryTokens =
+      estimateHistoryListTokens(uncompacted) +
+      (session.summary ? estimateTokens(session.summary) : 0);
+
+    return ChatSessionSummarySchema.parse({
+      sessionId: session.id,
+      moduleId: session.moduleId,
+      unitId: session.unitId,
+      mode: session.mode,
+      hintLevel: parseHintLevelOrDefault(session.hintLevel),
+      messageCount: Number(countRow?.messageCount ?? 0),
+      summary: session.summary ?? null,
+      summaryUntilMessageId: session.summaryUntilMessageId ?? null,
+      promptTokens: session.promptTokens,
+      completionTokens: session.completionTokens,
+      totalTokens: session.totalTokens,
+      estimatedHistoryTokens,
+      lastMessagePreview: toPreviewText(lastMessage?.content),
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt ?? session.createdAt,
+    });
+  }
+
+  private ensureSession(req: ChatMessageRequest): ActiveSessionState {
     if (req.sessionId) {
       const existing = this.dbHandle.db
         .select()
@@ -298,10 +727,14 @@ export class AiOrchestrator {
         return {
           id: existing.id,
           hintLevel: parseHintLevelOrDefault(existing.hintLevel),
+          summary: existing.summary ?? null,
+          summaryUntilMessageId: existing.summaryUntilMessageId ?? null,
+          totalTokens: existing.totalTokens,
         };
       }
     }
 
+    const now = Date.now();
     const id = crypto.randomUUID();
     const initialHintLevel: HintLevel =
       req.requestedHintLevel === 4 && req.confirmFullSolution !== true
@@ -316,30 +749,191 @@ export class AiOrchestrator {
         unitId: req.unitId,
         mode: req.mode,
         hintLevel: initialHintLevel,
-        createdAt: Date.now(),
+        summary: null,
+        summaryUntilMessageId: null,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+        updatedAt: now,
+        createdAt: now,
       })
       .run();
 
-    return { id, hintLevel: initialHintLevel };
+    return {
+      id,
+      hintLevel: initialHintLevel,
+      summary: null,
+      summaryUntilMessageId: null,
+      totalTokens: 0,
+    };
   }
 
-  private loadRecentHistory(sessionId: string): Array<{
-    role: "user" | "assistant";
-    content: string;
-    snapshotMeta: Record<string, unknown> | null;
-  }> {
+  private loadUncompactedHistory(
+    sessionId: string,
+    summaryUntilMessageId: number | null,
+  ): HistoryCandidateMessage[] {
+    const condition =
+      summaryUntilMessageId === null
+        ? eq(chatMessages.sessionId, sessionId)
+        : and(
+            eq(chatMessages.sessionId, sessionId),
+            gt(chatMessages.id, summaryUntilMessageId),
+          );
+
     const rows = this.dbHandle.db
       .select()
       .from(chatMessages)
-      .where(eq(chatMessages.sessionId, sessionId))
+      .where(condition)
       .orderBy(asc(chatMessages.id))
       .all();
 
-    return rows.slice(-MAX_HISTORY_MESSAGES).map((row) => ({
+    return rows.map((row) => ({
+      id: row.id,
       role: row.role,
       content: row.content,
       snapshotMeta: parseJsonObjectSafe(row.snapshotMeta),
     }));
+  }
+
+  private loadRecentDiagnosticHistory(
+    sessionId: string,
+    limit = 12,
+  ): Array<{
+    role: "user" | "assistant";
+    snapshotMeta: Record<string, unknown> | null;
+  }> {
+    const rows = this.dbHandle.db
+      .select({
+        role: chatMessages.role,
+        snapshotMeta: chatMessages.snapshotMeta,
+      })
+      .from(chatMessages)
+      .where(eq(chatMessages.sessionId, sessionId))
+      .orderBy(desc(chatMessages.id))
+      .limit(limit)
+      .all();
+
+    return rows.reverse().map((row) => ({
+      role: row.role,
+      snapshotMeta: parseJsonObjectSafe(row.snapshotMeta),
+    }));
+  }
+
+  private countUserTurns(sessionId: string): number {
+    const row = this.dbHandle.db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(chatMessages)
+      .where(
+        and(
+          eq(chatMessages.sessionId, sessionId),
+          eq(chatMessages.role, "user"),
+        ),
+      )
+      .get();
+    return Number(row?.count ?? 0);
+  }
+
+  private prepareTurnContext(params: {
+    session: ActiveSessionState;
+    systemPrompt: string;
+    userMessage: string;
+  }): {
+    messages: LlmChatMessage[];
+    compacted: boolean;
+    summary: string | null;
+    summaryUntilMessageId: number | null;
+    estimatedContextTokens: number;
+  } {
+    const { session, systemPrompt, userMessage } = params;
+    const budget = this.contextBudget;
+
+    let summary = session.summary;
+    let summaryUntilMessageId = session.summaryUntilMessageId;
+    let compacted = false;
+
+    let uncompacted = this.loadUncompactedHistory(
+      session.id,
+      summaryUntilMessageId,
+    );
+    const uncompactedTokens = estimateHistoryListTokens(uncompacted);
+
+    if (
+      budget.autoCompact &&
+      uncompacted.length > budget.compactKeepRecent &&
+      (uncompactedTokens > budget.compactTriggerTokens ||
+        uncompacted.length > budget.maxHistoryMessages)
+    ) {
+      const cutoffIndex = uncompacted.length - budget.compactKeepRecent;
+      const toCompact = uncompacted.slice(0, cutoffIndex);
+      const nextSummary = buildExtractiveSummary(
+        summary,
+        toCompact,
+        budget.summaryMaxChars,
+      );
+      const nextCursorId = toCompact[toCompact.length - 1]!.id;
+
+      summary = nextSummary;
+      summaryUntilMessageId = nextCursorId;
+      uncompacted = uncompacted.slice(cutoffIndex);
+      compacted = true;
+
+      this.dbHandle.db
+        .update(chatSessions)
+        .set({
+          summary: nextSummary,
+          summaryUntilMessageId: nextCursorId,
+          updatedAt: Date.now(),
+        })
+        .where(eq(chatSessions.id, session.id))
+        .run();
+    }
+
+    const boundedUserContent = truncateTail(
+      userMessage,
+      budget.maxUserMessageChars,
+      "\n... [message truncated for token budget]",
+    );
+    const summaryBlock = summary ? buildCompactSummaryMessage(summary) : null;
+
+    const systemPromptTokens = estimateMessageTokens({
+      role: "system",
+      content: systemPrompt,
+    });
+    const summaryTokens = summaryBlock
+      ? estimateMessageTokens({ role: "system", content: summaryBlock })
+      : 0;
+    const currentUserTokens = estimateMessageTokens({
+      role: "user",
+      content: boundedUserContent,
+    });
+
+    const selection = selectHistoryWindow({
+      messages: uncompacted,
+      systemPromptTokens,
+      summaryTokens,
+      currentUserTokens,
+      budget,
+    });
+
+    const messages: LlmChatMessage[] = [
+      { role: "system", content: systemPrompt },
+      ...(summaryBlock
+        ? [{ role: "system" as const, content: summaryBlock }]
+        : []),
+      ...selection.selected.map((entry) => ({
+        role: entry.role,
+        content: entry.content,
+      })),
+      { role: "user", content: boundedUserContent },
+    ];
+
+    return {
+      messages,
+      compacted,
+      summary,
+      summaryUntilMessageId,
+      estimatedContextTokens: estimateMessagesTokens(messages),
+    };
   }
 
   private persistTurn(params: {
@@ -348,16 +942,34 @@ export class AiOrchestrator {
     assistantReply: string;
     hintLevel: HintLevel;
     snapshotMeta: Record<string, unknown> | null;
+    usageDelta?: TokenUsageDelta;
+    summary?: string | null;
+    summaryUntilMessageId?: number | null;
   }): void {
     const now = Date.now();
     const metaStr = params.snapshotMeta
       ? JSON.stringify(params.snapshotMeta)
       : null;
+    const usage = params.usageDelta ?? {
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+    };
 
     const runTx = this.dbHandle.sqlite.transaction(() => {
       this.dbHandle.db
         .update(chatSessions)
-        .set({ hintLevel: params.hintLevel })
+        .set({
+          hintLevel: params.hintLevel,
+          promptTokens: sql`${chatSessions.promptTokens} + ${usage.promptTokens}`,
+          completionTokens: sql`${chatSessions.completionTokens} + ${usage.completionTokens}`,
+          totalTokens: sql`${chatSessions.totalTokens} + ${usage.totalTokens}`,
+          updatedAt: now,
+          ...(params.summary !== undefined ? { summary: params.summary } : {}),
+          ...(params.summaryUntilMessageId !== undefined
+            ? { summaryUntilMessageId: params.summaryUntilMessageId }
+            : {}),
+        })
         .where(eq(chatSessions.id, params.sessionId))
         .run();
 
@@ -465,7 +1077,7 @@ export class AiOrchestrator {
   private async handleTutorMode(
     req: ChatMessageRequest,
     loadedModule: LoadedModule,
-    session: { id: string; hintLevel: HintLevel },
+    session: ActiveSessionState,
     locale: Locale,
   ): Promise<ChatMessageResponse> {
     const resolvedHint = resolveEffectiveHintLevel({
@@ -493,6 +1105,7 @@ export class AiOrchestrator {
         snapshot: req.snapshot ?? null,
         toolCallsUsed: [],
         mistakeLogged: false,
+        compacted: false,
       });
     }
 
@@ -505,7 +1118,7 @@ export class AiOrchestrator {
     }
 
     const vsCodeConnected = this.wsHub.isConnected();
-    const history = this.loadRecentHistory(session.id);
+    const diagnosticHistory = this.loadRecentDiagnosticHistory(session.id);
 
     const systemPrompt = buildTutorSystemPrompt({
       moduleConfig: loadedModule.config,
@@ -514,16 +1127,15 @@ export class AiOrchestrator {
       snapshot,
       vsCodeConnected,
       locale,
+      maxSnapshotChars: this.contextBudget.maxSnapshotChars,
     });
 
-    const messages: LlmChatMessage[] = [
-      { role: "system", content: systemPrompt },
-      ...history.map((entry) => ({
-        role: entry.role,
-        content: entry.content,
-      })),
-      { role: "user", content: req.message },
-    ];
+    const context = this.prepareTurnContext({
+      session,
+      systemPrompt,
+      userMessage: req.message,
+    });
+    const messages: LlmChatMessage[] = [...context.messages];
 
     const availableTools: LlmToolDefinition[] = [
       ...(vsCodeConnected ? LAYER2_WORKSPACE_TOOLS : []),
@@ -533,13 +1145,23 @@ export class AiOrchestrator {
     const toolCallsUsed: string[] = [];
     let mistakeLogged = false;
     let finalReply = "";
+    let usageDelta: TokenUsageDelta = {
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+    };
 
     for (let step = 0; step < MAX_TOOL_LOOP_STEPS; step += 1) {
       const isLastStep = step === MAX_TOOL_LOOP_STEPS - 1;
       const completion = await this.llmClient.complete({
         messages,
+        maxTokens: this.contextBudget.maxOutputTokens,
         ...(isLastStep ? {} : { tools: availableTools }),
       });
+      usageDelta = addTokenUsage(
+        usageDelta,
+        measureCompletionUsage(messages, completion),
+      );
 
       if (completion.toolCalls.length === 0 || isLastStep) {
         finalReply = completion.content.trim();
@@ -586,7 +1208,7 @@ export class AiOrchestrator {
       mistakeLogged = this.maybeAutoLogRecurringDiagnostic(
         loadedModule,
         req.unitId,
-        history,
+        diagnosticHistory,
         snapshotMeta,
       );
     }
@@ -597,6 +1219,7 @@ export class AiOrchestrator {
       assistantReply: finalReply,
       hintLevel: resolvedHint.effectiveHintLevel,
       snapshotMeta,
+      usageDelta,
     });
 
     return ChatMessageResponseSchema.parse({
@@ -608,6 +1231,15 @@ export class AiOrchestrator {
       snapshot,
       toolCallsUsed,
       mistakeLogged,
+      compacted: context.compacted,
+      tokenUsage: {
+        promptTokens: usageDelta.promptTokens,
+        completionTokens: usageDelta.completionTokens,
+        totalTokens: usageDelta.totalTokens,
+        sessionTotalTokens: session.totalTokens + usageDelta.totalTokens,
+        estimatedContextTokens: context.estimatedContextTokens,
+        contextBudgetTokens: this.contextBudget.maxContextTokens,
+      },
     });
   }
 
@@ -680,13 +1312,17 @@ export class AiOrchestrator {
       });
     }
 
-    return toolResult.data ?? "";
+    return truncateTail(
+      toolResult.data ?? "",
+      this.contextBudget.maxToolOutputChars,
+      "\n... [tool output truncated for token budget]",
+    );
   }
 
   private async handleFeynmanMode(
     req: ChatMessageRequest,
     loadedModule: LoadedModule,
-    session: { id: string; hintLevel: HintLevel },
+    session: ActiveSessionState,
     locale: Locale,
   ): Promise<ChatMessageResponse> {
     const feynmanUnit = loadedModule.config.units.find(
@@ -703,7 +1339,6 @@ export class AiOrchestrator {
     const lessonContent =
       lessonSource.find((l) => l.unitId === feynmanUnit.id)?.markdown ?? "";
 
-    const history = this.loadRecentHistory(session.id);
     const systemPrompt = buildFeynmanSystemPrompt({
       moduleConfig: loadedModule.config,
       unit: feynmanUnit,
@@ -711,19 +1346,18 @@ export class AiOrchestrator {
       locale,
     });
 
-    const messages: LlmChatMessage[] = [
-      { role: "system", content: systemPrompt },
-      ...history.map((entry) => ({
-        role: entry.role,
-        content: entry.content,
-      })),
-      { role: "user", content: req.message },
-    ];
+    const context = this.prepareTurnContext({
+      session,
+      systemPrompt,
+      userMessage: req.message,
+    });
 
     const completion = await this.llmClient.complete({
-      messages,
+      messages: context.messages,
       temperature: 0.1,
+      maxTokens: this.contextBudget.maxOutputTokens,
     });
+    const usageDelta = measureCompletionUsage(context.messages, completion);
 
     const evaluation = parseFeynmanEvaluation(completion.content);
     let unitStatus: UnitStatus = "in_progress";
@@ -741,11 +1375,11 @@ export class AiOrchestrator {
         )
         .get();
 
-      const wasCompleted = existing !== undefined && isCompletedStatus(existing.status);
+      const wasCompleted =
+        existing !== undefined && isCompletedStatus(existing.status);
 
       if (evaluation.passed) {
-        unitStatus =
-          existing?.status === "mastered" ? "mastered" : "passed";
+        unitStatus = existing?.status === "mastered" ? "mastered" : "passed";
         if (existing) {
           this.dbHandle.db
             .update(unitProgress)
@@ -811,6 +1445,7 @@ export class AiOrchestrator {
       assistantReply: evaluation.feedback,
       hintLevel: 1,
       snapshotMeta: null,
+      usageDelta,
     });
 
     return ChatMessageResponseSchema.parse({
@@ -821,13 +1456,22 @@ export class AiOrchestrator {
       passedGate: evaluation.passed,
       snapshotUsed: false,
       unitStatus,
+      compacted: context.compacted,
+      tokenUsage: {
+        promptTokens: usageDelta.promptTokens,
+        completionTokens: usageDelta.completionTokens,
+        totalTokens: usageDelta.totalTokens,
+        sessionTotalTokens: session.totalTokens + usageDelta.totalTokens,
+        estimatedContextTokens: context.estimatedContextTokens,
+        contextBudgetTokens: this.contextBudget.maxContextTokens,
+      },
     });
   }
 
   private async handleGrillMeMode(
     req: ChatMessageRequest,
     loadedModule: LoadedModule,
-    session: { id: string; hintLevel: HintLevel },
+    session: ActiveSessionState,
     locale: Locale,
   ): Promise<ChatMessageResponse> {
     const capstoneUnit = loadedModule.config.units.find(
@@ -878,6 +1522,7 @@ export class AiOrchestrator {
         snapshotUsed: false,
         unitStatus: existingCapstone?.status ?? "in_progress",
         diffUsed: false,
+        compacted: false,
       });
     }
 
@@ -891,8 +1536,8 @@ export class AiOrchestrator {
       }
     }
 
-    const history = this.loadRecentHistory(session.id);
-    const previousUserTurns = history.filter((m) => m.role === "user").length;
+    // Count ALL persisted user turns in SQLite so compaction never resets the 2-turn mastery gate.
+    const previousUserTurns = this.countUserTurns(session.id);
     const userTurnsIncludingCurrent = previousUserTurns + 1;
 
     const systemPrompt = buildGrillMeSystemPrompt({
@@ -905,19 +1550,18 @@ export class AiOrchestrator {
       locale,
     });
 
-    const messages: LlmChatMessage[] = [
-      { role: "system", content: systemPrompt },
-      ...history.map((entry) => ({
-        role: entry.role,
-        content: entry.content,
-      })),
-      { role: "user", content: req.message },
-    ];
+    const context = this.prepareTurnContext({
+      session,
+      systemPrompt,
+      userMessage: req.message,
+    });
 
     const completion = await this.llmClient.complete({
-      messages,
+      messages: context.messages,
       temperature: 0.2,
+      maxTokens: this.contextBudget.maxOutputTokens,
     });
+    const usageDelta = measureCompletionUsage(context.messages, completion);
 
     const evaluation = parseGrillMeEvaluation(completion.content);
     // Hard blueprint guardrail: require at least 2 architectural Q&A rounds before mastery
@@ -972,6 +1616,7 @@ export class AiOrchestrator {
             diffUsed: commitDiff !== null,
           }
         : null,
+      usageDelta,
     });
 
     return ChatMessageResponseSchema.parse({
@@ -983,6 +1628,15 @@ export class AiOrchestrator {
       snapshotUsed: false,
       unitStatus,
       diffUsed: commitDiff !== null,
+      compacted: context.compacted,
+      tokenUsage: {
+        promptTokens: usageDelta.promptTokens,
+        completionTokens: usageDelta.completionTokens,
+        totalTokens: usageDelta.totalTokens,
+        sessionTotalTokens: session.totalTokens + usageDelta.totalTokens,
+        estimatedContextTokens: context.estimatedContextTokens,
+        contextBudgetTokens: this.contextBudget.maxContextTokens,
+      },
     });
   }
 }
