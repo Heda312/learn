@@ -59,6 +59,7 @@ describe("SQLite + Drizzle DB layer", () => {
       "custom_path_placements",
       "custom_question_sets",
       "custom_questions",
+      "hidden_git_modules",
       "learning_events",
       "mistake_logs",
       "owner_auth",

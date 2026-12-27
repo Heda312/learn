@@ -14,6 +14,7 @@ import {
   ArrowUp,
   BookOpen,
   CheckCircle2,
+  Copy,
   Download,
   ExternalLink,
   Eye,
@@ -25,6 +26,7 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Search,
   ShieldCheck,
   Trash2,
   Upload,
@@ -37,6 +39,7 @@ import {
   type Domain,
   type EditableModuleListItem,
   type EditablePathOption,
+  type HiddenGitModuleItem,
   type LabLevel,
   type Locale,
   type ModuleBundlePayload,
@@ -94,6 +97,20 @@ function makeUniqueUnitId(
     idx += 1;
   }
   return `${prefix}-${idx}`;
+}
+
+function makeUniqueCopyId(
+  baseId: string,
+  usedIds: ReadonlySet<string>,
+): string {
+  const cleanBase = baseId.replace(/-copy(?:-\d+)?$/, "");
+  let candidate = `${cleanBase}-copy`;
+  let idx = 2;
+  while (usedIds.has(candidate)) {
+    candidate = `${cleanBase}-copy-${idx}`;
+    idx += 1;
+  }
+  return candidate;
 }
 
 function makeDefaultPlacement(
@@ -208,8 +225,11 @@ export function ModuleEditorTab({
   const ce = t.curriculumEditor;
 
   const [modules, setModules] = useState<EditableModuleListItem[]>([]);
+  const [hiddenModules, setHiddenModules] = useState<HiddenGitModuleItem[]>([]);
   const [paths, setPaths] = useState<EditablePathOption[]>([]);
+  const [moduleSearch, setModuleSearch] = useState("");
   const [draft, setDraft] = useState<EditorDraft | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [mdTab, setMdTab] = useState<"write" | "preview">("write");
   const [contentLang, setContentLang] = useState<Locale>(locale);
@@ -222,7 +242,18 @@ export function ModuleEditorTab({
   const [loadingModule, setLoadingModule] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [confirmDestructive, setConfirmDestructive] = useState(false);
+  const [confirmResetBar, setConfirmResetBar] = useState(false);
+  const [confirmDeleteBar, setConfirmDeleteBar] = useState(false);
+  const [confirmRowDeleteId, setConfirmRowDeleteId] = useState<string | null>(
+    null,
+  );
+  const [confirmDeleteUnitId, setConfirmDeleteUnitId] = useState<string | null>(
+    null,
+  );
+  const [deletingUnitId, setDeletingUnitId] = useState<string | null>(null);
+  const [restoringModuleId, setRestoringModuleId] = useState<string | null>(
+    null,
+  );
 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -238,6 +269,7 @@ export function ModuleEditorTab({
     try {
       const res = await apiClient.getCurriculumEditorOverview();
       setModules(res.modules);
+      setHiddenModules(res.hiddenModules);
       setPaths(res.paths);
       if (
         res.modules.length > 0 &&
@@ -247,6 +279,8 @@ export function ModuleEditorTab({
         if (firstId) {
           onSelectModule(firstId);
         }
+      } else if (res.modules.length === 0 && selectedModuleId) {
+        onSelectModule("");
       }
       return res;
     } catch (err) {
@@ -263,10 +297,16 @@ export function ModuleEditorTab({
 
   const loadExistingModule = useCallback(
     async (moduleId: string, pathOptions: ReadonlyArray<EditablePathOption>) => {
-      if (!moduleId) return;
+      if (!moduleId) {
+        setDraft(null);
+        setIsDirty(false);
+        return;
+      }
       setLoadingModule(true);
       setError(null);
-      setConfirmDestructive(false);
+      setConfirmResetBar(false);
+      setConfirmDeleteBar(false);
+      setConfirmDeleteUnitId(null);
       try {
         const detail = await apiClient.getEditableModuleDetail(moduleId);
         setDraft({
@@ -278,6 +318,7 @@ export function ModuleEditorTab({
           starterFileCounts: detail.starterFileCounts,
           placements: toPlacementDrafts(detail.bundle.placements, pathOptions),
         });
+        setIsDirty(false);
         setSelectedUnitId(detail.bundle.config.units[0]?.id ?? null);
         setMdTab("write");
       } catch (err) {
@@ -316,7 +357,10 @@ export function ModuleEditorTab({
     setError(null);
     setNotice(null);
     setLastSavedModuleId(null);
-    setConfirmDestructive(false);
+    setConfirmResetBar(false);
+    setConfirmDeleteBar(false);
+    setConfirmRowDeleteId(null);
+    setConfirmDeleteUnitId(null);
 
     try {
       const arrayBuf = await file.arrayBuffer();
@@ -337,6 +381,7 @@ export function ModuleEditorTab({
         starterFileCounts: parsed.starterFileCounts,
         placements: toPlacementDrafts(parsed.bundle.placements, paths),
       });
+      setIsDirty(true);
       setSelectedUnitId(parsed.bundle.config.units[0]?.id ?? null);
       setMdTab("write");
     } catch (err) {
@@ -350,26 +395,84 @@ export function ModuleEditorTab({
     setError(null);
     setNotice(null);
     setLastSavedModuleId(null);
-    setConfirmDestructive(false);
+    setConfirmResetBar(false);
+    setConfirmDeleteBar(false);
+    setConfirmRowDeleteId(null);
+    setConfirmDeleteUnitId(null);
     const blank = buildBlankModuleDraft(paths);
     setDraft(blank);
+    setIsDirty(true);
     setSelectedUnitId(blank.bundle.config.units[0]?.id ?? null);
     setMdTab("write");
+  };
+
+  const handleDuplicateModule = async (sourceModuleId: string) => {
+    if (!sourceModuleId) return;
+    setError(null);
+    setNotice(null);
+    setLastSavedModuleId(null);
+    setConfirmResetBar(false);
+    setConfirmDeleteBar(false);
+    setConfirmRowDeleteId(null);
+    setConfirmDeleteUnitId(null);
+    setLoadingModule(true);
+    try {
+      const detail = await apiClient.getEditableModuleDetail(sourceModuleId);
+      const usedIds = new Set<string>([
+        ...modules.map((m) => m.moduleId),
+        ...hiddenModules.map((m) => m.moduleId),
+      ]);
+      const copyId = makeUniqueCopyId(detail.bundle.config.id, usedIds);
+      const clonedBundle: ModuleBundlePayload = {
+        ...detail.bundle,
+        config: {
+          ...detail.bundle.config,
+          id: copyId,
+          title: `${detail.bundle.config.title} (Copy)`,
+        },
+        capstoneRubric: detail.bundle.capstoneRubric
+          ? {
+              ...detail.bundle.capstoneRubric,
+              module_id: copyId,
+            }
+          : null,
+        starterFiles: {},
+      };
+      setDraft({
+        mode: "new_confirm",
+        warnings: [],
+        source: "custom",
+        hasGitBase: false,
+        bundle: clonedBundle,
+        starterFileCounts: {},
+        placements: toPlacementDrafts(detail.bundle.placements, paths),
+      });
+      setIsDirty(true);
+      setSelectedUnitId(clonedBundle.config.units[0]?.id ?? null);
+      setMdTab("write");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.modulePage.loadFailed);
+    } finally {
+      setLoadingModule(false);
+    }
   };
 
   const handleCancelDraft = () => {
     setError(null);
     setNotice(null);
+    setConfirmDeleteUnitId(null);
     if (selectedModuleId) {
       void loadExistingModule(selectedModuleId, paths);
     } else {
       setDraft(null);
+      setIsDirty(false);
     }
   };
 
   const updateConfig = (
     updater: (prev: ModuleBundlePayload["config"]) => ModuleBundlePayload["config"],
   ) => {
+    setIsDirty(true);
     setDraft((prev) =>
       prev
         ? {
@@ -388,6 +491,7 @@ export function ModuleEditorTab({
     markdownValue: string,
     lang: Locale,
   ) => {
+    setIsDirty(true);
     setDraft((prev) => {
       if (!prev) return prev;
       const exists = prev.bundle.lessons.some((l) => l.unitId === unitId);
@@ -422,6 +526,7 @@ export function ModuleEditorTab({
   const updateCapstoneRubric = (
     updater: (prev: CapstoneRubric) => CapstoneRubric,
   ) => {
+    setIsDirty(true);
     setDraft((prev) => {
       if (!prev) return prev;
       const base: CapstoneRubric = prev.bundle.capstoneRubric ?? {
@@ -451,6 +556,8 @@ export function ModuleEditorTab({
 
   const handleAddUnit = (type: "feynman" | "lab" | "capstone") => {
     if (!draft) return;
+    setIsDirty(true);
+    setConfirmDeleteUnitId(null);
     const units = draft.bundle.config.units;
     let newUnit: ModuleUnit;
 
@@ -551,6 +658,7 @@ export function ModuleEditorTab({
     if (!draft) return;
     const target = index + delta;
     if (target < 0 || target >= draft.bundle.config.units.length) return;
+    setConfirmDeleteUnitId(null);
     updateConfig((cfg) => {
       const copy = [...cfg.units];
       const current = copy[index];
@@ -562,24 +670,165 @@ export function ModuleEditorTab({
     });
   };
 
-  const handleDeleteUnit = (unitId: string) => {
-    if (!draft || draft.bundle.config.units.length <= 1) return;
-    const nextUnits = draft.bundle.config.units.filter((u) => u.id !== unitId);
-    setDraft((prev) =>
-      prev
-        ? {
-            ...prev,
-            bundle: {
-              ...prev.bundle,
-              config: {
-                ...prev.bundle.config,
-                units: nextUnits,
-              },
-              lessons: prev.bundle.lessons.filter((l) => l.unitId !== unitId),
-            },
-          }
-        : prev,
+  const handleDuplicateUnit = (unit: ModuleUnit) => {
+    if (!draft) return;
+    setIsDirty(true);
+    setConfirmDeleteUnitId(null);
+    const usedIds = new Set(draft.bundle.config.units.map((u) => u.id));
+    const newId = makeUniqueCopyId(unit.id, usedIds);
+    const sourceIndex = draft.bundle.config.units.findIndex(
+      (u) => u.id === unit.id,
     );
+    const insertAt =
+      sourceIndex >= 0 ? sourceIndex + 1 : draft.bundle.config.units.length;
+
+    let clonedUnit: ModuleUnit;
+    if (unit.type === "feynman") {
+      clonedUnit = {
+        ...unit,
+        id: newId,
+        title: `${unit.title ?? unit.id} (Copy)`,
+        file: `lessons/${newId}.md`,
+      };
+      const srcLesson = draft.bundle.lessons.find((l) => l.unitId === unit.id);
+      setDraft((prev) => {
+        if (!prev) return prev;
+        const nextUnits = [...prev.bundle.config.units];
+        nextUnits.splice(insertAt, 0, clonedUnit);
+        return {
+          ...prev,
+          bundle: {
+            ...prev.bundle,
+            config: {
+              ...prev.bundle.config,
+              units: nextUnits,
+            },
+            lessons: [
+              ...prev.bundle.lessons,
+              {
+                unitId: newId,
+                markdown:
+                  srcLesson?.markdown ??
+                  `# ${unit.title ?? unit.id} (Copy)\n\nWrite lesson theory here.\n`,
+                ...(srcLesson?.markdown_id
+                  ? { markdown_id: srcLesson.markdown_id }
+                  : {}),
+              },
+            ],
+          },
+        };
+      });
+    } else if (unit.type === "lab") {
+      clonedUnit = {
+        ...unit,
+        id: newId,
+        title: `${unit.title} (Copy)`,
+      };
+      setDraft((prev) => {
+        if (!prev) return prev;
+        const nextUnits = [...prev.bundle.config.units];
+        nextUnits.splice(insertAt, 0, clonedUnit);
+        return {
+          ...prev,
+          bundle: {
+            ...prev.bundle,
+            config: {
+              ...prev.bundle.config,
+              units: nextUnits,
+            },
+          },
+        };
+      });
+    } else {
+      clonedUnit = {
+        ...unit,
+        id: newId,
+        title: `${unit.title} (Copy)`,
+      };
+      setDraft((prev) => {
+        if (!prev) return prev;
+        const nextUnits = [...prev.bundle.config.units];
+        nextUnits.splice(insertAt, 0, clonedUnit);
+        return {
+          ...prev,
+          bundle: {
+            ...prev.bundle,
+            config: {
+              ...prev.bundle.config,
+              units: nextUnits,
+            },
+          },
+        };
+      });
+    }
+
+    setSelectedUnitId(newId);
+    setMdTab("write");
+  };
+
+  const handleDeleteUnit = async (unitId: string) => {
+    if (!draft || draft.bundle.config.units.length <= 1) return;
+
+    if (confirmDeleteUnitId !== unitId) {
+      setConfirmDeleteUnitId(unitId);
+      return;
+    }
+
+    setConfirmDeleteUnitId(null);
+    setError(null);
+    setNotice(null);
+
+    // If editing a saved module with no unsaved edits, persist unit deletion immediately!
+    if (draft.mode === "existing" && !isDirty) {
+      const targetModId = draft.bundle.config.id;
+      setDeletingUnitId(unitId);
+      try {
+        await apiClient.deleteModuleUnit(targetModId, unitId);
+        setNotice(ce.deletedUnitSuccess(unitId));
+        onCurriculumMutated();
+        const freshOverview = await loadOverview();
+        await loadExistingModule(targetModId, freshOverview?.paths ?? paths);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to delete unit.");
+      } finally {
+        setDeletingUnitId(null);
+      }
+      return;
+    }
+
+    // Otherwise remove cleanly from current draft (and clean capstone fields if no capstone left)
+    const nextUnits = draft.bundle.config.units.filter((u) => u.id !== unitId);
+    const hasRemainingCapstone = nextUnits.some((u) => u.type === "capstone");
+    setIsDirty(true);
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const nextStarterCounts = { ...prev.starterFileCounts };
+      delete nextStarterCounts[unitId];
+      const nextStarterFiles = { ...prev.bundle.starterFiles };
+      delete nextStarterFiles[unitId];
+      return {
+        ...prev,
+        starterFileCounts: nextStarterCounts,
+        bundle: {
+          ...prev.bundle,
+          config: {
+            ...prev.bundle.config,
+            units: nextUnits,
+          },
+          lessons: prev.bundle.lessons.filter((l) => l.unitId !== unitId),
+          capstoneReadme: hasRemainingCapstone
+            ? prev.bundle.capstoneReadme
+            : null,
+          capstoneReadmeId: hasRemainingCapstone
+            ? (prev.bundle.capstoneReadmeId ?? null)
+            : null,
+          capstoneRubric: hasRemainingCapstone
+            ? prev.bundle.capstoneRubric
+            : null,
+          starterFiles: nextStarterFiles,
+        },
+      };
+    });
     if (selectedUnitId === unitId) {
       setSelectedUnitId(nextUnits[0]?.id ?? null);
     }
@@ -707,37 +956,79 @@ export function ModuleEditorTab({
     }
   };
 
-  const handleResetOrDelete = async () => {
-    if (!draft || draft.mode !== "existing") return;
-    if (!confirmDestructive) {
-      setConfirmDestructive(true);
+  const handleResetModule = async (
+    targetId: string,
+    skipConfirm = false,
+  ) => {
+    if (!skipConfirm && !confirmResetBar) {
+      setConfirmResetBar(true);
+      setConfirmDeleteBar(false);
       return;
     }
 
-    const targetId = draft.bundle.config.id;
     setSaving(true);
     setError(null);
     setNotice(null);
     try {
-      const res = await apiClient.deleteOrResetModuleOverlay(targetId);
-      setConfirmDestructive(false);
+      await apiClient.deleteOrResetModuleOverlay(targetId, "reset");
+      setConfirmResetBar(false);
+      setConfirmDeleteBar(false);
+      setConfirmRowDeleteId(null);
+      onCurriculumMutated();
+
+      const freshOverview = await loadOverview();
+      const nextPaths = freshOverview?.paths ?? paths;
+      setNotice(ce.resetSuccess(targetId));
+      onSelectModule(targetId);
+      await loadExistingModule(targetId, nextPaths);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Action failed.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteModule = async (
+    targetId: string,
+    skipConfirm = false,
+  ) => {
+    if (!skipConfirm && !confirmDeleteBar) {
+      setConfirmDeleteBar(true);
+      setConfirmResetBar(false);
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await apiClient.deleteOrResetModuleOverlay(
+        targetId,
+        "delete",
+      );
+      setConfirmResetBar(false);
+      setConfirmDeleteBar(false);
+      setConfirmRowDeleteId(null);
       onCurriculumMutated();
 
       const freshOverview = await loadOverview();
       const nextPaths = freshOverview?.paths ?? paths;
 
-      if (res.action === "reset_to_git") {
-        setNotice(ce.resetSuccess(targetId));
-        await loadExistingModule(targetId, nextPaths);
-      } else {
-        setNotice(ce.deletedSuccess(targetId));
-        setLastSavedModuleId(null);
+      setNotice(
+        res.action === "hidden_git"
+          ? ce.hiddenGitSuccess(targetId)
+          : ce.deletedSuccess(targetId),
+      );
+      setLastSavedModuleId(null);
+
+      if (draft?.bundle.config.id === targetId || selectedModuleId === targetId) {
         const fallbackId = freshOverview?.modules[0]?.moduleId ?? "";
         onSelectModule(fallbackId);
         if (fallbackId) {
           await loadExistingModule(fallbackId, nextPaths);
         } else {
           setDraft(null);
+          setIsDirty(false);
         }
       }
     } catch (err) {
@@ -746,6 +1037,37 @@ export function ModuleEditorTab({
       setSaving(false);
     }
   };
+
+  const handleRestoreHiddenModule = async (moduleId: string) => {
+    setRestoringModuleId(moduleId);
+    setError(null);
+    setNotice(null);
+    try {
+      await apiClient.restoreHiddenModule(moduleId);
+      onCurriculumMutated();
+      const freshOverview = await loadOverview();
+      const nextPaths = freshOverview?.paths ?? paths;
+      setNotice(ce.restoredGitSuccess(moduleId));
+      onSelectModule(moduleId);
+      await loadExistingModule(moduleId, nextPaths);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to restore module.");
+    } finally {
+      setRestoringModuleId(null);
+    }
+  };
+
+  const filteredModules = useMemo(() => {
+    const q = moduleSearch.trim().toLowerCase();
+    if (!q) return modules;
+    return modules.filter(
+      (m) =>
+        m.title.toLowerCase().includes(q) ||
+        m.moduleId.toLowerCase().includes(q) ||
+        m.domain.toLowerCase().includes(q) ||
+        m.difficulty.toLowerCase().includes(q),
+    );
+  }, [modules, moduleSearch]);
 
   const selectedUnit = useMemo(() => {
     if (!draft || !selectedUnitId) return null;
@@ -864,6 +1186,15 @@ export function ModuleEditorTab({
 
             {!isConfirmMode && currentModId && (
               <>
+                <button
+                  type="button"
+                  disabled={uploading || saving || loadingModule}
+                  onClick={() => void handleDuplicateModule(currentModId)}
+                  className="voxel-btn-secondary px-3 py-2 text-xs"
+                >
+                  <Copy className="h-3.5 w-3.5 text-voxel-violet" />
+                  {ce.duplicateModuleButton}
+                </button>
                 <a
                   href={exportZipUrl}
                   download={`${currentModId}.zip`}
@@ -891,6 +1222,222 @@ export function ModuleEditorTab({
             )}
           </div>
         </div>
+
+        {/* Active Modules CRUD Catalog */}
+        <div className="pt-3 border-t border-border-voxel space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-heading font-extrabold text-ink-primary">
+              {ce.modulesCatalogHeading(modules.length)}
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="h-3.5 w-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={moduleSearch}
+                onChange={(e) => setModuleSearch(e.target.value)}
+                placeholder={ce.searchModulesPlaceholder}
+                className="voxel-input pl-8 py-1.5 text-xs"
+              />
+            </div>
+          </div>
+
+          {filteredModules.length === 0 ? (
+            <div className="rounded-control border border-border-voxel bg-surface-subtle px-3.5 py-4 text-center text-xs text-ink-muted">
+              {ce.noModulesMatchFilter}
+            </div>
+          ) : (
+            <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+              {filteredModules.map((mod) => {
+                const isSelected =
+                  !isConfirmMode && mod.moduleId === selectedModuleId;
+                const isConfirmingRowDelete =
+                  confirmRowDeleteId === mod.moduleId;
+                const sourceBadge =
+                  mod.source === "custom"
+                    ? {
+                        label: ce.sourceCustom,
+                        cls: "border-voxel-green-border bg-voxel-green-tint text-voxel-green-text",
+                      }
+                    : mod.source === "git_override"
+                      ? {
+                          label: ce.sourceEdited,
+                          cls: "border-sunny-amber-border bg-sunny-amber-tint text-sunny-amber-text",
+                        }
+                      : {
+                          label: ce.sourceGit,
+                          cls: "border-border-voxel bg-surface text-ink-secondary",
+                        };
+
+                return (
+                  <div
+                    key={mod.moduleId}
+                    className={`rounded-control border-[1.5px] px-3 py-2 flex flex-wrap items-center justify-between gap-2 transition-all ${
+                      isSelected
+                        ? "border-voxel-green-deep bg-voxel-green-tint/60 shadow-[0_2px_0_var(--green-border)]"
+                        : "border-border-voxel bg-surface-subtle hover:bg-surface-muted/60"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotice(null);
+                        setLastSavedModuleId(null);
+                        setConfirmRowDeleteId(null);
+                        onSelectModule(mod.moduleId);
+                        void loadExistingModule(mod.moduleId, paths);
+                      }}
+                      className="flex flex-wrap items-center gap-2 min-w-0 flex-1 text-left"
+                    >
+                      <span className="rounded-badge border border-cube-blue-border bg-cube-blue-tint px-1.5 py-0.5 text-[10px] font-metric font-bold text-cube-blue-text uppercase">
+                        {t.domains.short[mod.domain]}
+                      </span>
+                      <span className="text-xs font-bold text-ink-primary truncate">
+                        {mod.title}
+                      </span>
+                      <code className="text-[10px] font-mono text-ink-muted hidden sm:inline">
+                        {mod.moduleId}
+                      </code>
+                      <span
+                        className={`rounded-badge border px-1.5 py-0.5 text-[10px] font-metric font-bold ${sourceBadge.cls}`}
+                      >
+                        {sourceBadge.label}
+                      </span>
+                      <span className="text-[10px] font-metric text-ink-muted">
+                        {ce.unitsCountLabel(mod.unitCount)} • Pre {mod.pretestCount} / Post {mod.posttestCount}
+                      </span>
+                    </button>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={saving || uploading}
+                        onClick={() => {
+                          setNotice(null);
+                          setLastSavedModuleId(null);
+                          setConfirmRowDeleteId(null);
+                          onSelectModule(mod.moduleId);
+                          void loadExistingModule(mod.moduleId, paths);
+                        }}
+                        className="voxel-btn-secondary px-2 py-1 text-[11px]"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        {ce.editModuleRowButton}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={saving || uploading || loadingModule}
+                        onClick={() => void handleDuplicateModule(mod.moduleId)}
+                        className="voxel-btn-secondary p-1.5"
+                        title={ce.duplicateModuleButton}
+                        aria-label={`${ce.duplicateModuleButton} ${mod.title}`}
+                      >
+                        <Copy className="h-3 w-3 text-voxel-violet" />
+                      </button>
+
+                      {mod.source === "git_override" && (
+                        <button
+                          type="button"
+                          disabled={saving || uploading}
+                          onClick={() =>
+                            void handleResetModule(mod.moduleId, true)
+                          }
+                          className="voxel-btn-secondary p-1.5 hover:text-sunny-amber-text"
+                          title={ce.resetGitButton}
+                          aria-label={`${ce.resetGitButton} ${mod.title}`}
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={saving || uploading}
+                        onClick={() => {
+                          if (!isConfirmingRowDelete) {
+                            setConfirmRowDeleteId(mod.moduleId);
+                            return;
+                          }
+                          void handleDeleteModule(mod.moduleId, true);
+                        }}
+                        className={
+                          isConfirmingRowDelete
+                            ? "voxel-btn-danger px-2 py-1 text-[11px]"
+                            : "voxel-btn-secondary px-2 py-1 text-[11px] hover:border-lava-coral-border hover:bg-lava-coral-tint hover:text-lava-coral-text"
+                        }
+                        aria-label={`${ce.deleteModuleButton} ${mod.title}`}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        {isConfirmingRowDelete
+                          ? ce.confirmShort
+                          : ce.hideGitButton}
+                      </button>
+
+                      {isConfirmingRowDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRowDeleteId(null)}
+                          className="voxel-btn-secondary p-1"
+                          aria-label={ce.cancelDraftButton}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Deleted / Hidden Git Modules Restore List */}
+        {hiddenModules.length > 0 && (
+          <div className="rounded-control border-[1.5px] border-sunny-amber-border bg-sunny-amber-tint/40 p-3.5 space-y-2.5">
+            <div className="space-y-0.5">
+              <div className="text-xs font-heading font-extrabold text-sunny-amber-text flex items-center gap-1.5">
+                <RotateCcw className="h-3.5 w-3.5" />
+                {ce.hiddenGitModulesHeading(hiddenModules.length)}
+              </div>
+              <p className="text-[11px] text-ink-secondary">
+                {ce.hiddenGitModulesDesc}
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              {hiddenModules.map((mod) => (
+                <div
+                  key={mod.moduleId}
+                  className="rounded-control border border-sunny-amber-border/70 bg-surface px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="rounded-badge border border-border-voxel bg-surface-subtle px-1.5 py-0.5 text-[10px] font-metric font-bold text-ink-secondary uppercase">
+                      {t.domains.short[mod.domain]}
+                    </span>
+                    <span className="text-xs font-bold text-ink-primary truncate">
+                      {mod.title}
+                    </span>
+                    <code className="text-[10px] font-mono text-ink-muted">
+                      {mod.moduleId}
+                    </code>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={restoringModuleId === mod.moduleId || saving}
+                    onClick={() => void handleRestoreHiddenModule(mod.moduleId)}
+                    className="voxel-btn-secondary px-2.5 py-1 text-[11px] hover:border-voxel-green-border hover:text-voxel-green-text"
+                  >
+                    {restoringModuleId === mod.moduleId ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <RotateCcw className="h-3 w-3" />
+                    )}
+                    {ce.restoreGitModuleButton}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {error && (
@@ -1217,7 +1764,8 @@ export function ModuleEditorTab({
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    setIsDirty(true);
                     setDraft((prev) =>
                       prev
                         ? {
@@ -1228,8 +1776,8 @@ export function ModuleEditorTab({
                             ],
                           }
                         : prev,
-                    )
-                  }
+                    );
+                  }}
                   className="voxel-btn-secondary px-2.5 py-1 text-[11px]"
                 >
                   <Plus className="h-3 w-3" />
@@ -1255,6 +1803,7 @@ export function ModuleEditorTab({
                               (p) => p.id === nextPathId,
                             );
                             const firstMs = nextPath?.milestones[0];
+                            setIsDirty(true);
                             setDraft((prev) =>
                               prev
                                 ? {
@@ -1292,7 +1841,8 @@ export function ModuleEditorTab({
                             <input
                               type="text"
                               value={placement.milestoneId}
-                              onChange={(e) =>
+                              onChange={(e) => {
+                                setIsDirty(true);
                                 setDraft((prev) =>
                                   prev
                                     ? {
@@ -1308,15 +1858,16 @@ export function ModuleEditorTab({
                                         ),
                                       }
                                     : prev,
-                                )
-                              }
+                                );
+                              }}
                               placeholder={ce.newMilestoneIdPlaceholder}
                               className="voxel-input font-mono text-xs"
                             />
                             <input
                               type="text"
                               value={placement.milestoneTitle}
-                              onChange={(e) =>
+                              onChange={(e) => {
+                                setIsDirty(true);
                                 setDraft((prev) =>
                                   prev
                                     ? {
@@ -1332,8 +1883,8 @@ export function ModuleEditorTab({
                                         ),
                                       }
                                     : prev,
-                                )
-                              }
+                                );
+                              }}
                               placeholder={ce.newMilestoneTitlePlaceholder}
                               className="voxel-input text-xs"
                             />
@@ -1346,6 +1897,7 @@ export function ModuleEditorTab({
                               const msObj = milestones.find(
                                 (m) => m.id === nextMsId,
                               );
+                              setIsDirty(true);
                               setDraft((prev) =>
                                 prev
                                   ? {
@@ -1379,7 +1931,8 @@ export function ModuleEditorTab({
                       <div className="md:col-span-3 flex items-center justify-end gap-1.5">
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            setIsDirty(true);
                             setDraft((prev) =>
                               prev
                                 ? {
@@ -1407,8 +1960,8 @@ export function ModuleEditorTab({
                                     }),
                                   }
                                 : prev,
-                            )
-                          }
+                            );
+                          }}
                           className="voxel-btn-secondary px-2 py-1 text-[11px]"
                         >
                           {placement.createNewMilestone
@@ -1418,7 +1971,8 @@ export function ModuleEditorTab({
                         <button
                           type="button"
                           disabled={draft.placements.length <= 1}
-                          onClick={() =>
+                          onClick={() => {
+                            setIsDirty(true);
                             setDraft((prev) =>
                               prev
                                 ? {
@@ -1428,8 +1982,8 @@ export function ModuleEditorTab({
                                     ),
                                   }
                                 : prev,
-                            )
-                          }
+                            );
+                          }}
                           className="voxel-btn-secondary p-1.5 hover:text-lava-coral-text"
                           aria-label="Remove placement"
                         >
@@ -1528,7 +2082,7 @@ export function ModuleEditorTab({
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          disabled={idx === 0}
+                          disabled={idx === 0 || deletingUnitId !== null}
                           onClick={() => handleMoveUnit(idx, -1)}
                           className="voxel-btn-secondary p-1"
                           aria-label={ce.moveUpAria}
@@ -1537,7 +2091,10 @@ export function ModuleEditorTab({
                         </button>
                         <button
                           type="button"
-                          disabled={idx === draft.bundle.config.units.length - 1}
+                          disabled={
+                            idx === draft.bundle.config.units.length - 1 ||
+                            deletingUnitId !== null
+                          }
                           onClick={() => handleMoveUnit(idx, 1)}
                           className="voxel-btn-secondary p-1"
                           aria-label={ce.moveDownAria}
@@ -1546,13 +2103,58 @@ export function ModuleEditorTab({
                         </button>
                         <button
                           type="button"
-                          disabled={draft.bundle.config.units.length <= 1}
-                          onClick={() => handleDeleteUnit(unit.id)}
-                          className="voxel-btn-secondary p-1 hover:text-lava-coral-text"
-                          aria-label="Delete unit"
+                          disabled={deletingUnitId !== null}
+                          onClick={() => handleDuplicateUnit(unit)}
+                          className="voxel-btn-secondary p-1 hover:text-voxel-violet"
+                          title={ce.duplicateUnitAria}
+                          aria-label={ce.duplicateUnitAria}
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <Copy className="h-3 w-3" />
                         </button>
+                        <button
+                          type="button"
+                          disabled={
+                            draft.bundle.config.units.length <= 1 ||
+                            deletingUnitId !== null
+                          }
+                          onClick={() => void handleDeleteUnit(unit.id)}
+                          title={
+                            draft.bundle.config.units.length <= 1
+                              ? ce.cannotDeleteLastUnitTitle
+                              : confirmDeleteUnitId === unit.id
+                                ? ce.confirmDeleteUnitAria
+                                : ce.deleteUnitAria
+                          }
+                          className={
+                            confirmDeleteUnitId === unit.id
+                              ? "voxel-btn-danger px-2 py-1 text-[10px]"
+                              : "voxel-btn-secondary p-1 hover:border-lava-coral-border hover:bg-lava-coral-tint hover:text-lava-coral-text"
+                          }
+                          aria-label={
+                            confirmDeleteUnitId === unit.id
+                              ? ce.confirmDeleteUnitAria
+                              : ce.deleteUnitAria
+                          }
+                        >
+                          {deletingUnitId === unit.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3 w-3" />
+                          )}
+                          {confirmDeleteUnitId === unit.id && (
+                            <span>{ce.confirmShort}</span>
+                          )}
+                        </button>
+                        {confirmDeleteUnitId === unit.id && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteUnitId(null)}
+                            className="voxel-btn-secondary p-1"
+                            aria-label={ce.cancelDraftButton}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -1897,7 +2499,8 @@ export function ModuleEditorTab({
                                 "")
                               : (draft.bundle.capstoneReadme ?? "")
                           }
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            setIsDirty(true);
                             setDraft((prev) =>
                               prev
                                 ? {
@@ -1910,8 +2513,8 @@ export function ModuleEditorTab({
                                     },
                                   }
                                 : prev,
-                            )
-                          }
+                            );
+                          }}
                           className="voxel-input font-mono text-xs"
                         />
                       ) : (
@@ -2114,38 +2717,59 @@ export function ModuleEditorTab({
             </div>
           </section>
 
+          {/* Unsaved Changes Banner */}
+          {!isConfirmMode && isDirty && (
+            <div className="rounded-control border-[1.5px] border-sunny-amber-border bg-sunny-amber-tint/50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-sunny-amber-text">
+              <div className="flex items-center gap-2 font-semibold">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>{ce.unsavedChangesNotice}</span>
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void handleSave()}
+                className="voxel-btn-primary px-3 py-1.5 text-xs"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {saving ? ce.savingButton : ce.saveOverlayButton}
+              </button>
+            </div>
+          )}
+
           {/* Bottom Save & Reset / Delete Bar */}
           <div className="voxel-card p-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
+            <div className="flex flex-wrap items-center gap-2">
               {!isConfirmMode && draft.source === "git_override" && (
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => void handleResetOrDelete()}
+                  onClick={() => void handleResetModule(draft.bundle.config.id)}
                   className={
-                    confirmDestructive
+                    confirmResetBar
                       ? "voxel-btn-danger px-3.5 py-2 text-xs"
-                      : "voxel-btn-secondary px-3.5 py-2 text-xs hover:border-lava-coral-border hover:text-lava-coral-text"
+                      : "voxel-btn-secondary px-3.5 py-2 text-xs hover:border-sunny-amber-border hover:text-sunny-amber-text"
                   }
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  {confirmDestructive ? ce.confirmResetGit : ce.resetGitButton}
+                  {confirmResetBar ? ce.confirmResetGit : ce.resetGitButton}
                 </button>
               )}
 
-              {!isConfirmMode && draft.source === "custom" && (
+              {!isConfirmMode && (
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => void handleResetOrDelete()}
+                  onClick={() =>
+                    void handleDeleteModule(draft.bundle.config.id)
+                  }
                   className={
-                    confirmDestructive
+                    confirmDeleteBar
                       ? "voxel-btn-danger px-3.5 py-2 text-xs"
-                      : "voxel-btn-secondary px-3.5 py-2 text-xs hover:border-lava-coral-border hover:text-lava-coral-text"
+                      : "voxel-btn-secondary px-3.5 py-2 text-xs hover:border-lava-coral-border hover:bg-lava-coral-tint hover:text-lava-coral-text"
                   }
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  {confirmDestructive
+                  {confirmDeleteBar
                     ? ce.confirmDeleteModule
                     : ce.deleteModuleButton}
                 </button>

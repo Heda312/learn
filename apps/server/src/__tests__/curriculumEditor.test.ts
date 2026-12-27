@@ -9,13 +9,16 @@ import { stringify as stringifyYaml } from "yaml";
 import {
   CurriculumEditorOverviewResponseSchema,
   DeleteModuleOverlayResponseSchema,
+  DeleteModuleUnitResponseSchema,
   EditableModuleDetailResponseSchema,
   LabStarterArchiveSchema,
   ModuleBundlePayloadSchema,
   ModuleDetailResponseSchema,
   ParseModuleUploadResponseSchema,
+  PathListResponseSchema,
   PathProgressResponseSchema,
   PublicAssessmentResponseSchema,
+  RestoreHiddenModuleResponseSchema,
   SaveModuleOverlayResponseSchema,
   UiWsMessageSchema,
   type UiWsMessage,
@@ -114,6 +117,14 @@ describe("Curriculum Editor Overlay APIs (.zip/.json upload, confirmation editor
       {
         method: "DELETE" as const,
         url: "/api/curriculum-editor/modules/sample-http",
+      },
+      {
+        method: "POST" as const,
+        url: "/api/curriculum-editor/modules/sample-http/restore",
+      },
+      {
+        method: "DELETE" as const,
+        url: "/api/curriculum-editor/modules/sample-http/units/lab-0",
       },
       {
         method: "GET" as const,
@@ -527,6 +538,216 @@ describe("Curriculum Editor Overlay APIs (.zip/.json upload, confirmation editor
       ).json(),
     );
     expect(restored.module.title).not.toBe(editedTitle);
+  });
+
+  it("deletes (hides) a Git module via SQLite overlay without mutating Git files, keeps paths & dependent modules valid, and restores cleanly", async () => {
+    const { app, curriculumDir } = await createIsolatedServer();
+    const gitYamlPath = path.join(
+      curriculumDir,
+      "modules",
+      "web-http-rest-internals",
+      "module.yaml",
+    );
+    const gitHashBefore = sha256File(gitYamlPath);
+
+    // Delete (hide) a Git module that another Git module (net-docker-reverse-proxy) depends on
+    const deleteGitRes = await app.inject({
+      method: "DELETE",
+      url: "/api/curriculum-editor/modules/web-http-rest-internals?mode=delete",
+      headers: bearerHeaders,
+    });
+    expect(deleteGitRes.statusCode).toBe(200);
+    expect(DeleteModuleOverlayResponseSchema.parse(deleteGitRes.json())).toEqual({
+      ok: true,
+      moduleId: "web-http-rest-internals",
+      action: "hidden_git",
+    });
+
+    // Git file on disk remains untouched
+    expect(sha256File(gitYamlPath)).toBe(gitHashBefore);
+
+    // Module returns 404 while hidden, overview lists it in hiddenModules, and paths/progress stay valid
+    const hiddenDetailRes = await app.inject({
+      method: "GET",
+      url: "/api/modules/web-http-rest-internals",
+      headers: bearerHeaders,
+    });
+    expect(hiddenDetailRes.statusCode).toBe(404);
+
+    const overviewHidden = CurriculumEditorOverviewResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/curriculum-editor/overview",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(
+      overviewHidden.modules.some(
+        (m) => m.moduleId === "web-http-rest-internals",
+      ),
+    ).toBe(false);
+    expect(
+      overviewHidden.hiddenModules.some(
+        (m) => m.moduleId === "web-http-rest-internals",
+      ),
+    ).toBe(true);
+
+    // Dependent module still loads cleanly with hidden prerequisite stripped
+    const dependentRes = await app.inject({
+      method: "GET",
+      url: "/api/modules/net-docker-reverse-proxy",
+      headers: bearerHeaders,
+    });
+    expect(dependentRes.statusCode).toBe(200);
+    const dependentDetail = ModuleDetailResponseSchema.parse(
+      dependentRes.json(),
+    );
+    expect(dependentDetail.module.prerequisites).not.toContain(
+      "web-http-rest-internals",
+    );
+
+    // Also hiding the sole module in `sample` path keeps `/api/paths` and `/api/paths/sample/progress` valid
+    const hideSampleRes = await app.inject({
+      method: "DELETE",
+      url: "/api/curriculum-editor/modules/sample-http",
+      headers: bearerHeaders,
+    });
+    expect(hideSampleRes.statusCode).toBe(200);
+    expect(DeleteModuleOverlayResponseSchema.parse(hideSampleRes.json())).toEqual({
+      ok: true,
+      moduleId: "sample-http",
+      action: "hidden_git",
+    });
+
+    const pathsList = PathListResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/paths",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    const sampleSummary = pathsList.paths.find((p) => p.id === "sample");
+    expect(sampleSummary?.totalModules).toBe(0);
+
+    const sampleProgress = PathProgressResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/paths/sample/progress",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(sampleProgress.skillMap).toHaveLength(0);
+
+    // Restore hidden Git module brings it and dependent prerequisites back cleanly
+    const restoreRes = await app.inject({
+      method: "POST",
+      url: "/api/curriculum-editor/modules/web-http-rest-internals/restore",
+      headers: bearerHeaders,
+    });
+    expect(restoreRes.statusCode).toBe(200);
+    expect(
+      RestoreHiddenModuleResponseSchema.parse(restoreRes.json()),
+    ).toEqual({
+      ok: true,
+      moduleId: "web-http-rest-internals",
+      action: "restored_git",
+    });
+
+    const restoredModRes = await app.inject({
+      method: "GET",
+      url: "/api/modules/web-http-rest-internals",
+      headers: bearerHeaders,
+    });
+    expect(restoredModRes.statusCode).toBe(200);
+
+    const dependentAfterRestore = ModuleDetailResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/modules/net-docker-reverse-proxy",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(dependentAfterRestore.module.prerequisites).toContain(
+      "web-http-rest-internals",
+    );
+  });
+
+  it("deletes individual units/materials from a module via SQLite overlay, cleans up capstone data, and blocks deleting the last remaining unit", async () => {
+    const { app } = await createIsolatedServer();
+
+    const beforeDetail = ModuleDetailResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/modules/sample-http",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    const initialUnitCount = beforeDetail.module.units.length;
+    expect(initialUnitCount).toBeGreaterThanOrEqual(3);
+
+    // Delete capstone unit and verify capstone README + rubric are cleaned up
+    const capstoneUnit = beforeDetail.module.units.find(
+      (u) => u.type === "capstone",
+    );
+    expect(capstoneUnit).toBeDefined();
+
+    const delCapstoneRes = await app.inject({
+      method: "DELETE",
+      url: `/api/curriculum-editor/modules/sample-http/units/${capstoneUnit!.id}`,
+      headers: bearerHeaders,
+    });
+    expect(delCapstoneRes.statusCode).toBe(200);
+    expect(
+      DeleteModuleUnitResponseSchema.parse(delCapstoneRes.json()),
+    ).toEqual({
+      ok: true,
+      moduleId: "sample-http",
+      unitId: capstoneUnit!.id,
+      remainingUnitCount: initialUnitCount - 1,
+      source: "git_override",
+    });
+
+    const afterCapstoneDel = ModuleDetailResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/modules/sample-http",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(afterCapstoneDel.capstoneReadme).toBeNull();
+    expect(afterCapstoneDel.capstoneRubric).toBeNull();
+
+    // Delete remaining units until only 1 is left, then verify deleting the last unit returns 400
+    let remainingUnits = [...afterCapstoneDel.module.units];
+    while (remainingUnits.length > 1) {
+      const target = remainingUnits.pop()!;
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/api/curriculum-editor/modules/sample-http/units/${target.id}`,
+        headers: bearerHeaders,
+      });
+      expect(res.statusCode).toBe(200);
+    }
+
+    const lastUnit = remainingUnits[0]!;
+    const delLastRes = await app.inject({
+      method: "DELETE",
+      url: `/api/curriculum-editor/modules/sample-http/units/${lastUnit.id}`,
+      headers: bearerHeaders,
+    });
+    expect(delLastRes.statusCode).toBe(400);
   });
 
   it("broadcasts PROGRESS_UPDATED over /ws/ui when an assessment is submitted", async () => {

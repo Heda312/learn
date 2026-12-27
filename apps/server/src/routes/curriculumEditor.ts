@@ -3,10 +3,12 @@ import { z } from "zod";
 import {
   CurriculumEditorOverviewResponseSchema,
   DeleteModuleOverlayResponseSchema,
+  DeleteModuleUnitResponseSchema,
   EditableModuleDetailResponseSchema,
   KebabIdSchema,
   ParseModuleUploadRequestSchema,
   ParseModuleUploadResponseSchema,
+  RestoreHiddenModuleResponseSchema,
   SaveModuleOverlayRequestSchema,
   SaveModuleOverlayResponseSchema,
 } from "@learnforge/shared";
@@ -15,16 +17,27 @@ import type { DatabaseHandle } from "../db/index.js";
 import {
   CurriculumEditorError,
   deleteOrResetModuleOverlay,
+  deleteUnitFromModuleOverlay,
   exportModuleBundleJson,
   exportModuleBundleZip,
   getCurriculumEditorOverview,
   getEditableModuleDetail,
   parseUploadedModule,
+  restoreHiddenGitModule,
   saveModuleOverlay,
 } from "../services/curriculumEditor.js";
 
 const ModuleIdParamSchema = z.object({
   id: KebabIdSchema,
+});
+
+const ModuleUnitParamSchema = z.object({
+  id: KebabIdSchema,
+  unitId: KebabIdSchema,
+});
+
+const DeleteModuleQuerySchema = z.object({
+  mode: z.enum(["auto", "reset", "delete"]).default("auto"),
 });
 
 const ExportFormatQuerySchema = z.object({
@@ -144,11 +157,20 @@ export function registerCurriculumEditorRoutes(
       });
     }
 
+    const query = DeleteModuleQuerySchema.safeParse(request.query);
+    if (!query.success) {
+      return reply.code(400).send({
+        error: "Invalid delete mode (expected auto, reset, or delete)",
+        issues: query.error.issues,
+      });
+    }
+
     try {
       const result = deleteOrResetModuleOverlay(
         dbHandle,
         curriculumLoader,
         params.data.id,
+        query.data.mode,
       );
       return reply
         .code(200)
@@ -160,6 +182,65 @@ export function registerCurriculumEditorRoutes(
       throw err;
     }
   });
+
+  app.post(
+    "/api/curriculum-editor/modules/:id/restore",
+    async (request, reply) => {
+      const params = ModuleIdParamSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.code(400).send({
+          error: "Invalid module ID",
+          issues: params.error.issues,
+        });
+      }
+
+      try {
+        const result = restoreHiddenGitModule(
+          dbHandle,
+          curriculumLoader,
+          params.data.id,
+        );
+        return reply
+          .code(200)
+          .send(RestoreHiddenModuleResponseSchema.parse(result));
+      } catch (err) {
+        if (err instanceof CurriculumEditorError) {
+          return reply.code(err.statusCode).send({ error: err.message });
+        }
+        throw err;
+      }
+    },
+  );
+
+  app.delete(
+    "/api/curriculum-editor/modules/:id/units/:unitId",
+    async (request, reply) => {
+      const params = ModuleUnitParamSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.code(400).send({
+          error: "Invalid module or unit ID",
+          issues: params.error.issues,
+        });
+      }
+
+      try {
+        const result = deleteUnitFromModuleOverlay(
+          dbHandle,
+          curriculumLoader,
+          params.data.id,
+          params.data.unitId,
+        );
+        return reply
+          .code(200)
+          .send(DeleteModuleUnitResponseSchema.parse(result));
+      } catch (err) {
+        if (err instanceof CurriculumEditorError) {
+          return reply.code(err.statusCode).send({ error: err.message });
+        }
+        throw err;
+      }
+    },
+  );
 
   app.get(
     "/api/curriculum-editor/modules/:id/export",

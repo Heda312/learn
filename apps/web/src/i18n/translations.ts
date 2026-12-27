@@ -514,6 +514,24 @@ export interface TranslationMessages {
     savedSuccess: (moduleId: string, isNew: boolean) => string;
     resetSuccess: (moduleId: string) => string;
     deletedSuccess: (moduleId: string) => string;
+    hiddenGitSuccess: (moduleId: string) => string;
+    restoredGitSuccess: (moduleId: string) => string;
+    deletedUnitSuccess: (unitId: string) => string;
+    duplicateModuleButton: string;
+    duplicateUnitAria: string;
+    deleteUnitAria: string;
+    confirmDeleteUnitAria: string;
+    cannotDeleteLastUnitTitle: string;
+    modulesCatalogHeading: (count: number) => string;
+    searchModulesPlaceholder: string;
+    noModulesMatchFilter: string;
+    editModuleRowButton: string;
+    unitsCountLabel: (count: number) => string;
+    hiddenGitModulesHeading: (count: number) => string;
+    hiddenGitModulesDesc: string;
+    restoreGitModuleButton: string;
+    unsavedChangesNotice: string;
+    confirmShort: string;
     editQuestionsShortcut: string;
     metadataHeading: string;
     moduleIdLabel: string;
@@ -703,7 +721,7 @@ export const translations: Record<Locale, TranslationMessages> = {
         `${completed}/${total} modul selesai`,
       tabSkillMap: "Skill Map Interaktif",
       tabCompletedInventory: "Completed Inventory",
-      modulesOutlineHeading: "Daftar Modul & Turunannya",
+      modulesOutlineHeading: "Daftar Modul",
       modulesOutlineSubtitle:
         "Klik modul untuk membuka halaman belajar, atau buka panah untuk langsung melompat ke materi, lab, tes, dan capstone.",
       expandAll: "Buka Semua",
@@ -1208,6 +1226,29 @@ export const translations: Record<Locale, TranslationMessages> = {
         `Modul "${moduleId}" berhasil dikembalikan ke versi asli Git.`,
       deletedSuccess: (moduleId) =>
         `Modul custom "${moduleId}" berhasil dihapus dari SQLite Overlay.`,
+      hiddenGitSuccess: (moduleId) =>
+        `Modul Git "${moduleId}" berhasil dihapus dari kurikulum aktif (file Git tetap aman dan dapat dipulihkan kapan saja).`,
+      restoredGitSuccess: (moduleId) =>
+        `Modul Git "${moduleId}" berhasil dipulihkan kembali ke kurikulum aktif.`,
+      deletedUnitSuccess: (unitId) =>
+        `Materi/unit "${unitId}" berhasil dihapus dan disimpan ke SQLite Overlay.`,
+      duplicateModuleButton: "Duplikat",
+      duplicateUnitAria: "Duplikat materi/unit",
+      deleteUnitAria: "Hapus materi/unit",
+      confirmDeleteUnitAria: "Klik lagi untuk konfirmasi hapus materi/unit",
+      cannotDeleteLastUnitTitle: "Minimal harus ada 1 unit dalam sebuah modul.",
+      modulesCatalogHeading: (count) => `Daftar Modul Aktif (${count})`,
+      searchModulesPlaceholder: "Cari modul berdasarkan judul, ID, atau domain...",
+      noModulesMatchFilter: "Tidak ada modul yang cocok dengan pencarian.",
+      editModuleRowButton: "Edit",
+      unitsCountLabel: (count) => `${count} unit`,
+      hiddenGitModulesHeading: (count) =>
+        `Modul Git yang Dihapus (${count})`,
+      hiddenGitModulesDesc:
+        "Modul bawaan Git berikut disembunyikan di SQLite Overlay (file Git di CURRICULUM_DIR tidak tersentuh). Klik Pulihkan untuk menampilkannya lagi.",
+      restoreGitModuleButton: "Pulihkan",
+      unsavedChangesNotice: "Ada perubahan belum disimpan pada modul ini.",
+      confirmShort: "Yakin?",
       editQuestionsShortcut: "Lanjut ke Question Editor",
       metadataHeading: "Metadata & Penempatan Modul",
       moduleIdLabel: "Module ID (kebab-case)",
@@ -1900,6 +1941,28 @@ export const translations: Record<Locale, TranslationMessages> = {
         `Module "${moduleId}" restored to pristine Git version.`,
       deletedSuccess: (moduleId) =>
         `Custom module "${moduleId}" deleted from SQLite Overlay.`,
+      hiddenGitSuccess: (moduleId) =>
+        `Git module "${moduleId}" removed from active curriculum (Git files remain read-only and can be restored anytime).`,
+      restoredGitSuccess: (moduleId) =>
+        `Git module "${moduleId}" restored to active curriculum.`,
+      deletedUnitSuccess: (unitId) =>
+        `Unit/material "${unitId}" deleted and saved to SQLite Overlay.`,
+      duplicateModuleButton: "Duplicate",
+      duplicateUnitAria: "Duplicate unit/material",
+      deleteUnitAria: "Delete unit/material",
+      confirmDeleteUnitAria: "Click again to confirm deleting unit/material",
+      cannotDeleteLastUnitTitle: "A module must keep at least 1 unit.",
+      modulesCatalogHeading: (count) => `Active Modules (${count})`,
+      searchModulesPlaceholder: "Search modules by title, ID, or domain...",
+      noModulesMatchFilter: "No modules match your search.",
+      editModuleRowButton: "Edit",
+      unitsCountLabel: (count) => `${count} unit${count === 1 ? "" : "s"}`,
+      hiddenGitModulesHeading: (count) => `Deleted Git Modules (${count})`,
+      hiddenGitModulesDesc:
+        "These built-in Git modules are hidden via SQLite Overlay (Git files in CURRICULUM_DIR stay untouched). Click Restore to bring any module back.",
+      restoreGitModuleButton: "Restore",
+      unsavedChangesNotice: "You have unsaved edits on this module.",
+      confirmShort: "Sure?",
       editQuestionsShortcut: "Open Question Editor",
       metadataHeading: "Metadata & Placement",
       moduleIdLabel: "Module ID (kebab-case)",

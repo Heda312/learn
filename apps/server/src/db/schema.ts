@@ -166,6 +166,11 @@ export const customPathPlacements = sqliteTable(
   ],
 );
 
+export const hiddenGitModules = sqliteTable("hidden_git_modules", {
+  moduleId: text("module_id").primaryKey(),
+  hiddenAt: integer("hidden_at").notNull(),
+});
+
 export const schema = {
   unitProgress,
   learningEvents,
@@ -178,6 +183,7 @@ export const schema = {
   customQuestionSets,
   customModules,
   customPathPlacements,
+  hiddenGitModules,
 };
 
 export type UnitProgressRow = typeof unitProgress.$inferSelect;
@@ -202,3 +208,5 @@ export type CustomModuleRow = typeof customModules.$inferSelect;
 export type NewCustomModuleRow = typeof customModules.$inferInsert;
 export type CustomPathPlacementRow = typeof customPathPlacements.$inferSelect;
 export type NewCustomPathPlacementRow = typeof customPathPlacements.$inferInsert;
+export type HiddenGitModuleRow = typeof hiddenGitModules.$inferSelect;
+export type NewHiddenGitModuleRow = typeof hiddenGitModules.$inferInsert;

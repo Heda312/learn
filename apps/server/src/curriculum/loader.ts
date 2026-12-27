@@ -15,6 +15,7 @@ import {
   type AssessmentTestType,
   type CapstoneRubric,
   type CurriculumSyncResponse,
+  type HiddenGitModuleItem,
   type LearningPath,
   type Locale,
   type ModuleConfig,
@@ -56,6 +57,11 @@ export interface CustomPathPlacementRecord {
   milestoneId: string;
   milestoneTitle: string | null;
   position: number;
+}
+
+export interface HiddenGitModuleRecord {
+  moduleId: string;
+  hiddenAt: number;
 }
 
 export interface QuestionSetOverlayConfig {
@@ -402,6 +408,7 @@ export interface CurriculumSnapshot {
   pathsById: Map<string, LearningPath>;
   gitPathsById: Map<string, LearningPath>;
   modulesById: Map<string, LoadedModule>;
+  hiddenGitModulesById: Map<string, HiddenGitModuleItem>;
   commitSha?: string;
   loadedAt: number;
 }
@@ -412,6 +419,7 @@ export interface CurriculumLoaderOptions {
   loadCustomQuestionSets?: () => ReadonlyArray<CustomQuestionSetRecord>;
   loadCustomModules?: () => ReadonlyArray<CustomModuleOverlayRecord>;
   loadCustomPathPlacements?: () => ReadonlyArray<CustomPathPlacementRecord>;
+  loadHiddenGitModules?: () => ReadonlyArray<HiddenGitModuleRecord>;
 }
 
 function isDirectory(dirPath: string): boolean {
@@ -626,6 +634,7 @@ export class CurriculumLoader {
   private readonly loadCustomQuestionSets?: () => ReadonlyArray<CustomQuestionSetRecord>;
   private readonly loadCustomModules?: () => ReadonlyArray<CustomModuleOverlayRecord>;
   private readonly loadCustomPathPlacements?: () => ReadonlyArray<CustomPathPlacementRecord>;
+  private readonly loadHiddenGitModules?: () => ReadonlyArray<HiddenGitModuleRecord>;
   private snapshot: CurriculumSnapshot;
 
   constructor(curriculumDir?: string, options?: CurriculumLoaderOptions) {
@@ -637,6 +646,7 @@ export class CurriculumLoader {
     this.loadCustomQuestionSets = options?.loadCustomQuestionSets;
     this.loadCustomModules = options?.loadCustomModules;
     this.loadCustomPathPlacements = options?.loadCustomPathPlacements;
+    this.loadHiddenGitModules = options?.loadHiddenGitModules;
     this.snapshot = this.buildSnapshot(this.readGitCommitSha());
   }
 
@@ -753,6 +763,15 @@ export class CurriculumLoader {
       customModulesById.set(modRecord.moduleId, modRecord);
     }
 
+    const hiddenRecords = this.loadHiddenGitModules
+      ? this.loadHiddenGitModules()
+      : [];
+    const hiddenAtById = new Map<string, number>();
+    for (const rec of hiddenRecords) {
+      hiddenAtById.set(rec.moduleId, rec.hiddenAt);
+    }
+
+    const hiddenGitModulesById = new Map<string, HiddenGitModuleItem>();
     const modulesById = new Map<string, LoadedModule>();
     const moduleEntries = fs
       .readdirSync(modulesDir, { withFileTypes: true })
@@ -779,6 +798,20 @@ export class CurriculumLoader {
         throw new Error(
           `module.yaml id "${gitConfig.id}" does not match directory "${dirName}"`,
         );
+      }
+
+      const hiddenAt = hiddenAtById.get(gitConfig.id);
+      if (hiddenAt !== undefined) {
+        hiddenGitModulesById.set(gitConfig.id, {
+          moduleId: gitConfig.id,
+          title: gitConfig.title,
+          domain: gitConfig.domain,
+          difficulty: gitConfig.difficulty,
+          estimatedHours: gitConfig.estimated_hours,
+          unitCount: gitConfig.units.length,
+          hiddenAt,
+        });
+        continue;
       }
 
       const basePretest = loadAssessmentFile(moduleDir, gitConfig.id, "pretest");
@@ -928,12 +961,20 @@ export class CurriculumLoader {
           "id",
           mergedLessons,
         );
-        const mergedCapstoneReadme =
-          moduleOverlay.capstoneReadme ?? gitCapstoneReadme;
-        const mergedCapstoneReadmeId =
-          moduleOverlay.capstoneReadmeId ??
-          gitCapstoneReadmeId ??
-          mergedCapstoneReadme;
+        const hasOverlayCapstone = normalizedOverlayConfig.units.some(
+          (u) => u.type === "capstone",
+        );
+        const mergedCapstoneReadme = hasOverlayCapstone
+          ? (moduleOverlay.capstoneReadme ?? gitCapstoneReadme)
+          : null;
+        const mergedCapstoneReadmeId = hasOverlayCapstone
+          ? (moduleOverlay.capstoneReadmeId ??
+            gitCapstoneReadmeId ??
+            mergedCapstoneReadme)
+          : null;
+        const mergedCapstoneRubric = hasOverlayCapstone
+          ? (moduleOverlay.capstoneRubric ?? gitCapstoneRubric)
+          : null;
 
         modulesById.set(gitConfig.id, {
           config: normalizedOverlayConfig,
@@ -947,8 +988,7 @@ export class CurriculumLoader {
           lessonsId: mergedLessonsId,
           capstoneReadme: mergedCapstoneReadme,
           capstoneReadmeId: mergedCapstoneReadmeId,
-          capstoneRubric:
-            moduleOverlay.capstoneRubric ?? gitCapstoneRubric,
+          capstoneRubric: mergedCapstoneRubric,
           overlayStarterFiles: moduleOverlay.starterFiles,
           questionSetConfig: {
             pretest: pretestSetConfig,
@@ -981,7 +1021,7 @@ export class CurriculumLoader {
 
     // Load pure custom modules (uploaded / created in SQLite overlay, not in Git)
     for (const [moduleId, overlay] of customModulesById.entries()) {
-      if (modulesById.has(moduleId)) {
+      if (modulesById.has(moduleId) || hiddenGitModulesById.has(moduleId)) {
         continue;
       }
 
@@ -1054,6 +1094,11 @@ export class CurriculumLoader {
     }
 
     for (const [moduleId, loaded] of modulesById.entries()) {
+      if (hiddenGitModulesById.size > 0) {
+        loaded.config.prerequisites = loaded.config.prerequisites.filter(
+          (prereqId) => !hiddenGitModulesById.has(prereqId),
+        );
+      }
       for (const prereqId of loaded.config.prerequisites) {
         if (!modulesById.has(prereqId)) {
           throw new Error(
@@ -1096,7 +1141,10 @@ export class CurriculumLoader {
 
       for (const milestone of learningPath.milestones) {
         for (const moduleId of milestone.modules) {
-          if (!modulesById.has(moduleId)) {
+          if (
+            !modulesById.has(moduleId) &&
+            !hiddenGitModulesById.has(moduleId)
+          ) {
             throw new Error(
               `Path "${learningPath.id}" milestone "${milestone.id}" references unknown module "${moduleId}"`,
             );
@@ -1121,10 +1169,12 @@ export class CurriculumLoader {
       gitPathsById.set(learningPath.id, normalizedPath);
       pathsById.set(learningPath.id, {
         ...normalizedPath,
-        milestones: normalizedPath.milestones.map((m) => ({
-          ...m,
-          modules: [...m.modules],
-        })),
+        milestones: normalizedPath.milestones
+          .map((m) => ({
+            ...m,
+            modules: m.modules.filter((id) => !hiddenGitModulesById.has(id)),
+          }))
+          .filter((m) => m.modules.length > 0),
       });
     }
 
@@ -1202,6 +1252,7 @@ export class CurriculumLoader {
       pathsById,
       gitPathsById,
       modulesById,
+      hiddenGitModulesById,
       ...(commitSha ? { commitSha } : {}),
       loadedAt: Date.now(),
     };

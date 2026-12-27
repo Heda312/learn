@@ -143,7 +143,15 @@ export const PathProgressResponseSchema = z.object({
   timeline: z.array(LearningEventItemSchema).default([]),
 });
 
+export const PathSummaryMilestoneSchema = z.object({
+  id: KebabIdSchema,
+  title: z.string().min(1),
+  title_id: z.string().min(1).optional(),
+  modules: z.array(KebabIdSchema),
+});
+
 export const PathSummarySchema = LearningPathSchema.extend({
+  milestones: z.array(PathSummaryMilestoneSchema),
   percentDone: z.number().min(0).max(100),
   completedModules: z.number().int().nonnegative(),
   totalModules: z.number().int().nonnegative(),
@@ -651,9 +659,20 @@ export const EditableModuleListItemSchema = z.object({
   placements: z.array(ModulePlacementSchema),
 });
 
+export const HiddenGitModuleItemSchema = z.object({
+  moduleId: KebabIdSchema,
+  title: z.string().min(1),
+  domain: DomainSchema,
+  difficulty: DifficultySchema,
+  estimatedHours: z.number().positive(),
+  unitCount: z.number().int().nonnegative(),
+  hiddenAt: z.number().int(),
+});
+
 export const CurriculumEditorOverviewResponseSchema = z.object({
   modules: z.array(EditableModuleListItemSchema),
   paths: z.array(EditablePathOptionSchema),
+  hiddenModules: z.array(HiddenGitModuleItemSchema).default([]),
 });
 
 export const EditableModuleDetailResponseSchema = z.object({
@@ -694,7 +713,21 @@ export const SaveModuleOverlayResponseSchema = z.object({
 export const DeleteModuleOverlayResponseSchema = z.object({
   ok: z.literal(true),
   moduleId: KebabIdSchema,
-  action: z.enum(["reset_to_git", "deleted_custom"]),
+  action: z.enum(["reset_to_git", "deleted_custom", "hidden_git"]),
+});
+
+export const RestoreHiddenModuleResponseSchema = z.object({
+  ok: z.literal(true),
+  moduleId: KebabIdSchema,
+  action: z.literal("restored_git"),
+});
+
+export const DeleteModuleUnitResponseSchema = z.object({
+  ok: z.literal(true),
+  moduleId: KebabIdSchema,
+  unitId: KebabIdSchema,
+  remainingUnitCount: z.number().int().positive(),
+  source: z.enum(["git_override", "custom"]),
 });
 
 export const ImportCustomQuestionsRequestSchema = z
@@ -868,4 +901,11 @@ export type SaveModuleOverlayResponse = z.infer<
 >;
 export type DeleteModuleOverlayResponse = z.infer<
   typeof DeleteModuleOverlayResponseSchema
+>;
+export type HiddenGitModuleItem = z.infer<typeof HiddenGitModuleItemSchema>;
+export type RestoreHiddenModuleResponse = z.infer<
+  typeof RestoreHiddenModuleResponseSchema
+>;
+export type DeleteModuleUnitResponse = z.infer<
+  typeof DeleteModuleUnitResponseSchema
 >;

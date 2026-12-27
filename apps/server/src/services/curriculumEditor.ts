@@ -14,15 +14,19 @@ import {
   type CapstoneRubric,
   type CurriculumEditorOverviewResponse,
   type DeleteModuleOverlayResponse,
+  type DeleteModuleUnitResponse,
   type EditableLessonContent,
   type EditableModuleDetailResponse,
   type EditableModuleListItem,
+  type EditablePathMilestoneOption,
   type EditablePathOption,
+  type HiddenGitModuleItem,
   type ModuleBundlePayload,
   type ModuleConfig,
   type ModulePlacement,
   type ParseModuleUploadRequest,
   type ParseModuleUploadResponse,
+  type RestoreHiddenModuleResponse,
   type SaveModuleOverlayRequest,
   type SaveModuleOverlayResponse,
   type StarterArchiveFile,
@@ -34,6 +38,7 @@ import {
   type CurriculumSnapshot,
   type CustomModuleOverlayRecord,
   type CustomPathPlacementRecord,
+  type HiddenGitModuleRecord,
   type LoadedModule,
 } from "../curriculum/loader.js";
 import {
@@ -47,6 +52,7 @@ import {
   customPathPlacements,
   customQuestions,
   customQuestionSets,
+  hiddenGitModules,
   type DatabaseHandle,
   type LearnForgeDb,
 } from "../db/index.js";
@@ -191,6 +197,21 @@ export function listAllCustomPathPlacements(
   }));
 }
 
+export function listAllHiddenGitModules(
+  db: LearnForgeDb,
+): HiddenGitModuleRecord[] {
+  const rows = db
+    .select()
+    .from(hiddenGitModules)
+    .orderBy(asc(hiddenGitModules.moduleId))
+    .all();
+
+  return rows.map((row) => ({
+    moduleId: row.moduleId,
+    hiddenAt: row.hiddenAt,
+  }));
+}
+
 function getModulePlacementsFromSnapshot(
   snapshot: CurriculumSnapshot,
   moduleId: string,
@@ -259,18 +280,39 @@ export function getCurriculumEditorOverview(
       const gitMilestoneIds = new Set(
         gitPath?.milestones.map((m) => m.id) ?? [],
       );
-      return {
-        id: learningPath.id,
-        title: learningPath.title,
-        milestones: learningPath.milestones.map((m) => ({
+      const milestones: EditablePathMilestoneOption[] = [];
+      const seenMsIds = new Set<string>();
+
+      for (const gm of gitPath?.milestones ?? []) {
+        seenMsIds.add(gm.id);
+        milestones.push({
+          id: gm.id,
+          title: gm.title,
+          isCustom: false,
+        });
+      }
+      for (const m of learningPath.milestones) {
+        if (seenMsIds.has(m.id)) continue;
+        seenMsIds.add(m.id);
+        milestones.push({
           id: m.id,
           title: m.title,
           isCustom: !gitMilestoneIds.has(m.id),
-        })),
+        });
+      }
+
+      return {
+        id: learningPath.id,
+        title: learningPath.title,
+        milestones,
       };
     });
 
-  return { modules, paths };
+  const hiddenModules: HiddenGitModuleItem[] = Array.from(
+    snapshot.hiddenGitModulesById.values(),
+  ).sort((a, b) => a.moduleId.localeCompare(b.moduleId));
+
+  return { modules, paths, hiddenModules };
 }
 
 export function getEditableModuleDetail(
@@ -807,7 +849,8 @@ export function saveModuleOverlay(
   }
 
   const existingLoaded = snapshot.modulesById.get(moduleId);
-  const hasGitBase = existingLoaded?.hasGitBase ?? false;
+  const hasGitBase =
+    existingLoaded?.hasGitBase ?? snapshot.hiddenGitModulesById.has(moduleId);
   const source: "git_override" | "custom" = hasGitBase
     ? "git_override"
     : "custom";
@@ -859,6 +902,12 @@ export function saveModuleOverlay(
   let savedPosttestCount = 0;
 
   const runTx = handle.sqlite.transaction(() => {
+    // If this module ID was previously hidden from Git, un-hide it automatically
+    handle.db
+      .delete(hiddenGitModules)
+      .where(eq(hiddenGitModules.moduleId, moduleId))
+      .run();
+
     const existingRow = handle.db
       .select()
       .from(customModules)
@@ -1039,10 +1088,13 @@ export function saveModuleOverlay(
   };
 }
 
+export type DeleteModuleMode = "auto" | "reset" | "delete";
+
 export function deleteOrResetModuleOverlay(
   handle: DatabaseHandle,
   curriculumLoader: CurriculumLoader,
   moduleId: string,
+  mode: DeleteModuleMode = "auto",
 ): DeleteModuleOverlayResponse {
   const snapshot = curriculumLoader.getSnapshot();
   const loaded = snapshot.modulesById.get(moduleId);
@@ -1051,6 +1103,13 @@ export function deleteOrResetModuleOverlay(
   }
 
   if (!loaded.hasGitBase) {
+    if (mode === "reset") {
+      throw new CurriculumEditorError(
+        `Custom module "${moduleId}" has no Git base to reset to.`,
+        400,
+      );
+    }
+
     // Prevent deleting a custom module if another module depends on it
     for (const [otherId, other] of snapshot.modulesById.entries()) {
       if (otherId !== moduleId && other.config.prerequisites.includes(moduleId)) {
@@ -1060,8 +1119,67 @@ export function deleteOrResetModuleOverlay(
         );
       }
     }
+
+    const runTx = handle.sqlite.transaction(() => {
+      handle.db
+        .delete(customModules)
+        .where(eq(customModules.moduleId, moduleId))
+        .run();
+      handle.db
+        .delete(customPathPlacements)
+        .where(eq(customPathPlacements.moduleId, moduleId))
+        .run();
+      handle.db
+        .delete(customQuestions)
+        .where(eq(customQuestions.moduleId, moduleId))
+        .run();
+      handle.db
+        .delete(customQuestionSets)
+        .where(eq(customQuestionSets.moduleId, moduleId))
+        .run();
+    });
+
+    runTx();
+    curriculumLoader.load();
+
+    return {
+      ok: true,
+      moduleId,
+      action: "deleted_custom",
+    };
   }
 
+  const shouldReset =
+    mode === "reset" || (mode === "auto" && loaded.source === "git_override");
+
+  if (shouldReset) {
+    const runTx = handle.sqlite.transaction(() => {
+      handle.db
+        .delete(customModules)
+        .where(eq(customModules.moduleId, moduleId))
+        .run();
+      handle.db
+        .delete(customPathPlacements)
+        .where(eq(customPathPlacements.moduleId, moduleId))
+        .run();
+      handle.db
+        .delete(hiddenGitModules)
+        .where(eq(hiddenGitModules.moduleId, moduleId))
+        .run();
+    });
+
+    runTx();
+    curriculumLoader.load();
+
+    return {
+      ok: true,
+      moduleId,
+      action: "reset_to_git",
+    };
+  }
+
+  // Delete (hide) a Git module via SQLite overlay while keeping CURRICULUM_DIR read-only
+  const now = Date.now();
   const runTx = handle.sqlite.transaction(() => {
     handle.db
       .delete(customModules)
@@ -1071,15 +1189,167 @@ export function deleteOrResetModuleOverlay(
       .delete(customPathPlacements)
       .where(eq(customPathPlacements.moduleId, moduleId))
       .run();
+    handle.db
+      .insert(hiddenGitModules)
+      .values({
+        moduleId,
+        hiddenAt: now,
+      })
+      .onConflictDoUpdate({
+        target: hiddenGitModules.moduleId,
+        set: { hiddenAt: now },
+      })
+      .run();
+  });
 
-    if (!loaded.hasGitBase) {
+  runTx();
+  curriculumLoader.load();
+
+  return {
+    ok: true,
+    moduleId,
+    action: "hidden_git",
+  };
+}
+
+export function restoreHiddenGitModule(
+  handle: DatabaseHandle,
+  curriculumLoader: CurriculumLoader,
+  moduleId: string,
+): RestoreHiddenModuleResponse {
+  const snapshot = curriculumLoader.getSnapshot();
+  if (!snapshot.hiddenGitModulesById.has(moduleId)) {
+    throw new CurriculumEditorError(
+      `Hidden Git module "${moduleId}" not found`,
+      404,
+    );
+  }
+
+  handle.db
+    .delete(hiddenGitModules)
+    .where(eq(hiddenGitModules.moduleId, moduleId))
+    .run();
+
+  curriculumLoader.load();
+
+  return {
+    ok: true,
+    moduleId,
+    action: "restored_git",
+  };
+}
+
+export function deleteUnitFromModuleOverlay(
+  handle: DatabaseHandle,
+  curriculumLoader: CurriculumLoader,
+  moduleId: string,
+  unitId: string,
+): DeleteModuleUnitResponse {
+  const snapshot = curriculumLoader.getSnapshot();
+  const loaded = snapshot.modulesById.get(moduleId);
+  if (!loaded) {
+    throw new CurriculumEditorError(`Module "${moduleId}" not found`, 404);
+  }
+
+  const unitExists = loaded.config.units.some((u) => u.id === unitId);
+  if (!unitExists) {
+    throw new CurriculumEditorError(
+      `Unit "${unitId}" not found in module "${moduleId}"`,
+      404,
+    );
+  }
+
+  if (loaded.config.units.length <= 1) {
+    throw new CurriculumEditorError(
+      `Cannot delete the last remaining unit in module "${moduleId}".`,
+      400,
+    );
+  }
+
+  const nextUnits = loaded.config.units.filter((u) => u.id !== unitId);
+  const nextConfig: ModuleConfig = normalizeModuleConfigNames({
+    ...loaded.config,
+    units: nextUnits,
+  });
+
+  const lessonsMap: Record<string, string> = {};
+  for (const lesson of loaded.lessons) {
+    if (lesson.unitId !== unitId) {
+      lessonsMap[lesson.unitId] = lesson.markdown;
+    }
+  }
+
+  const lessonsIdMap: Record<string, string> = {};
+  for (const lessonId of loaded.lessonsId ?? []) {
+    if (lessonId.unitId !== unitId) {
+      lessonsIdMap[lessonId.unitId] = lessonId.markdown;
+    }
+  }
+
+  const hasRemainingCapstone = nextUnits.some((u) => u.type === "capstone");
+  const nextCapstoneReadme = hasRemainingCapstone
+    ? loaded.capstoneReadme
+    : null;
+  const nextCapstoneReadmeId = hasRemainingCapstone
+    ? (loaded.capstoneReadmeId ?? null)
+    : null;
+  const nextCapstoneRubric = hasRemainingCapstone
+    ? loaded.capstoneRubric
+    : null;
+
+  const source: "git_override" | "custom" = loaded.hasGitBase
+    ? "git_override"
+    : "custom";
+  const now = Date.now();
+
+  const runTx = handle.sqlite.transaction(() => {
+    const existingRow = handle.db
+      .select()
+      .from(customModules)
+      .where(eq(customModules.moduleId, moduleId))
+      .get();
+
+    const nextStarterFiles = parseStarterFilesJson(
+      existingRow?.starterFilesJson,
+    );
+    delete nextStarterFiles[unitId];
+
+    if (existingRow) {
       handle.db
-        .delete(customQuestions)
-        .where(eq(customQuestions.moduleId, moduleId))
+        .update(customModules)
+        .set({
+          source,
+          configJson: JSON.stringify(nextConfig),
+          lessonsJson: JSON.stringify(lessonsMap),
+          lessonsIdJson: JSON.stringify(lessonsIdMap),
+          capstoneReadme: nextCapstoneReadme,
+          capstoneReadmeId: nextCapstoneReadmeId,
+          capstoneRubricJson: nextCapstoneRubric
+            ? JSON.stringify(nextCapstoneRubric)
+            : null,
+          starterFilesJson: JSON.stringify(nextStarterFiles),
+          updatedAt: now,
+        })
+        .where(eq(customModules.moduleId, moduleId))
         .run();
+    } else {
       handle.db
-        .delete(customQuestionSets)
-        .where(eq(customQuestionSets.moduleId, moduleId))
+        .insert(customModules)
+        .values({
+          moduleId,
+          source,
+          configJson: JSON.stringify(nextConfig),
+          lessonsJson: JSON.stringify(lessonsMap),
+          lessonsIdJson: JSON.stringify(lessonsIdMap),
+          capstoneReadme: nextCapstoneReadme,
+          capstoneReadmeId: nextCapstoneReadmeId,
+          capstoneRubricJson: nextCapstoneRubric
+            ? JSON.stringify(nextCapstoneRubric)
+            : null,
+          starterFilesJson: JSON.stringify(nextStarterFiles),
+          createdAt: now,
+          updatedAt: now,
+        })
         .run();
     }
   });
@@ -1090,7 +1360,9 @@ export function deleteOrResetModuleOverlay(
   return {
     ok: true,
     moduleId,
-    action: loaded.hasGitBase ? "reset_to_git" : "deleted_custom",
+    unitId,
+    remainingUnitCount: nextUnits.length,
+    source,
   };
 }
 

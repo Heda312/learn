@@ -16,6 +16,7 @@ import {
   DeleteCustomQuestionResponseSchema,
   DeleteMistakeLogResponseSchema,
   DeleteModuleOverlayResponseSchema,
+  DeleteModuleUnitResponseSchema,
   EditableModuleDetailResponseSchema,
   HealthResponseSchema,
   ImportCustomQuestionsRequestSchema,
@@ -33,6 +34,7 @@ import {
   PublicAssessmentResponseSchema,
   ReorderCustomQuestionsRequestSchema,
   ReorderCustomQuestionsResponseSchema,
+  RestoreHiddenModuleResponseSchema,
   SaveModuleOverlayRequestSchema,
   SaveModuleOverlayResponseSchema,
   SubmitAssessmentRequestSchema,
@@ -59,6 +61,7 @@ import {
   type DeleteCustomQuestionResponse,
   type DeleteMistakeLogResponse,
   type DeleteModuleOverlayResponse,
+  type DeleteModuleUnitResponse,
   type Domain,
   type EditableModuleDetailResponse,
   type HealthResponse,
@@ -78,6 +81,7 @@ import {
   type PublicAssessmentResponse,
   type ReorderCustomQuestionsRequest,
   type ReorderCustomQuestionsResponse,
+  type RestoreHiddenModuleResponse,
   type SaveModuleOverlayRequest,
   type SaveModuleOverlayResponse,
   type SubmitAssessmentRequest,
@@ -512,10 +516,37 @@ export const apiClient = {
 
   deleteOrResetModuleOverlay(
     moduleId: string,
+    mode: "auto" | "reset" | "delete" = "auto",
   ): Promise<DeleteModuleOverlayResponse> {
+    const query = mode !== "auto" ? `?mode=${encodeURIComponent(mode)}` : "";
     return requestJson(
-      `/api/curriculum-editor/modules/${encodeURIComponent(moduleId)}`,
+      `/api/curriculum-editor/modules/${encodeURIComponent(moduleId)}${query}`,
       DeleteModuleOverlayResponseSchema,
+      {
+        method: "DELETE",
+      },
+    );
+  },
+
+  restoreHiddenModule(
+    moduleId: string,
+  ): Promise<RestoreHiddenModuleResponse> {
+    return requestJson(
+      `/api/curriculum-editor/modules/${encodeURIComponent(moduleId)}/restore`,
+      RestoreHiddenModuleResponseSchema,
+      {
+        method: "POST",
+      },
+    );
+  },
+
+  deleteModuleUnit(
+    moduleId: string,
+    unitId: string,
+  ): Promise<DeleteModuleUnitResponse> {
+    return requestJson(
+      `/api/curriculum-editor/modules/${encodeURIComponent(moduleId)}/units/${encodeURIComponent(unitId)}`,
+      DeleteModuleUnitResponseSchema,
       {
         method: "DELETE",
       },

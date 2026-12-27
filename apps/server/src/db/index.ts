@@ -124,6 +124,11 @@ CREATE TABLE IF NOT EXISTS custom_path_placements (
   updated_at      INTEGER NOT NULL,
   UNIQUE (module_id, path_id, milestone_id)
 );
+
+CREATE TABLE IF NOT EXISTS hidden_git_modules (
+  module_id TEXT PRIMARY KEY,
+  hidden_at INTEGER NOT NULL
+);
 `;
 
 export function initializeSchema(sqlite: SqliteDatabase): void {

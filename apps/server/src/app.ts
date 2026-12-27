@@ -30,6 +30,7 @@ import { registerWsBridgeRoutes } from "./routes/wsBridge.js";
 import {
   listAllCustomModuleOverlays,
   listAllCustomPathPlacements,
+  listAllHiddenGitModules,
 } from "./services/curriculumEditor.js";
 import {
   listAllCustomQuestionOverlays,
@@ -118,6 +119,7 @@ export async function buildApp(
         loadCustomModules: () => listAllCustomModuleOverlays(dbHandle.db),
         loadCustomPathPlacements: () =>
           listAllCustomPathPlacements(dbHandle.db),
+        loadHiddenGitModules: () => listAllHiddenGitModules(dbHandle.db),
       });
   } catch (err) {
     if (ownsDb) {
