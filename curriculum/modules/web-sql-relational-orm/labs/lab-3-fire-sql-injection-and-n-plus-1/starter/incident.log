@@ -1,0 +1,2 @@
+2026-12-27T06:02:11Z [SECURITY] SQL Injection detected in searchTasks(): raw string interpolation allowed UNION SELECT!
+2026-12-27T06:02:45Z [PERF] GET /users-with-tasks fired 101 queries for 100 users (N+1 query storm, latency 1,850ms)!

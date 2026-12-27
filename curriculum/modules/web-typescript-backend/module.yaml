@@ -1,0 +1,61 @@
+id: web-typescript-backend
+title: TypeScript for Backend Engineering
+domain: web
+difficulty: beginner
+estimated_hours: 7
+prerequisites:
+- web-modern-js-nodejs
+pass_thresholds:
+  pretest_skip_score: 80
+  posttest_pass_score: 80
+units:
+- id: lesson-1-type-system-interfaces-and-unions
+  type: feynman
+  title: Type System Fundamentals, Interfaces, Unions & Avoiding any
+  file: lessons/01-type-system-interfaces-and-unions.md
+  file_id: lessons/01-type-system-interfaces-and-unions.id.md
+  feynman_prompt: Explain in 2-3 sentences why using 'unknown' instead of 'any' for incoming JSON payloads prevents runtime
+    crashes in backend APIs, and when to prefer union types over booleans.
+  feynman_prompt_id: Jelaskan dalam 2-3 kalimat mengapa memakai 'unknown' alih-alih 'any' untuk payload JSON masuk mencegah
+    crash saat runtime di API backend, dan kapan union type lebih baik daripada boolean.
+- id: lesson-2-generics-utility-types-and-tsconfig
+  type: feynman
+  title: Generics, Utility Types, Type Narrowing & Strict tsconfig.json
+  file: lessons/02-generics-utility-types-and-tsconfig.md
+  file_id: lessons/02-generics-utility-types-and-tsconfig.id.md
+  feynman_prompt: 'Explain in 2-3 sentences how Generics (<T>) and Utility Types like Pick/Omit/Partial eliminate duplicate
+    DTO definitions while keeping strict: true safety intact.'
+  feynman_prompt_id: 'Jelaskan dalam 2-3 kalimat bagaimana Generics (<T>) dan Utility Types seperti Pick/Omit/Partial menghilangkan
+    duplikasi definisi DTO sambil tetap menjaga keamanan strict: true.'
+- id: lab-0-runtime-type-guards-and-narrowing
+  type: lab
+  level: under_the_hood
+  lab_runtime: web
+  title: 'Lab 0: Runtime Type Guards & Discriminated Result<T, E> Narrowing'
+- id: lab-1-clean-typed-repository
+  type: lab
+  level: clean_build
+  lab_runtime: web
+  title: 'Case 1 (Clean Build): Generic OOP InMemoryRepository<T> with Partial & Omit'
+- id: lab-2-messy-unknown-api-parser
+  type: lab
+  level: messy_reality
+  lab_runtime: web
+  title: 'Case 2 (Messy Reality): Narrowing Untrusted unknown Union Payloads'
+- id: lab-3-fire-any-leak-and-tsconfig
+  type: lab
+  level: production_fire
+  lab_runtime: web
+  title: 'Case 3 (Production Fire): Implicit any Leak & Loose tsconfig.json Incident'
+- id: capstone-typed-cli-migrator
+  type: capstone
+  lab_runtime: web
+  title: 'Mini Capstone: Strict TypeScript CLI Exporter Migration'
+  grill_me_focus:
+  - Why does TypeScript erase types at runtime, and why do you still need runtime narrowing when parsing fetch() responses?
+  - How did Partial, Omit, or Generics make your migrated CLI cleaner compared to writing separate interfaces for every step?
+  grill_me_focus_id:
+  - Mengapa TypeScript menghapus semua tipe saat runtime, dan mengapa Anda tetap butuh narrowing runtime saat mem-parsing
+    respons fetch()?
+  - Bagaimana Partial, Omit, atau Generics membuat CLI hasil migrasi Anda lebih bersih dibandingkan menulis interface terpisah
+    untuk setiap langkah?

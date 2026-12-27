@@ -1,0 +1,170 @@
+{
+  "module_id": "web-backend-framework-validation",
+  "test_type": "posttest",
+  "questions": [
+    {
+      "id": "m4-post-q1-controller-leak",
+      "kind": "spot_the_bug",
+      "prompt": "This Service method is tightly coupled to HTTP response objects, making it impossible to reuse in a CLI job or unit test without mocking `res`. Select the coupled line.",
+      "prompt_id": "Method Service ini terikat langsung pada object HTTP `res`, sehingga mustahil dipakai ulang di CLI atau unit test tanpa mock HTTP. Pilih baris yang terikat.",
+      "language": "javascript",
+      "code": "export class TaskService {\n  createTask(data, res) {\n    if (!data.title) return res.status(422).json({ error: 'Title required' });\n    return this.repo.create(data);\n  }\n}",
+      "correct_lines": [
+        3
+      ],
+      "explanation": "Services should throw domain errors (e.g., `ValidationError`) and return plain data—never touch `req` or `res`.",
+      "explanation_id": "Service seharusnya melempar domain error (mis. `ValidationError`) dan mengembalikan data polos—jangan pernah menyentuh `req` atau `res`."
+    },
+    {
+      "id": "m4-post-q2-framework-choice",
+      "kind": "scenario_choice",
+      "prompt": "Which description accurately distinguishes Express.js, Fastify, Hono, and NestJS?",
+      "prompt_id": "Deskripsi mana yang paling akurat membedakan Express.js, Fastify, Hono, dan NestJS?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Express is minimalist/ubiquitous; Fastify emphasizes high speed & JSON schema; Hono is ultra-light/multi-runtime; NestJS is opinionated OOP with Decorators, Modules & DI",
+          "text_id": "Express minimalis & sangat populer; Fastify fokus kecepatan & JSON schema; Hono sangat ringan & multi-runtime; NestJS bersifat opinionated OOP dengan Decorators, Modules & DI"
+        },
+        {
+          "id": "b",
+          "text": "Only Express supports REST APIs; Fastify and Hono are databases",
+          "text_id": "Hanya Express yang mendukung REST API; Fastify dan Hono adalah database"
+        },
+        {
+          "id": "c",
+          "text": "NestJS cannot run on Node.js",
+          "text_id": "NestJS tidak bisa berjalan di Node.js"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "All four build HTTP backends on the exact same Request -> Middleware -> Validation -> Controller -> Service principles.",
+      "explanation_id": "Keempatnya membangun backend HTTP di atas prinsip yang sama persis: Request -> Middleware -> Validasi -> Controller -> Service."
+    },
+    {
+      "id": "m4-post-q3-error-envelope",
+      "kind": "parsons_order",
+      "prompt": "Order how a Global Error Handler classifies and formats errors thrown inside an async Controller.",
+      "prompt_id": "Urutkan cara Global Error Handler mengklasifikasi dan memformat error yang dilempar di dalam Controller async.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Catch error thrown/rejected by route handler or middleware",
+          "text_id": "Tangkap error yang dilempar/di-reject oleh route handler atau middleware"
+        },
+        {
+          "id": "s2",
+          "text": "Check if `err instanceof AppError` (known operational 4xx error)",
+          "text_id": "Periksa apakah `err instanceof AppError` (error operasional 4xx yang diketahui)"
+        },
+        {
+          "id": "s3",
+          "text": "For unknown errors, log full stack internally and map to sanitized 500 message",
+          "text_id": "Untuk error tak dikenal, catat stack lengkap di log internal dan petakan ke pesan 500 yang aman"
+        },
+        {
+          "id": "s4",
+          "text": "Send consistent JSON envelope `{ success: false, error: { code, message, details } }`",
+          "text_id": "Kirim amplop JSON konsisten `{ success: false, error: { code, message, details } }`"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "explanation": "Separating operational AppErrors from programmer bugs gives clients clear 4xx diagnostics while protecting internal 500 details.",
+      "explanation_id": "Memisahkan AppError operasional dari bug tak terduga memberi klien pesan 4xx yang jelas sambil melindungi detail internal 500."
+    },
+    {
+      "id": "m4-post-q4-zod-safeparse",
+      "kind": "config_fix",
+      "prompt": "Fill in the Zod method name that validates input WITHOUT throwing an exception, returning `{ success: true, data }` or `{ success: false, error }`.",
+      "prompt_id": "Lengkapi nama method Zod untuk memvalidasi input TANPA melempar exception, mengembalikan `{ success: true, data }` atau `{ success: false, error }`.",
+      "template_with_blank": "const result = createTaskSchema.____(req.body);",
+      "accepted_patterns": [
+        "^safeParse$"
+      ],
+      "explanation": "`safeParse()` returns a discriminated union result so you can handle validation failures cleanly without try/catch boilerplate.",
+      "explanation_id": "`safeParse()` mengembalikan hasil discriminated union agar Anda bisa menangani error validasi dengan rapi tanpa try/catch."
+    },
+    {
+      "id": "m4-post-q5-boolean-coercion-bug",
+      "kind": "spot_the_bug",
+      "prompt": "When a client calls `GET /tasks?done=false`, `Boolean('false')` evaluates to `true`! Select the buggy line.",
+      "prompt_id": "Ketika klien memanggil `GET /tasks?done=false`, `Boolean('false')` justru bernilai `true`! Pilih baris yang bermasalah.",
+      "language": "javascript",
+      "code": "export function parseDoneQuery(raw) {\n  if (raw === undefined) return undefined;\n  return Boolean(raw);\n}",
+      "correct_lines": [
+        3
+      ],
+      "explanation": "In JavaScript, any non-empty string (including `'false'`) is truthy! Explicitly check `raw === 'true'` vs `raw === 'false'` and reject anything else.",
+      "explanation_id": "Di JavaScript, semua string tidak kosong (termasuk `'false'`) bernilai truthy! Cek eksplisit `raw === 'true'` vs `raw === 'false'` dan tolak sisanya."
+    },
+    {
+      "id": "m4-post-q6-nestjs-guard",
+      "kind": "scenario_choice",
+      "prompt": "In NestJS, which building block is specifically designed to decide whether a request is allowed to proceed (e.g., JWT auth or role check) before entering a Controller?",
+      "prompt_id": "Di NestJS, komponen mana yang dirancang khusus untuk menentukan apakah request boleh lanjut (misalnya cek JWT atau role) sebelum masuk ke Controller?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Guard (`@UseGuards(...)`)",
+          "text_id": "Guard (`@UseGuards(...)`)"
+        },
+        {
+          "id": "b",
+          "text": "Entity",
+          "text_id": "Entity"
+        },
+        {
+          "id": "c",
+          "text": "Migration",
+          "text_id": "Migration"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "NestJS Guards implement `canActivate(context)` to enforce authentication/authorization cleanly via decorators.",
+      "explanation_id": "Guard di NestJS mengimplementasikan `canActivate(context)` untuk menerapkan autentikasi/otorisasi secara rapi melalui decorator."
+    },
+    {
+      "id": "m4-post-q7-http-error-code",
+      "kind": "config_fix",
+      "prompt": "Fill in the HTTP status code for a validation failure returned by your global error handler when a Zod schema rejects invalid field values.",
+      "prompt_id": "Lengkapi HTTP status code untuk kegagalan validasi skema Zod saat field tidak memenuhi aturan.",
+      "template_with_blank": "throw new AppError('VALIDATION_ERROR', 'Invalid input', ____, issues);",
+      "accepted_patterns": [
+        "^(400|422)$"
+      ],
+      "explanation": "422 Unprocessable Entity (or 400 Bad Request) clearly communicates schema validation failure along with field-level `details`.",
+      "explanation_id": "422 Unprocessable Entity (atau 400 Bad Request) mengomunikasikan kegagalan validasi skema beserta rincian `details` per field."
+    },
+    {
+      "id": "m4-post-q8-folder-architecture",
+      "kind": "scenario_choice",
+      "prompt": "Where should the rule 'a completed task cannot transition back to draft' live in a layered backend?",
+      "prompt_id": "Di lapisan mana aturan bisnis 'task yang sudah done tidak boleh kembali ke draft' seharusnya diletakkan?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Service layer (e.g., `TaskService.updateStatus`), so it holds regardless of HTTP, CLI, or queue caller",
+          "text_id": "Lapisan Service (mis. `TaskService.updateStatus`), agar selalu berlaku baik dipanggil lewat HTTP, CLI, maupun queue"
+        },
+        {
+          "id": "b",
+          "text": "Inside the HTTP route path string",
+          "text_id": "Di dalam string path route HTTP"
+        },
+        {
+          "id": "c",
+          "text": "Only in frontend button CSS",
+          "text_id": "Hanya di CSS tombol frontend"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Domain invariants belong in the Service layer so every entry point enforces the same business rules.",
+      "explanation_id": "Aturan domain wajib berada di lapisan Service agar semua pintu masuk menerapkan aturan bisnis yang sama."
+    }
+  ]
+}

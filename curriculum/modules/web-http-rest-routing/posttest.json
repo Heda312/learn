@@ -1,0 +1,170 @@
+{
+  "module_id": "web-http-rest-routing",
+  "test_type": "posttest",
+  "questions": [
+    {
+      "id": "m3-post-q1-delete-status",
+      "kind": "config_fix",
+      "prompt": "Fill in the standard HTTP status code for a successful `DELETE /notes/5` that returns no response body.",
+      "prompt_id": "Lengkapi HTTP status code standar untuk `DELETE /notes/5` yang sukses tanpa mengembalikan response body.",
+      "template_with_blank": "res.writeHead(____); res.end();",
+      "accepted_patterns": [
+        "^204$"
+      ],
+      "explanation": "204 No Content signals successful deletion/action with an intentionally empty body.",
+      "explanation_id": "204 No Content menandakan penghapusan berhasil dengan body yang sengaja kosong."
+    },
+    {
+      "id": "m3-post-q2-405-allow",
+      "kind": "scenario_choice",
+      "prompt": "A client sends `DELETE /health`, where `/health` only supports `GET`. What status code and header should a well-behaved REST server return?",
+      "prompt_id": "Klien mengirim `DELETE /health`, padahal `/health` hanya mendukung `GET`. Status code dan header apa yang harus dikembalikan server REST yang baik?",
+      "options": [
+        {
+          "id": "a",
+          "text": "405 Method Not Allowed with `Allow: GET` header",
+          "text_id": "405 Method Not Allowed disertai header `Allow: GET`"
+        },
+        {
+          "id": "b",
+          "text": "404 Not Found with no headers",
+          "text_id": "404 Not Found tanpa header tambahan"
+        },
+        {
+          "id": "c",
+          "text": "200 OK with `{ error: 'bad method' }`",
+          "text_id": "200 OK dengan `{ error: 'bad method' }`"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "RFC 9110 requires 405 Method Not Allowed accompanied by an `Allow` header listing supported methods on that path.",
+      "explanation_id": "RFC 9110 mensyaratkan 405 Method Not Allowed disertai header `Allow` berisi daftar method yang didukung path tersebut."
+    },
+    {
+      "id": "m3-post-q3-middleware-hang",
+      "kind": "spot_the_bug",
+      "prompt": "Requests to valid endpoints hang forever until the client times out. Select the buggy middleware line.",
+      "prompt_id": "Request ke endpoint yang valid menggantung selamanya sampai klien timeout. Pilih baris middleware yang bermasalah.",
+      "language": "javascript",
+      "code": "function logger(req, res, next) {\n  console.log(`${req.method} ${req.url}`);\n  // forgot to forward control\n}",
+      "correct_lines": [
+        3
+      ],
+      "explanation": "Every middleware must either terminate the response (`res.end(...)`) OR call `next()` to pass control down the chain.",
+      "explanation_id": "Setiap middleware wajib mengakhiri respons (`res.end(...)`) ATAU memanggil `next()` untuk meneruskan alur ke tahap berikutnya."
+    },
+    {
+      "id": "m3-post-q4-rest-naming",
+      "kind": "scenario_choice",
+      "prompt": "Which endpoint set follows clean RESTful naming conventions?",
+      "prompt_id": "Kumpulan endpoint mana yang mengikuti konvensi penamaan RESTful yang bersih?",
+      "options": [
+        {
+          "id": "a",
+          "text": "`GET /books`, `POST /books`, `GET /books/:id`, `PATCH /books/:id`, `DELETE /books/:id`",
+          "text_id": "`GET /books`, `POST /books`, `GET /books/:id`, `PATCH /books/:id`, `DELETE /books/:id`"
+        },
+        {
+          "id": "b",
+          "text": "`GET /getAllBooks`, `POST /createNewBook`, `POST /deleteBookById`",
+          "text_id": "`GET /getAllBooks`, `POST /createNewBook`, `POST /deleteBookById`"
+        },
+        {
+          "id": "c",
+          "text": "`GET /book?action=delete&id=1`",
+          "text_id": "`GET /book?action=delete&id=1`"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "REST models resources as plural nouns in URLs and uses HTTP verbs for actions—never mutating state on GET.",
+      "explanation_id": "REST memodelkan resource sebagai kata benda jamak di URL dan memakai HTTP verb untuk aksinya—jangan pernah mengubah data lewat GET."
+    },
+    {
+      "id": "m3-post-q5-http-flow-order",
+      "kind": "parsons_order",
+      "prompt": "Order how a Node.js HTTP server processes an incoming JSON `POST /notes` request.",
+      "prompt_id": "Urutkan cara server HTTP Node.js memproses request JSON `POST /notes` yang masuk.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Parse URL pathname and query parameters via `new URL(req.url, 'http://localhost')`",
+          "text_id": "Parse pathname URL dan query parameter lewat `new URL(req.url, 'http://localhost')`"
+        },
+        {
+          "id": "s2",
+          "text": "Match HTTP method and route pattern (or return 404/405)",
+          "text_id": "Cocokkan HTTP method dan pola route (atau kembalikan 404/405)"
+        },
+        {
+          "id": "s3",
+          "text": "Accumulate body chunks from `req` stream and `JSON.parse` inside try/catch (400 on syntax error)",
+          "text_id": "Kumpulkan chunk body dari stream `req` lalu `JSON.parse` di dalam try/catch (400 jika gagal)"
+        },
+        {
+          "id": "s4",
+          "text": "Write JSON response with proper Content-Type and 201 Created status",
+          "text_id": "Tulis respons JSON dengan Content-Type tepat dan status 201 Created"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "explanation": "Routing before reading bodies avoids buffering payloads for non-existent paths; safe JSON parsing guards against malformed input.",
+      "explanation_id": "Melakukan routing sebelum membaca body mencegah buffering sia-sia untuk path yang tidak ada; try/catch JSON.parse melindungi dari payload rusak."
+    },
+    {
+      "id": "m3-post-q6-content-type",
+      "kind": "config_fix",
+      "prompt": "Fill in the standard MIME type for JSON HTTP request and response headers.",
+      "prompt_id": "Lengkapi MIME type standar untuk header HTTP request dan response berformat JSON.",
+      "template_with_blank": "res.setHeader('Content-Type', '____');",
+      "accepted_patterns": [
+        "^application/json(;\\s*charset=utf-8)?$"
+      ],
+      "explanation": "`application/json` tells clients (browsers, fetch, Postman) to parse the body as JSON.",
+      "explanation_id": "`application/json` memberi tahu klien (browser, fetch, Postman) agar mem-parsing body sebagai JSON."
+    },
+    {
+      "id": "m3-post-q7-400-vs-422",
+      "kind": "scenario_choice",
+      "prompt": "A client sends valid JSON `{ \"title\": \"\" }` to `POST /notes`, where `title` must be non-empty. Which status code best distinguishes invalid semantics from broken JSON syntax?",
+      "prompt_id": "Klien mengirim JSON valid `{ \"title\": \"\" }` ke `POST /notes`, padahal `title` wajib tidak kosong. Status code mana yang paling tepat membedakan validasi gagal dari sintaks JSON rusak?",
+      "options": [
+        {
+          "id": "a",
+          "text": "422 Unprocessable Entity (valid JSON syntax, failed domain validation) vs 400 for malformed JSON",
+          "text_id": "422 Unprocessable Entity (sintaks JSON valid, gagal aturan validasi) dibanding 400 untuk JSON rusak"
+        },
+        {
+          "id": "b",
+          "text": "500 Internal Server Error",
+          "text_id": "500 Internal Server Error"
+        },
+        {
+          "id": "c",
+          "text": "401 Unauthorized",
+          "text_id": "401 Unauthorized"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "400 signals syntactic bad request (e.g., broken JSON), while 422 clearly tells clients their JSON parsed fine but violated field constraints.",
+      "explanation_id": "400 menandakan sintaks request rusak (mis. JSON cacat), sedangkan 422 memberi tahu klien bahwa JSON terbaca tapi melanggar aturan field."
+    },
+    {
+      "id": "m3-post-q8-query-clamp",
+      "kind": "spot_the_bug",
+      "prompt": "If a client requests `GET /notes?limit=1000000` or `GET /notes?page=-3`, this pagination code breaks or dumps the entire dataset. Select the unguarded line.",
+      "prompt_id": "Jika klien meminta `GET /notes?limit=1000000` atau `GET /notes?page=-3`, kode pagination ini rusak atau mengirim seluruh data sekaligus. Pilih baris yang tidak dijaga.",
+      "language": "javascript",
+      "code": "const page = Number(url.searchParams.get('page') ?? 1);\nconst limit = Number(url.searchParams.get('limit') ?? 10);\nconst slice = notes.slice((page - 1) * limit, page * limit);",
+      "correct_lines": [
+        2
+      ],
+      "explanation": "Always clamp `page >= 1` and `1 <= limit <= MAX_LIMIT` (e.g., 100) and guard against `NaN` from non-numeric query strings.",
+      "explanation_id": "Selalu batasi `page >= 1` dan `1 <= limit <= MAX_LIMIT` (mis. 100) serta tangani `NaN` jika query string bukan angka."
+    }
+  ]
+}

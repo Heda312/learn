@@ -1,0 +1,145 @@
+{
+  "module_id": "web-backend-framework-validation",
+  "test_type": "pretest",
+  "questions": [
+    {
+      "id": "m4-pre-q1-layered-order",
+      "kind": "parsons_order",
+      "prompt": "Order the layers a `POST /tasks` request travels through in a clean layered backend architecture.",
+      "prompt_id": "Urutkan lapisan yang dilalui request `POST /tasks` dalam arsitektur backend berlapis yang bersih.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Router matches `POST /tasks` and runs schema validation middleware",
+          "text_id": "Router mencocokkan `POST /tasks` dan menjalankan middleware validasi skema"
+        },
+        {
+          "id": "s2",
+          "text": "Controller extracts validated DTO and calls TaskService",
+          "text_id": "Controller mengambil DTO tervalidasi dan memanggil TaskService"
+        },
+        {
+          "id": "s3",
+          "text": "Service enforces business rules (e.g., max open tasks) and calls Repository",
+          "text_id": "Service menerapkan aturan bisnis dan memanggil Repository"
+        },
+        {
+          "id": "s4",
+          "text": "Controller formats the service result into a 201 JSON HTTP response",
+          "text_id": "Controller memformat hasil service menjadi respons HTTP JSON 201"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "explanation": "Each layer has one job: routing/HTTP parsing stays out of Services, and business logic stays out of Controllers.",
+      "explanation_id": "Setiap lapisan punya satu tanggung jawab: HTTP/routing tidak masuk ke Service, dan logika bisnis tidak menumpuk di Controller."
+    },
+    {
+      "id": "m4-pre-q2-stack-leak",
+      "kind": "spot_the_bug",
+      "prompt": "This global error handler accidentally exposes internal file paths and database details to external clients in production. Select the leaky line.",
+      "prompt_id": "Global error handler ini secara tidak sengaja membocorkan path file internal dan detail error mentah ke klien di produksi. Pilih baris yang bocor.",
+      "language": "javascript",
+      "code": "export function errorHandler(err, req, res) {\n  const status = err.statusCode ?? 500;\n  res.writeHead(status, { 'Content-Type': 'application/json' });\n  res.end(JSON.stringify({ error: err.message, stack: err.stack }));\n}",
+      "correct_lines": [
+        4
+      ],
+      "explanation": "Never send `err.stack` (or raw 500 `err.message`) to clients. Log it server-side and return a safe generic message for 500 errors.",
+      "explanation_id": "Jangan pernah mengirim `err.stack` (atau pesan 500 mentah) ke klien. Catat di log server dan kirim pesan generik yang aman untuk error 500."
+    },
+    {
+      "id": "m4-pre-q3-zod-coerce",
+      "kind": "scenario_choice",
+      "prompt": "In `GET /tasks?limit=20&done=true`, what data type are `limit` and `done` when read from URL query strings?",
+      "prompt_id": "Pada `GET /tasks?limit=20&done=true`, apa tipe data asli dari `limit` dan `done` saat dibaca dari URL query string?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Both are strings (`'20'` and `'true'`), so Zod needs `z.coerce.number()` or explicit parsing",
+          "text_id": "Keduanya berupa string (`'20'` dan `'true'`), sehingga Zod memerlukan `z.coerce.number()` atau parsing eksplisit"
+        },
+        {
+          "id": "b",
+          "text": "HTTP automatically converts them to JavaScript numbers and booleans",
+          "text_id": "HTTP otomatis mengonversinya menjadi angka dan boolean JavaScript"
+        },
+        {
+          "id": "c",
+          "text": "They arrive as Buffers",
+          "text_id": "Keduanya datang dalam bentuk Buffer"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "URL query parameters are always strings! Schema validators coerce and validate them safely before passing them to Services.",
+      "explanation_id": "Query parameter di URL selalu bertipe string! Validator skema mengonversi dan memvalidasinya dengan aman sebelum masuk ke Service."
+    },
+    {
+      "id": "m4-pre-q4-mass-assignment",
+      "kind": "scenario_choice",
+      "prompt": "Why does Zod strip unknown properties by default (`.object({...})`) instead of passing all extra fields from `req.body` straight into the database?",
+      "prompt_id": "Mengapa Zod secara default membuang properti tak dikenal (`.object({...})`) alih-alih meneruskan semua field ekstra dari `req.body` langsung ke database?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Prevents Mass Assignment attacks where an attacker injects fields like `isAdmin: true` or `role: 'ADMIN'`",
+          "text_id": "Mencegah serangan Mass Assignment di mana penyerang menyisipkan field seperti `isAdmin: true` atau `role: 'ADMIN'`"
+        },
+        {
+          "id": "b",
+          "text": "JSON.stringify cannot serialize more than 5 keys",
+          "text_id": "JSON.stringify tidak bisa menyerialisasi lebih dari 5 key"
+        },
+        {
+          "id": "c",
+          "text": "It is only for reducing RAM by 2 bytes",
+          "text_id": "Hanya untuk menghemat RAM sebesar 2 byte"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Allowlisting expected fields stops attackers from overwriting sensitive columns through extra JSON properties.",
+      "explanation_id": "Allowlist field yang diharapkan mencegah penyerang menimpa kolom sensitif lewat properti JSON tambahan."
+    },
+    {
+      "id": "m4-pre-q5-status-code-field",
+      "kind": "config_fix",
+      "prompt": "Fill in the standard HTTP status code for a conflict error (e.g., duplicate unique task slug or invalid state transition).",
+      "prompt_id": "Lengkapi HTTP status code standar untuk error konflik (misalnya duplikasi data unik atau transisi status yang tidak sah).",
+      "template_with_blank": "throw new AppError('CONFLICT', 'Task already archived', ____);",
+      "accepted_patterns": [
+        "^409$"
+      ],
+      "explanation": "409 Conflict indicates the request conflicts with the current state of the target resource.",
+      "explanation_id": "409 Conflict menandakan request bertentangan dengan status resource saat ini."
+    },
+    {
+      "id": "m4-pre-q6-nestjs-di",
+      "kind": "scenario_choice",
+      "prompt": "In enterprise frameworks like NestJS (or clean OOP services in Fastify/Hono), what is the main benefit of Dependency Injection (passing `TaskRepository` into `TaskService`'s constructor)?",
+      "prompt_id": "Pada framework enterprise seperti NestJS (atau service OOP bersih di Fastify/Hono), apa manfaat utama Dependency Injection (mengoper `TaskRepository` ke constructor `TaskService`)?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Decouples business logic from concrete databases so you can swap Postgres for an in-memory mock in fast unit tests",
+          "text_id": "Memisahkan logika bisnis dari database konkret sehingga Anda bisa menukar Postgres dengan mock in-memory saat unit test"
+        },
+        {
+          "id": "b",
+          "text": "Eliminates the need for TypeScript interfaces",
+          "text_id": "Menghilangkan kebutuhan interface TypeScript"
+        },
+        {
+          "id": "c",
+          "text": "Automatically generates SQL tables without migrations",
+          "text_id": "Otomatis membuat tabel SQL tanpa migrasi"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Constructor injection (familiar from Python OOP!) makes services testable and modular without hardcoding global DB singletons.",
+      "explanation_id": "Constructor injection (akrab dari OOP Python!) membuat service mudah diuji dan modular tanpa mengunci singleton DB global."
+    }
+  ]
+}

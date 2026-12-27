@@ -1,0 +1,59 @@
+id: web-http-rest-routing
+title: HTTP Protocol, REST API & Core Routing
+domain: web
+difficulty: beginner
+estimated_hours: 7
+prerequisites:
+- web-typescript-backend
+pass_thresholds:
+  pretest_skip_score: 80
+  posttest_pass_score: 80
+units:
+- id: lesson-1-http-anatomy-and-restful-design
+  type: feynman
+  title: HTTP Anatomy, Status Codes & RESTful Endpoint Design
+  file: lessons/01-http-anatomy-and-restful-design.md
+  file_id: lessons/01-http-anatomy-and-restful-design.id.md
+  feynman_prompt: Explain in 2-3 sentences why a REST API should use plural nouns with HTTP verbs (POST /tasks) and proper
+    status codes (201, 404, 422) instead of returning 200 OK for every error.
+  feynman_prompt_id: Jelaskan dalam 2-3 kalimat mengapa REST API sebaiknya memakai kata benda jamak bersama HTTP verb (POST
+    /tasks) dan status code tepat (201, 404, 422) alih-alih mengembalikan 200 OK untuk semua error.
+- id: lesson-2-middleware-pipeline-and-request-lifecycle
+  type: feynman
+  title: Middleware Pipeline, Logging & Auth Guards
+  file: lessons/02-middleware-pipeline-and-request-lifecycle.md
+  file_id: lessons/02-middleware-pipeline-and-request-lifecycle.id.md
+  feynman_prompt: Explain in 2-3 sentences how middleware short-circuiting works during an unauthorized request, and what
+    happens to a client if a middleware forgets to call next() or end the response.
+  feynman_prompt_id: Jelaskan dalam 2-3 kalimat bagaimana mekanisme short-circuit middleware bekerja saat request tidak terautentikasi,
+    dan apa yang terjadi pada klien jika middleware lupa memanggil next() atau menutup respons.
+- id: lab-0-mini-router-and-middleware-engine
+  type: lab
+  level: under_the_hood
+  lab_runtime: web
+  title: 'Lab 0: Build an HTTP Router & Middleware Engine From Scratch'
+- id: lab-1-clean-inmemory-crud-api
+  type: lab
+  level: clean_build
+  lab_runtime: web
+  title: 'Case 1 (Clean Build): In-Memory RESTful CRUD API for Notes'
+- id: lab-2-messy-query-filtering-and-headers
+  type: lab
+  level: messy_reality
+  lab_runtime: web
+  title: 'Case 2 (Messy Reality): Query Pagination, Malformed JSON & 405 Allow Headers'
+- id: lab-3-fire-middleware-hang-and-double-send
+  type: lab
+  level: production_fire
+  lab_runtime: web
+  title: 'Case 3 (Production Fire): Hung Middleware, Double-Send Headers & Route Shadowing'
+- id: capstone-inmemory-crud-rest-service
+  type: capstone
+  lab_runtime: web
+  title: 'Mini Capstone: Full In-Memory CRUD REST API with Logger & Auth Middleware'
+  grill_me_focus:
+  - Why did you register /items/stats before /items/:id in your router?
+  - How do Path Params, Query Params, and Request Body serve different responsibilities in your CRUD API?
+  grill_me_focus_id:
+  - Mengapa Anda mendaftarkan /items/stats sebelum /items/:id di dalam router Anda?
+  - Bagaimana perbedaan peran Path Params, Query Params, dan Request Body dalam API CRUD Anda?

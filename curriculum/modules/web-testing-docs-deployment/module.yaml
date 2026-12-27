@@ -1,0 +1,60 @@
+id: web-testing-docs-deployment
+title: API Documentation, Automated Testing & Docker Deployment
+domain: web
+difficulty: advanced
+estimated_hours: 8
+prerequisites:
+- web-auth-security-production
+pass_thresholds:
+  pretest_skip_score: 80
+  posttest_pass_score: 80
+units:
+- id: lesson-1-openapi-swagger-and-automated-testing
+  type: feynman
+  title: OpenAPI / Swagger Documentation & Automated Testing (Unit vs Integration)
+  file: lessons/01-openapi-swagger-and-automated-testing.md
+  file_id: lessons/01-openapi-swagger-and-automated-testing.id.md
+  feynman_prompt: Explain in 2-3 sentences why unit tests alone cannot guarantee an API works in production, and how combining
+    fast unit tests with HTTP integration tests and an OpenAPI spec prevents contract regressions.
+  feynman_prompt_id: Jelaskan dalam 2-3 kalimat mengapa unit test saja tidak cukup menjamin API bekerja di produksi, dan bagaimana
+    memadukan unit test cepat, integration test HTTP, serta spesifikasi OpenAPI mencegah regresi kontrak.
+- id: lesson-2-docker-compose-and-production-deployment
+  type: feynman
+  title: Docker Multi-Stage Builds, Docker Compose & Graceful Shutdown
+  file: lessons/02-docker-compose-and-production-deployment.md
+  file_id: lessons/02-docker-compose-and-production-deployment.id.md
+  feynman_prompt: Explain in 2-3 sentences why a production Dockerfile copies package.json before copying application source
+    code, uses a non-root USER, and handles SIGTERM gracefully.
+  feynman_prompt_id: Jelaskan dalam 2-3 kalimat mengapa Dockerfile produksi menyalin package.json sebelum kode sumber aplikasi,
+    memakai non-root USER, dan menangani sinyal SIGTERM secara graceful.
+- id: lab-0-mini-test-runner-and-openapi-validator
+  type: lab
+  level: under_the_hood
+  lab_runtime: web
+  title: 'Lab 0: Build a Mini Vitest-Style Runner & OpenAPI 3.0 Spec Validator'
+- id: lab-1-clean-openapi-spec-and-unit-tests
+  type: lab
+  level: clean_build
+  lab_runtime: web
+  title: 'Case 1 (Clean Build): OpenAPI 3.0 Swagger Spec & Isolated Test Suite'
+- id: lab-2-messy-graceful-shutdown-and-healthchecks
+  type: lab
+  level: messy_reality
+  lab_runtime: web
+  title: 'Case 2 (Messy Reality): Liveness/Readiness Probes & SIGTERM Graceful Shutdown'
+- id: lab-3-fire-bloated-insecure-dockerfile
+  type: lab
+  level: production_fire
+  lab_runtime: web
+  title: 'Case 3 (Production Fire): Root Container, Hardcoded Secret & Broken Layer Cache'
+- id: capstone-production-ready-task-platform
+  type: capstone
+  lab_runtime: web
+  title: 'Mini Capstone: Production-Ready Task Manager (Swagger, Tests, Healthchecks & Docker)'
+  grill_me_focus:
+  - Why is /health/live kept separate from /health/ready when running behind Docker or Kubernetes?
+  - How does a multi-stage Dockerfile reduce both image size and attack surface compared to a single-stage image?
+  grill_me_focus_id:
+  - Mengapa /health/live dipisahkan dari /health/ready saat aplikasi berjalan di Docker atau Kubernetes?
+  - Bagaimana multi-stage Dockerfile mengurangi ukuran image sekaligus memperkecil permukaan serangan dibandingkan single-stage
+    image?

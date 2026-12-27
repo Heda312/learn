@@ -1,0 +1,170 @@
+{
+  "module_id": "web-typescript-backend",
+  "test_type": "posttest",
+  "questions": [
+    {
+      "id": "m2-post-q1-discriminated-union",
+      "kind": "spot_the_bug",
+      "prompt": "This handler tries to access `event.amount` on a union of `PaymentEvent | LogoutEvent` without narrowing `event.kind`. Select the unsafe line.",
+      "prompt_id": "Handler ini mencoba mengakses `event.amount` pada union `PaymentEvent | LogoutEvent` tanpa melakukan narrowing pada `event.kind`. Pilih baris yang tidak aman.",
+      "language": "typescript",
+      "code": "type AppEvent = { kind: 'payment'; amount: number } | { kind: 'logout'; userId: string };\nexport function describeEvent(event: AppEvent): string {\n  return `Amount: ${event.amount}`;\n}",
+      "correct_lines": [
+        3
+      ],
+      "explanation": "`amount` only exists on the `'payment'` branch. Check `if (event.kind === 'payment')` first so TypeScript narrows the union safely.",
+      "explanation_id": "`amount` hanya ada pada cabang `'payment'`. Periksa `if (event.kind === 'payment')` dulu agar TypeScript melakukan narrowing dengan aman."
+    },
+    {
+      "id": "m2-post-q2-partial-update",
+      "kind": "config_fix",
+      "prompt": "Fill in the Utility Type so `patch` can accept any subset of optional fields from `Task` during a PATCH update.",
+      "prompt_id": "Lengkapi Utility Type agar parameter `patch` bisa menerima sebagian field opsional dari `Task` saat update PATCH.",
+      "template_with_blank": "function updateTask(id: string, patch: ____<Task>): Task",
+      "accepted_patterns": [
+        "^Partial$"
+      ],
+      "explanation": "`Partial<Task>` marks every property on `Task` as optional (`?`), ideal for partial PATCH payloads.",
+      "explanation_id": "`Partial<Task>` menjadikan semua properti pada `Task` bersifat opsional (`?`), sangat pas untuk payload PATCH."
+    },
+    {
+      "id": "m2-post-q3-generics-constraint",
+      "kind": "config_fix",
+      "prompt": "Fill in the keyword used to constrain a generic type parameter `T` so it must have an `id: string` property.",
+      "prompt_id": "Lengkapi kata kunci untuk membatasi parameter generic `T` agar wajib memiliki properti `id: string`.",
+      "template_with_blank": "class Repository<T ____ { id: string }> {}",
+      "accepted_patterns": [
+        "^extends$"
+      ],
+      "explanation": "In TypeScript generics, `T extends { id: string }` ensures any type passed to `Repository` guarantees an `id` field.",
+      "explanation_id": "Pada generics TypeScript, `T extends { id: string }` menjamin setiap tipe yang masuk ke `Repository` pasti memiliki field `id`."
+    },
+    {
+      "id": "m2-post-q4-migration-order",
+      "kind": "parsons_order",
+      "prompt": "Order the steps to migrate a Node.js JS script cleanly to strict TypeScript.",
+      "prompt_id": "Urutkan langkah migrasi script Node.js JS ke TypeScript strict secara bersih.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Create tsconfig.json with strict: true and NodeNext/ESNext module settings",
+          "text_id": "Buat tsconfig.json dengan strict: true dan pengaturan modul NodeNext/ESNext"
+        },
+        {
+          "id": "s2",
+          "text": "Define domain interfaces/types and generic API response wrappers",
+          "text_id": "Definisikan interface/type domain dan wrapper respons API generik"
+        },
+        {
+          "id": "s3",
+          "text": "Replace implicit any on external inputs with unknown + runtime type guards",
+          "text_id": "Ganti implicit any pada input eksternal dengan unknown + runtime type guard"
+        },
+        {
+          "id": "s4",
+          "text": "Run typecheck (tsc --noEmit) and execute with tsx without errors",
+          "text_id": "Jalankan typecheck (tsc --noEmit) dan eksekusi dengan tsx tanpa error"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "explanation": "Configuring strict tsconfig first reveals all type holes immediately, allowing systematic typing and verification.",
+      "explanation_id": "Mengatur tsconfig strict sejak awal langsung menyingkap semua celah tipe sehingga migrasi bisa dilakukan sistematis."
+    },
+    {
+      "id": "m2-post-q5-record-type",
+      "kind": "scenario_choice",
+      "prompt": "You want a dictionary mapping HTTP status codes (`number`) to human-readable messages (`string`). Which type is clearest?",
+      "prompt_id": "Anda ingin membuat kamus (dictionary) yang memetakan HTTP status code (`number`) ke pesan teks (`string`). Tipe mana yang paling jelas?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Record<number, string>",
+          "text_id": "Record<number, string>"
+        },
+        {
+          "id": "b",
+          "text": "[number, string]",
+          "text_id": "[number, string]"
+        },
+        {
+          "id": "c",
+          "text": "Pick<number, string>",
+          "text_id": "Pick<number, string>"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "`Record<K, V>` defines an object map from keys of type K to values of type V (similar to Python's `dict[int, str]`).",
+      "explanation_id": "`Record<K, V>` mendefinisikan peta object dari key bertipe K ke value bertipe V (mirip `dict[int, str]` di Python)."
+    },
+    {
+      "id": "m2-post-q6-tuple-vs-array",
+      "kind": "scenario_choice",
+      "prompt": "When should you choose a Tuple `[string, number]` instead of an Array `(string | number)[]`?",
+      "prompt_id": "Kapan sebaiknya Anda memilih Tuple `[string, number]` daripada Array `(string | number)[]`?",
+      "options": [
+        {
+          "id": "a",
+          "text": "When the length is fixed and each index position has a specific meaning and type",
+          "text_id": "Ketika panjang elemennya tetap dan setiap posisi indeks memiliki arti serta tipe tertentu"
+        },
+        {
+          "id": "b",
+          "text": "Whenever you store more than 100 items",
+          "text_id": "Setiap kali Anda menyimpan lebih dari 100 item"
+        },
+        {
+          "id": "c",
+          "text": "Only when targeting Python interoperability",
+          "text_id": "Hanya saat berinteraksi dengan Python"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Tuples enforce exact position-based types (e.g., `[latitude, longitude]` or `[error, data]`), whereas union arrays allow any order and length.",
+      "explanation_id": "Tuple mengunci tipe berdasarkan posisi yang pasti (mis. `[lat, lng]` atau `[error, data]`), sedangkan union array membolehkan urutan dan panjang bebas."
+    },
+    {
+      "id": "m2-post-q7-unchecked-index",
+      "kind": "spot_the_bug",
+      "prompt": "Even with `strict: true`, indexing `users[0]` can return `undefined` if `users` is empty. Select the line that assumes `first` is always defined.",
+      "prompt_id": "Bahkan dengan `strict: true`, mengakses `users[0]` bisa menghasilkan `undefined` jika `users` kosong. Pilih baris yang mengasumsikan `first` selalu ada.",
+      "language": "typescript",
+      "code": "export function firstEmail(users: { email: string }[]): string {\n  const first = users[0];\n  return first.email.toLowerCase();\n}",
+      "correct_lines": [
+        3
+      ],
+      "explanation": "Guard with `if (!first) throw new Error('Empty')` (and enable `noUncheckedIndexedAccess: true` in tsconfig.json to catch this at compile time).",
+      "explanation_id": "Tambahkan guard `if (!first) ...` (dan aktifkan `noUncheckedIndexedAccess: true` di tsconfig.json agar compiler ikut menangkapnya)."
+    },
+    {
+      "id": "m2-post-q8-interface-vs-type",
+      "kind": "scenario_choice",
+      "prompt": "Which statement accurately compares `interface` and `type` in TypeScript?",
+      "prompt_id": "Pernyataan mana yang membandingkan `interface` dan `type` di TypeScript secara akurat?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Both describe object shapes, but only `type` can express unions, primitives, and tuples directly",
+          "text_id": "Keduanya bisa mendeskripsikan bentuk object, tetapi hanya `type` yang bisa langsung mendefinisikan union, primitif, dan tuple"
+        },
+        {
+          "id": "b",
+          "text": "`interface` is compiled into a runtime JavaScript class",
+          "text_id": "`interface` dikompilasi menjadi class JavaScript saat runtime"
+        },
+        {
+          "id": "c",
+          "text": "`type` cannot be used with Generics",
+          "text_id": "`type` tidak bisa dipakai bersama Generics"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Use `interface` for extensible object/class contracts and `type` for unions (`'todo' | 'done'`), intersections, tuples, and utility compositions.",
+      "explanation_id": "Gunakan `interface` untuk kontrak object/class yang bisa diperluas, dan `type` untuk union (`'todo' | 'done'`), intersection, tuple, dan komposisi utility."
+    }
+  ]
+}

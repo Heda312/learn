@@ -1,0 +1,59 @@
+id: web-backend-framework-validation
+title: Backend Frameworks, Zod Validation & Layered Architecture
+domain: web
+difficulty: intermediate
+estimated_hours: 8
+prerequisites:
+- web-http-rest-routing
+pass_thresholds:
+  pretest_skip_score: 80
+  posttest_pass_score: 80
+units:
+- id: lesson-1-frameworks-and-zod-validation
+  type: feynman
+  title: Express, Fastify, Hono, NestJS & Zod Schema Validation
+  file: lessons/01-frameworks-and-zod-validation.md
+  file_id: lessons/01-frameworks-and-zod-validation.id.md
+  feynman_prompt: Explain in 2-3 sentences why schema validation (like Zod) at the API boundary is still mandatory even in
+    a strict TypeScript project, and how stripping unknown fields protects your service.
+  feynman_prompt_id: Jelaskan dalam 2-3 kalimat mengapa validasi skema (seperti Zod) di batas API tetap wajib meski proyek
+    memakai TypeScript strict, dan bagaimana membuang field tak dikenal melindungi service Anda.
+- id: lesson-2-layered-architecture-and-global-errors
+  type: feynman
+  title: Layered Architecture (Routes, Controllers, Services) & Global Error Handling
+  file: lessons/02-layered-architecture-and-global-errors.md
+  file_id: lessons/02-layered-architecture-and-global-errors.id.md
+  feynman_prompt: Explain in 2-3 sentences why business logic belongs in Services rather than Controllers, and how a Global
+    Error Handler prevents leaking stack traces while keeping JSON error responses consistent.
+  feynman_prompt_id: Jelaskan dalam 2-3 kalimat mengapa logika bisnis harus diletakkan di Service daripada Controller, dan
+    bagaimana Global Error Handler mencegah kebocoran stack trace sekaligus menjaga format JSON error konsisten.
+- id: lab-0-mini-schema-validator
+  type: lab
+  level: under_the_hood
+  lab_runtime: web
+  title: 'Lab 0: Build a Chainable Zod-Style Schema Validator From Scratch'
+- id: lab-1-clean-layered-task-service
+  type: lab
+  level: clean_build
+  lab_runtime: web
+  title: 'Case 1 (Clean Build): Layered Routes, Controllers & Services Task Manager'
+- id: lab-2-messy-validation-and-error-envelope
+  type: lab
+  level: messy_reality
+  lab_runtime: web
+  title: 'Case 2 (Messy Reality): Query Coercion, Unknown Key Stripping & Global Error Envelope'
+- id: lab-3-fire-fat-controller-and-error-leak
+  type: lab
+  level: production_fire
+  lab_runtime: web
+  title: 'Case 3 (Production Fire): Fat Controller, Stack Trace Leak & Invalid State Transition'
+- id: capstone-layered-task-manager-api
+  type: capstone
+  lab_runtime: web
+  title: 'Mini Capstone: Layered Task Manager REST API with Schema Validation & Global Errors'
+  grill_me_focus:
+  - How would you unit-test your TaskService without starting an HTTP server?
+  - Why did you separate operational AppError (4xx) from unexpected programmer errors (500) in your global error handler?
+  grill_me_focus_id:
+  - Bagaimana cara Anda melakukan unit-test pada TaskService tanpa menyalakan HTTP server?
+  - Mengapa Anda membedakan AppError operasional (4xx) dari error tak terduga (500) di dalam global error handler?

@@ -1,0 +1,170 @@
+{
+  "module_id": "web-modern-js-nodejs",
+  "test_type": "posttest",
+  "questions": [
+    {
+      "id": "m1-post-q1-reduce-init",
+      "kind": "spot_the_bug",
+      "prompt": "This function crashes with a TypeError when `items` is an empty array `[]`. Select the buggy line.",
+      "prompt_id": "Fungsi ini crash dengan TypeError ketika `items` berupa array kosong `[]`. Pilih baris yang bermasalah.",
+      "language": "javascript",
+      "code": "export function sumPrices(items) {\n  return items\n    .map((item) => item.price)\n    .reduce((acc, price) => acc + price);\n}",
+      "correct_lines": [
+        4
+      ],
+      "explanation": "Calling reduce() on an empty array without an initial value throws TypeError. Pass `0` as the second argument: `.reduce((acc, price) => acc + price, 0)`.",
+      "explanation_id": "Memanggil reduce() pada array kosong tanpa nilai awal melempar TypeError. Berikan `0` sebagai argumen kedua: `.reduce((acc, price) => acc + price, 0)`."
+    },
+    {
+      "id": "m1-post-q2-destructuring-default",
+      "kind": "config_fix",
+      "prompt": "Complete the destructuring expression so `port` defaults to 3000 when `config.port` is undefined.",
+      "prompt_id": "Lengkapi ekspresi destructuring agar `port` memiliki nilai default 3000 saat `config.port` bernilai undefined.",
+      "template_with_blank": "const { host, port ____ 3000 } = config;",
+      "accepted_patterns": [
+        "^=$"
+      ],
+      "explanation": "Object destructuring uses `=` for default values (whereas `:` renames the variable).",
+      "explanation_id": "Object destructuring memakai tanda `=` untuk nilai default (sedangkan `:` dipakai untuk mengganti nama variabel)."
+    },
+    {
+      "id": "m1-post-q3-async-lifecycle",
+      "kind": "parsons_order",
+      "prompt": "Order the safe steps for a Node.js CLI script that reads config, fetches remote JSON, filters records, and writes output.",
+      "prompt_id": "Urutkan langkah aman untuk script CLI Node.js yang membaca konfigurasi, mengambil JSON dari API, memfilter data, dan menyimpan output.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Load and validate required .env variables before starting network calls",
+          "text_id": "Muat dan validasi variabel .env wajib sebelum memulai panggilan jaringan"
+        },
+        {
+          "id": "s2",
+          "text": "Call fetch(url, { signal }) and verify res.ok before res.json()",
+          "text_id": "Panggil fetch(url, { signal }) dan cek res.ok sebelum res.json()"
+        },
+        {
+          "id": "s3",
+          "text": "Transform and filter records into a new array without mutating raw input",
+          "text_id": "Transformasi dan filter data menjadi array baru tanpa mengubah input mentah"
+        },
+        {
+          "id": "s4",
+          "text": "Write formatted JSON via fs.writeFile from node:fs/promises",
+          "text_id": "Tulis JSON terformat menggunakan fs.writeFile dari node:fs/promises"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "explanation": "Fail-fast config validation prevents wasted network calls, res.ok guards against HTTP error payloads, immutable transforms keep data clean, and async fs writes avoid blocking.",
+      "explanation_id": "Validasi konfigurasi di awal mencegah panggilan jaringan sia-sia, res.ok menjaga dari payload error HTTP, transformasi immutable menjaga data bersih, dan fs async tidak memblokir thread."
+    },
+    {
+      "id": "m1-post-q4-allsettled-vs-all",
+      "kind": "scenario_choice",
+      "prompt": "Your CLI fetches data from 5 public API endpoints. Even if 1 endpoint times out, you still want to save the results from the 4 healthy endpoints and log the 1 failure. Which combinator fits best?",
+      "prompt_id": "CLI Anda mengambil data dari 5 endpoint API publik. Meski 1 endpoint timeout, Anda tetap ingin menyimpan hasil dari 4 endpoint yang sehat dan mencatat 1 kegagalan. Kombinator mana yang paling tepat?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Promise.allSettled() so every promise resolves to { status: 'fulfilled' | 'rejected' }",
+          "text_id": "Promise.allSettled() agar setiap promise menghasilkan { status: 'fulfilled' | 'rejected' }"
+        },
+        {
+          "id": "b",
+          "text": "Promise.all() because it automatically retries failed requests",
+          "text_id": "Promise.all() karena otomatis mengulang request yang gagal"
+        },
+        {
+          "id": "c",
+          "text": "Promise.race() because it collects all fulfilled values in order",
+          "text_id": "Promise.race() karena mengumpulkan semua hasil sukses secara berurutan"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Promise.all fails fast on the first rejection, discarding the other 4 results. Promise.allSettled waits for all and reports each outcome individually.",
+      "explanation_id": "Promise.all langsung gagal pada rejection pertama sehingga 4 hasil lainnya terbuang. Promise.allSettled menunggu semuanya dan melaporkan status masing-masing."
+    },
+    {
+      "id": "m1-post-q5-fs-promises",
+      "kind": "config_fix",
+      "prompt": "Fill in the Node.js built-in module specifier to import Promise-based file system methods (readFile, writeFile).",
+      "prompt_id": "Lengkapi nama modul bawaan Node.js untuk mengimpor fungsi file system berbasis Promise (readFile, writeFile).",
+      "template_with_blank": "import { readFile, writeFile } from '____';",
+      "accepted_patterns": [
+        "^(node:)?fs/promises$"
+      ],
+      "explanation": "`node:fs/promises` provides async/await-friendly file operations without manual callback wrapping.",
+      "explanation_id": "`node:fs/promises` menyediakan operasi file berbasis async/await tanpa perlu membungkus callback secara manual."
+    },
+    {
+      "id": "m1-post-q6-sync-blocking",
+      "kind": "scenario_choice",
+      "prompt": "Why does calling `fs.readFileSync('big.json')` inside an HTTP handler hurt throughput far more in Node.js than in a multi-threaded server?",
+      "prompt_id": "Mengapa memanggil `fs.readFileSync('big.json')` di dalam handler HTTP menurunkan throughput jauh lebih parah di Node.js dibandingkan server multi-threaded?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Node.js runs JavaScript on a single main thread; sync I/O freezes the Event Loop for all concurrent requests",
+          "text_id": "Node.js menjalankan JavaScript di satu main thread; I/O sinkron membekukan Event Loop bagi semua request lain"
+        },
+        {
+          "id": "b",
+          "text": "fs.readFileSync deletes the file after reading it",
+          "text_id": "fs.readFileSync menghapus file setelah membacanya"
+        },
+        {
+          "id": "c",
+          "text": "Node.js cannot read JSON files larger than 64 KB synchronously",
+          "text_id": "Node.js tidak bisa membaca file JSON lebih besar dari 64 KB secara sinkron"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Because JS execution is single-threaded, blocking the call stack prevents the Event Loop from serving any other socket or timer until the disk read finishes.",
+      "explanation_id": "Karena eksekusi JS bersifat single-threaded, memblokir call stack membuat Event Loop tidak bisa melayani socket atau timer lain sampai baca disk selesai."
+    },
+    {
+      "id": "m1-post-q7-env-secrets",
+      "kind": "spot_the_bug",
+      "prompt": "This startup check attempts to fall back to a default limit of 0 when `process.env.MAX_ITEMS` is '0', but accidentally overrides '0' with 50. Select the buggy line.",
+      "prompt_id": "Kode startup ini mencoba memberi fallback default 50, tetapi secara tidak sengaja menimpa nilai valid 0 menjadi 50. Pilih baris yang bermasalah.",
+      "language": "javascript",
+      "code": "export function parseLimit(raw) {\n  const parsed = raw === undefined ? undefined : Number(raw);\n  const limit = parsed || 50;\n  return limit;\n}",
+      "correct_lines": [
+        3
+      ],
+      "explanation": "The `||` operator treats 0 as falsy and replaces it with 50. Use the nullish coalescing operator `??` (`parsed ?? 50`) so only null/undefined trigger the fallback.",
+      "explanation_id": "Operator `||` menganggap 0 sebagai falsy dan menggantinya dengan 50. Gunakan nullish coalescing `??` (`parsed ?? 50`) agar hanya null/undefined yang memakai nilai default."
+    },
+    {
+      "id": "m1-post-q8-find-vs-filter",
+      "kind": "scenario_choice",
+      "prompt": "You need to look up a single user by unique `id` in an array of 50,000 users. Why is `users.find(...)` better than `users.filter(...)[0]`?",
+      "prompt_id": "Anda perlu mencari satu user berdasarkan `id` unik di dalam array berisi 50.000 user. Mengapa `users.find(...)` lebih baik daripada `users.filter(...)[0]`?",
+      "options": [
+        {
+          "id": "a",
+          "text": "find() stops immediately on the first match and does not allocate a new array",
+          "text_id": "find() langsung berhenti pada kecocokan pertama dan tidak mengalokasikan array baru"
+        },
+        {
+          "id": "b",
+          "text": "filter() mutates the original array in place",
+          "text_id": "filter() mengubah array asli secara langsung"
+        },
+        {
+          "id": "c",
+          "text": "find() uses binary search automatically on unsorted arrays",
+          "text_id": "find() otomatis memakai binary search pada array yang belum terurut"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "find() short-circuits as soon as the predicate returns true, whereas filter() always scans all 50,000 elements and allocates a result array.",
+      "explanation_id": "find() langsung berhenti begitu kondisi terpenuhi, sedangkan filter() selalu memindai seluruh 50.000 elemen dan membuat array baru."
+    }
+  ]
+}

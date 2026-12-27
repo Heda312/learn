@@ -1,0 +1,139 @@
+{
+  "module_id": "web-typescript-backend",
+  "test_type": "pretest",
+  "questions": [
+    {
+      "id": "m2-pre-q1-any-bug",
+      "kind": "spot_the_bug",
+      "prompt": "This function turns off TypeScript protection on an external webhook payload, allowing a runtime crash if `email` is missing. Select the buggy line.",
+      "prompt_id": "Fungsi ini mematikan perlindungan TypeScript pada payload webhook eksternal sehingga bisa crash saat runtime jika `email` hilang. Pilih baris yang bermasalah.",
+      "language": "typescript",
+      "code": "export function normalizeEmail(payload: any): string {\n  return payload.email.trim().toLowerCase();\n}",
+      "correct_lines": [
+        1
+      ],
+      "explanation": "Typing external input as `any` disables all compile-time checks. Type it as `unknown` and narrow with `typeof` checks before calling `.trim()`.",
+      "explanation_id": "Memberi tipe `any` pada input eksternal mematikan semua pemeriksaan compiler. Gunakan `unknown` lalu lakukan narrowing dengan `typeof` sebelum memanggil `.trim()`."
+    },
+    {
+      "id": "m2-pre-q2-narrowing-order",
+      "kind": "parsons_order",
+      "prompt": "Order the safe steps to parse an untrusted `unknown` API response into a typed `User` object.",
+      "prompt_id": "Urutkan langkah aman untuk mem-parsing respons API bertipe `unknown` menjadi object `User` yang valid.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Verify input is a non-null object (`typeof x === 'object' && x !== null`)",
+          "text_id": "Pastikan input adalah object non-null (`typeof x === 'object' && x !== null`)"
+        },
+        {
+          "id": "s2",
+          "text": "Check required properties exist and have expected primitive types",
+          "text_id": "Periksa properti wajib ada dan memiliki tipe primitif yang sesuai"
+        },
+        {
+          "id": "s3",
+          "text": "Return the narrowed typed User object or a structured error",
+          "text_id": "Kembalikan object User yang sudah ter-narrow atau error terstruktur"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3"
+      ],
+      "explanation": "In JavaScript `typeof null === 'object'`, so checking non-null object first prevents TypeError before reading fields.",
+      "explanation_id": "Di JavaScript `typeof null === 'object'`, sehingga mengecek object non-null terlebih dahulu mencegah TypeError saat mengakses properti."
+    },
+    {
+      "id": "m2-pre-q3-tsconfig-strict",
+      "kind": "config_fix",
+      "prompt": "Fill in the boolean value in tsconfig.json to enable strict type checking (including strictNullChecks and noImplicitAny).",
+      "prompt_id": "Lengkapi nilai boolean di tsconfig.json untuk mengaktifkan strict type checking (termasuk strictNullChecks dan noImplicitAny).",
+      "template_with_blank": "{\n  \"compilerOptions\": {\n    \"strict\": ____\n  }\n}",
+      "accepted_patterns": [
+        "^true$"
+      ],
+      "explanation": "`\"strict\": true` enables TypeScript's core safety flags, catching null/undefined bugs and implicit `any` at compile time.",
+      "explanation_id": "`\"strict\": true` mengaktifkan seluruh flag keamanan inti TypeScript agar bug null/undefined dan implicit `any` tertangkap sebelum kode dijalankan."
+    },
+    {
+      "id": "m2-pre-q4-omit-utility",
+      "kind": "scenario_choice",
+      "prompt": "You have `interface User { id: string; email: string; passwordHash: string }`. Which Utility Type cleanly creates a public DTO without `passwordHash`?",
+      "prompt_id": "Anda punya `interface User { id: string; email: string; passwordHash: string }`. Utility Type mana yang paling bersih untuk membuat DTO publik tanpa `passwordHash`?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Omit<User, 'passwordHash'>",
+          "text_id": "Omit<User, 'passwordHash'>"
+        },
+        {
+          "id": "b",
+          "text": "Partial<User>",
+          "text_id": "Partial<User>"
+        },
+        {
+          "id": "c",
+          "text": "Record<User, 'passwordHash'>",
+          "text_id": "Record<User, 'passwordHash'>"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Omit<T, K> constructs a type with all properties of T except K, keeping the DTO synchronized if new safe fields are added to User.",
+      "explanation_id": "Omit<T, K> membentuk tipe baru dengan semua properti T kecuali K, sehingga DTO tetap sinkron saat field baru ditambahkan ke User."
+    },
+    {
+      "id": "m2-pre-q5-union-vs-intersection",
+      "kind": "scenario_choice",
+      "prompt": "What is the difference between `type A = Admin | Member` and `type B = Timestamped & Entity`?",
+      "prompt_id": "Apa perbedaan antara `type A = Admin | Member` dan `type B = Timestamped & Entity`?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Union (|) means EITHER Admin OR Member; Intersection (&) combines ALL properties of both Timestamped AND Entity",
+          "text_id": "Union (|) berarti SALAH SATU (Admin ATAU Member); Intersection (&) menggabungkan SEMUA properti dari Timestamped DAN Entity"
+        },
+        {
+          "id": "b",
+          "text": "Union merges objects; Intersection picks only common keys",
+          "text_id": "Union menggabungkan object; Intersection hanya memilih key yang sama"
+        },
+        {
+          "id": "c",
+          "text": "They behave identically in TypeScript",
+          "text_id": "Keduanya berperilaku sama persis di TypeScript"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "`|` expresses alternatives (OR), while `&` composes multiple shapes together (AND).",
+      "explanation_id": "`|` menyatakan pilihan alternatif (ATAU), sedangkan `&` menggabungkan beberapa bentuk tipe sekaligus (DAN)."
+    },
+    {
+      "id": "m2-pre-q6-runtime-erasure",
+      "kind": "scenario_choice",
+      "prompt": "If you write `const user = await res.json() as User;`, what does TypeScript do at runtime when the API returns `{ error: 'Not found' }`?",
+      "prompt_id": "Jika Anda menulis `const user = await res.json() as User;`, apa yang dilakukan TypeScript saat runtime ketika API mengembalikan `{ error: 'Not found' }`?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Nothing—types are erased after compilation, so `as User` silently lets invalid data through at runtime",
+          "text_id": "Tidak ada—tipe dihapus setelah kompilasi, jadi `as User` diam-diam meloloskan data tidak valid saat runtime"
+        },
+        {
+          "id": "b",
+          "text": "TypeScript automatically throws a SchemaValidationError",
+          "text_id": "TypeScript otomatis melempar SchemaValidationError"
+        },
+        {
+          "id": "c",
+          "text": "Node.js converts the object to match User with empty strings",
+          "text_id": "Node.js otomatis mengonversi object agar cocok dengan User"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Type assertions (`as User`) only silence the compiler; they perform zero runtime validation. Always validate external data at boundaries.",
+      "explanation_id": "Type assertion (`as User`) hanya membungkam compiler tanpa melakukan validasi saat runtime. Selalu validasi data eksternal di batas API."
+    }
+  ]
+}

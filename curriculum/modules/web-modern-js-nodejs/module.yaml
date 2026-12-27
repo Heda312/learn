@@ -1,0 +1,59 @@
+id: web-modern-js-nodejs
+title: Modern JavaScript & Node.js Runtime
+domain: web
+difficulty: beginner
+estimated_hours: 8
+prerequisites: []
+pass_thresholds:
+  pretest_skip_score: 80
+  posttest_pass_score: 80
+units:
+- id: lesson-1-es6-syntax-and-data-pipelines
+  type: feynman
+  title: ES6+ Syntax & Immutable Data Pipelines
+  file: lessons/01-es6-syntax-and-data-pipelines.md
+  file_id: lessons/01-es6-syntax-and-data-pipelines.id.md
+  feynman_prompt: Explain in 2-3 sentences why mutating a shared array or object in place with push/sort causes subtle bugs
+    in backend handlers, and how const, spread, and map/filter/reduce prevent it.
+  feynman_prompt_id: Jelaskan dalam 2-3 kalimat mengapa memodifikasi array atau object bersama secara langsung dengan push/sort
+    menyebabkan bug tersembunyi di handler backend, dan bagaimana const, spread, serta map/filter/reduce mencegahnya.
+- id: lesson-2-async-event-loop-and-node-ecosystem
+  type: feynman
+  title: Asynchronous JavaScript, Event Loop & Node.js Ecosystem
+  file: lessons/02-async-event-loop-and-node-ecosystem.md
+  file_id: lessons/02-async-event-loop-and-node-ecosystem.id.md
+  feynman_prompt: Explain in 2-3 sentences why calling fs.readFileSync or a heavy CPU loop inside a Node.js server stalls
+    every other user, and how the Event Loop keeps async/await I/O non-blocking.
+  feynman_prompt_id: Jelaskan dalam 2-3 kalimat mengapa memanggil fs.readFileSync atau loop CPU berat di dalam server Node.js
+    membuat semua pengguna lain ikut macet, dan bagaimana Event Loop menjaga I/O async/await tetap non-blocking.
+- id: lab-0-manual-promise-and-array-ops
+  type: lab
+  level: under_the_hood
+  lab_runtime: web
+  title: 'Lab 0: Build map, filter, reduce & Retry Promise From Scratch'
+- id: lab-1-clean-es6-data-transformer
+  type: lab
+  level: clean_build
+  lab_runtime: web
+  title: 'Case 1 (Clean Build): Immutable ES6+ Order & Inventory Data Pipeline'
+- id: lab-2-messy-async-env-files
+  type: lab
+  level: messy_reality
+  lab_runtime: web
+  title: 'Case 2 (Messy Reality): .env Parsing, Partial API Failures & Safe JSON Export'
+- id: lab-3-fire-event-loop-and-unhandled-promises
+  type: lab
+  level: production_fire
+  lab_runtime: web
+  title: 'Case 3 (Production Fire): Unhandled Rejection, forEach(async) Race & Shared Mutation'
+- id: capstone-public-api-cli-exporter
+  type: capstone
+  lab_runtime: web
+  title: 'Mini Capstone: Public API Fetch, Filter & Local JSON CLI Exporter'
+  grill_me_focus:
+  - Why did you use Promise.allSettled or bounded concurrency instead of array.forEach(async ...)?
+  - How does your CLI ensure a partial failure or invalid .env value fails cleanly without corrupting the output JSON file?
+  grill_me_focus_id:
+  - Mengapa Anda memilih Promise.allSettled atau konkurensi terbatas daripada array.forEach(async ...)?
+  - Bagaimana CLI Anda memastikan kegagalan parsial atau nilai .env yang tidak valid gagal secara bersih tanpa merusak file
+    JSON output?

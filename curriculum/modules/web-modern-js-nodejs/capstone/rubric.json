@@ -1,0 +1,21 @@
+{
+  "module_id": "web-modern-js-nodejs",
+  "pass_criteria": [
+    "Fetches remote JSON using fetch with AbortSignal.timeout and checks res.ok",
+    "Filters by optional userId and case-insensitive keyword without mutating raw data",
+    "Writes formatted JSON report asynchronously via node:fs/promises"
+  ],
+  "pass_criteria_id": [
+    "Mengambil JSON remote memakai fetch dengan AbortSignal.timeout dan memeriksa res.ok",
+    "Memfilter berdasarkan userId opsional dan keyword case-insensitive tanpa memutasi data mentah",
+    "Menyimpan laporan JSON terformat secara async melalui node:fs/promises"
+  ],
+  "grill_me_questions": [
+    "Why does fetch() not reject on HTTP 404 or 500, and what happens to your CLI if you forget to check res.ok?",
+    "How would you adapt this CLI to fetch 50 paginated endpoints without overwhelming the remote API or running out of memory?"
+  ],
+  "grill_me_questions_id": [
+    "Mengapa fetch() tidak me-reject pada status HTTP 404 atau 500, dan apa dampaknya pada CLI Anda jika lupa mengecek res.ok?",
+    "Bagaimana Anda memodifikasi CLI ini jika harus mengambil 50 halaman endpoint tanpa membebani API target atau kehabisan memori?"
+  ]
+}

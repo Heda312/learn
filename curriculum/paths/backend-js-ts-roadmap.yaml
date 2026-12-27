@@ -1,0 +1,25 @@
+id: backend-js-ts-roadmap
+title: 'Backend Engineering Roadmap: JavaScript, TypeScript, Frameworks & Databases'
+description: Zero-to-production backend engineering curriculum progressing from Modern JavaScript & Node.js internals through
+  strict TypeScript, REST APIs, layered frameworks with Zod validation, relational SQL & ORMs, production security (JWT, RBAC,
+  anti-IDOR), to OpenAPI documentation, automated testing, and Docker deployment.
+description_id: 'Kurikulum backend engineering dari dasar hingga siap produksi: mulai dari Modern JavaScript & Node.js, TypeScript
+  strict, REST API & Middleware, framework berlapis dengan validasi Zod, database relasional SQL & ORM, keamanan produksi
+  (JWT, RBAC, anti-IDOR), hingga dokumentasi OpenAPI, automated testing, dan deployment Docker.'
+milestones:
+- id: m1-js-ts-http-foundations
+  title: 'Milestone 1: Modern JavaScript, TypeScript & HTTP Fundamentals'
+  modules:
+  - web-modern-js-nodejs
+  - web-typescript-backend
+  - web-http-rest-routing
+- id: m2-frameworks-sql-orm
+  title: 'Milestone 2: Backend Frameworks, Validation & Relational Databases'
+  modules:
+  - web-backend-framework-validation
+  - web-sql-relational-orm
+- id: m3-security-testing-deployment
+  title: 'Milestone 3: Production Security, Automated Testing & Docker Deployment'
+  modules:
+  - web-auth-security-production
+  - web-testing-docs-deployment

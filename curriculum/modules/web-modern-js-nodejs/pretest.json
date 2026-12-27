@@ -1,0 +1,126 @@
+{
+  "module_id": "web-modern-js-nodejs",
+  "test_type": "pretest",
+  "questions": [
+    {
+      "id": "m1-pre-q1-const-mutation",
+      "kind": "spot_the_bug",
+      "prompt": "This helper tries to return a discounted copy of a product without mutating the original inventory item. Select the buggy line.",
+      "prompt_id": "Helper ini bertujuan mengembalikan salinan produk berdiskon tanpa mengubah item inventaris asli. Pilih baris yang mengandung bug.",
+      "language": "javascript",
+      "code": "export function applyDiscount(product, percent) {\n  const discounted = product;\n  discounted.price = Math.round(product.price * (1 - percent / 100));\n  return discounted;\n}",
+      "correct_lines": [
+        2
+      ],
+      "explanation": "Assigning `const discounted = product` copies the object reference, not the object itself. Use `{ ...product, price: ... }` to create a shallow copy.",
+      "explanation_id": "Menulis `const discounted = product` hanya menyalin referensi object, bukan isinya. Gunakan `{ ...product, price: ... }` untuk membuat salinan baru."
+    },
+    {
+      "id": "m1-pre-q2-pipeline-order",
+      "kind": "parsons_order",
+      "prompt": "Order the data pipeline steps to compute total revenue from paid orders only.",
+      "prompt_id": "Urutkan langkah pipeline data untuk menghitung total pendapatan hanya dari order yang berstatus paid.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Filter orders where status === 'paid'",
+          "text_id": "Filter order yang memiliki status === 'paid'"
+        },
+        {
+          "id": "s2",
+          "text": "Map each paid order to its numeric subtotal",
+          "text_id": "Map setiap paid order menjadi angka subtotal-nya"
+        },
+        {
+          "id": "s3",
+          "text": "Reduce the subtotals into a single sum starting from 0",
+          "text_id": "Reduce semua subtotal menjadi satu total mulai dari 0"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3"
+      ],
+      "explanation": "Filtering first avoids mapping unpaid orders, and reducing with initial value 0 safely handles empty arrays.",
+      "explanation_id": "Melakukan filter terlebih dahulu menghindari pemrosesan order yang belum dibayar, dan reduce dengan nilai awal 0 aman untuk array kosong."
+    },
+    {
+      "id": "m1-pre-q3-esm-package",
+      "kind": "config_fix",
+      "prompt": "Fill in the package.json field value that enables native ES Modules (import/export) in .js files in Node.js.",
+      "prompt_id": "Lengkapi nilai field pada package.json untuk mengaktifkan ES Modules (import/export) secara native pada file .js di Node.js.",
+      "template_with_blank": "{\n  \"name\": \"cli-exporter\",\n  \"type\": \"____\"\n}",
+      "accepted_patterns": [
+        "^module$"
+      ],
+      "explanation": "Setting \"type\": \"module\" tells Node.js to treat .js files as ES Modules instead of legacy CommonJS.",
+      "explanation_id": "Mengatur \"type\": \"module\" memberi tahu Node.js agar memperlakukan file .js sebagai ES Modules, bukan CommonJS lama."
+    },
+    {
+      "id": "m1-pre-q4-foreach-async",
+      "kind": "scenario_choice",
+      "prompt": "You loop over 5 user IDs with `ids.forEach(async (id) => await saveUser(id))` and immediately log 'Done'. Why does 'Done' print before any user is saved?",
+      "prompt_id": "Anda melakukan loop pada 5 user ID dengan `ids.forEach(async (id) => await saveUser(id))` lalu langsung mencetak 'Done'. Mengapa 'Done' tercetak sebelum ada user yang tersimpan?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Array.prototype.forEach ignores returned Promises and does not await async callbacks",
+          "text_id": "Array.prototype.forEach mengabaikan Promise yang dikembalikan dan tidak menunggu callback async"
+        },
+        {
+          "id": "b",
+          "text": "Arrow functions cannot be marked async in Node.js",
+          "text_id": "Arrow function tidak bisa diberi kata kunci async di Node.js"
+        },
+        {
+          "id": "c",
+          "text": "console.log always runs before any microtask queue item",
+          "text_id": "console.log selalu berjalan sebelum seluruh item di microtask queue"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "forEach fires all async callbacks synchronously without awaiting them. Use `for (const id of ids)` for sequential awaits or `await Promise.all(...)` for concurrent execution.",
+      "explanation_id": "forEach memanggil semua callback async sekaligus tanpa menunggu Promise-nya. Gunakan `for (const id of ids)` untuk berurutan atau `await Promise.all(...)` untuk paralel."
+    },
+    {
+      "id": "m1-pre-q5-fetch-ok",
+      "kind": "spot_the_bug",
+      "prompt": "This fetch wrapper assumes a 404 or 500 HTTP response will automatically jump to the catch block. Select the missing-check line where the bug occurs.",
+      "prompt_id": "Wrapper fetch ini mengira respons HTTP 404 atau 500 akan otomatis masuk ke blok catch. Pilih baris di mana pemeriksaan status HTTP terlewat.",
+      "language": "javascript",
+      "code": "async function fetchJson(url) {\n  try {\n    const res = await fetch(url);\n    return await res.json();\n  } catch (err) {\n    throw new Error(`Network failed: ${err.message}`);\n  }\n}",
+      "correct_lines": [
+        4
+      ],
+      "explanation": "fetch() only rejects on network failures, NOT on HTTP 4xx/5xx status codes. Always check `if (!res.ok)` before parsing `res.json()`.",
+      "explanation_id": "fetch() hanya me-reject saat jaringan putus, BUKAN saat status HTTP 4xx/5xx. Selalu cek `if (!res.ok)` sebelum memanggil `res.json()`."
+    },
+    {
+      "id": "m1-pre-q6-event-loop",
+      "kind": "scenario_choice",
+      "prompt": "What prints first when you run: `setTimeout(() => console.log('A'), 0); Promise.resolve().then(() => console.log('B')); console.log('C');`?",
+      "prompt_id": "Apa urutan output saat menjalankan: `setTimeout(() => console.log('A'), 0); Promise.resolve().then(() => console.log('B')); console.log('C');`?",
+      "options": [
+        {
+          "id": "a",
+          "text": "C, then B, then A (sync -> microtask -> macrotask)",
+          "text_id": "C, lalu B, lalu A (sinkron -> microtask -> macrotask)"
+        },
+        {
+          "id": "b",
+          "text": "A, then B, then C",
+          "text_id": "A, lalu B, lalu C"
+        },
+        {
+          "id": "c",
+          "text": "C, then A, then B",
+          "text_id": "C, lalu A, lalu B"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Synchronous code runs first ('C'), then the Microtask Queue drains Promises ('B') before the Event Loop executes Timer macrotasks ('A').",
+      "explanation_id": "Kode sinkron berjalan dulu ('C'), lalu Microtask Queue menguras Promise ('B') sebelum Event Loop menjalankan macrotask Timer ('A')."
+    }
+  ]
+}

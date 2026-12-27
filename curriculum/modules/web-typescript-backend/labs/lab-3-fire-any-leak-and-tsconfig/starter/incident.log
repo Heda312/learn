@@ -1,0 +1,2 @@
+2026-12-27T03:05:11Z [ERROR] TypeError: Cannot read properties of undefined (reading 'toUpperCase') at formatInvoice (service.mjs:6)
+2026-12-27T03:05:12Z [AUDIT] tsconfig.json has strict: false — 14 implicit any bugs slipped into main!

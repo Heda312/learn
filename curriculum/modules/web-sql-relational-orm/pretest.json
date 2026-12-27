@@ -1,0 +1,145 @@
+{
+  "module_id": "web-sql-relational-orm",
+  "test_type": "pretest",
+  "questions": [
+    {
+      "id": "m5-pre-q1-sql-injection",
+      "kind": "spot_the_bug",
+      "prompt": "This query helper allows an attacker to dump the entire users table by sending `email = \"' OR '1'='1\"`. Select the vulnerable line.",
+      "prompt_id": "Helper query ini memungkinkan penyerang menguras seluruh tabel users dengan mengirim `email = \"' OR '1'='1\"`. Pilih baris yang rentan.",
+      "language": "javascript",
+      "code": "export function findUserByEmail(db, email) {\n  const sql = `SELECT id, email FROM users WHERE email = '${email}'`;\n  return db.query(sql);\n}",
+      "correct_lines": [
+        2
+      ],
+      "explanation": "String interpolation mixes untrusted user input directly into SQL syntax. Always use parameterized placeholders (`WHERE email = $1`, `[email]`).",
+      "explanation_id": "Interpolasi string mencampur input pengguna langsung ke dalam sintaks SQL. Selalu gunakan parameterized placeholder (`WHERE email = $1`, `[email]`)."
+    },
+    {
+      "id": "m5-pre-q2-many-to-many",
+      "kind": "scenario_choice",
+      "prompt": "A Task can have many Tags, and a Tag can belong to many Tasks (M:N relationship). How should you model this in SQL?",
+      "prompt_id": "Satu Task bisa memiliki banyak Tag, dan satu Tag bisa menempel di banyak Task (relasi M:N). Bagaimana cara memodelkannya di SQL?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Create a junction table `task_tags(task_id, tag_id)` with Foreign Keys to both `tasks` and `tags`",
+          "text_id": "Buat tabel penghubung (junction table) `task_tags(task_id, tag_id)` dengan Foreign Key ke `tasks` dan `tags`"
+        },
+        {
+          "id": "b",
+          "text": "Store comma-separated tag names inside `tasks.tags_csv`",
+          "text_id": "Simpan nama tag dipisahkan koma di dalam kolom `tasks.tags_csv`"
+        },
+        {
+          "id": "c",
+          "text": "Add columns `tag1, tag2, tag3, tag4` to `tasks`",
+          "text_id": "Tambahkan kolom `tag1, tag2, tag3, tag4` ke tabel `tasks`"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "A junction table enforces referential integrity via Foreign Keys, supports unlimited tags, and allows fast indexed JOIN queries.",
+      "explanation_id": "Junction table menjamin integritas referensial lewat Foreign Key, mendukung jumlah tag tak terbatas, dan memungkinkan JOIN cepat berindeks."
+    },
+    {
+      "id": "m5-pre-q3-fk-keyword",
+      "kind": "config_fix",
+      "prompt": "Fill in the SQL constraint keyword that links `tasks.user_id` to `users(id)`.",
+      "prompt_id": "Lengkapi kata kunci constraint SQL yang menautkan `tasks.user_id` ke `users(id)`.",
+      "template_with_blank": "user_id INTEGER NOT NULL ____ users(id) ON DELETE CASCADE",
+      "accepted_patterns": [
+        "^REFERENCES$"
+      ],
+      "explanation": "`REFERENCES users(id)` creates a Foreign Key enforcing that every task belongs to an existing user.",
+      "explanation_id": "`REFERENCES users(id)` membuat Foreign Key yang menjamin setiap task selalu merujuk ke user yang benar-benar ada."
+    },
+    {
+      "id": "m5-pre-q4-sql-eval-order",
+      "kind": "parsons_order",
+      "prompt": "Order the clauses in a standard SQL SELECT query that filters, sorts, and paginates tasks.",
+      "prompt_id": "Urutkan klausa pada query SQL SELECT standar yang memfilter, mengurutkan, dan memaginasi tabel tasks.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "SELECT id, title, status FROM tasks",
+          "text_id": "SELECT id, title, status FROM tasks"
+        },
+        {
+          "id": "s2",
+          "text": "WHERE user_id = $1 AND status = 'todo'",
+          "text_id": "WHERE user_id = $1 AND status = 'todo'"
+        },
+        {
+          "id": "s3",
+          "text": "ORDER BY created_at DESC",
+          "text_id": "ORDER BY created_at DESC"
+        },
+        {
+          "id": "s4",
+          "text": "LIMIT 20 OFFSET 0",
+          "text_id": "LIMIT 20 OFFSET 0"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "explanation": "SQL syntax requires SELECT/FROM -> WHERE -> ORDER BY -> LIMIT/OFFSET so filtering happens before sorting and slicing.",
+      "explanation_id": "Sintaks SQL mensyaratkan urutan SELECT/FROM -> WHERE -> ORDER BY -> LIMIT/OFFSET agar penyaringan terjadi sebelum pengurutan dan pemotongan halaman."
+    },
+    {
+      "id": "m5-pre-q5-inner-vs-left-join",
+      "kind": "scenario_choice",
+      "prompt": "You want to list ALL users along with their task count, INCLUDING brand-new users who have 0 tasks. Which JOIN must you use?",
+      "prompt_id": "Anda ingin menampilkan SEMUA user beserta jumlah task-nya, TERMASUK user baru yang belum punya task (0 task). JOIN mana yang harus dipakai?",
+      "options": [
+        {
+          "id": "a",
+          "text": "LEFT JOIN (`users LEFT JOIN tasks ON tasks.user_id = users.id`)",
+          "text_id": "LEFT JOIN (`users LEFT JOIN tasks ON tasks.user_id = users.id`)"
+        },
+        {
+          "id": "b",
+          "text": "INNER JOIN (drops users with 0 tasks)",
+          "text_id": "INNER JOIN (membuang user dengan 0 task)"
+        },
+        {
+          "id": "c",
+          "text": "CROSS JOIN",
+          "text_id": "CROSS JOIN"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "LEFT JOIN keeps every row from the left table (`users`) and fills unmatched right columns with NULL, whereas INNER JOIN drops users without tasks.",
+      "explanation_id": "LEFT JOIN mempertahankan seluruh baris dari tabel kiri (`users`) dan mengisi kolom kanan yang kosong dengan NULL, sedangkan INNER JOIN membuang user tanpa task."
+    },
+    {
+      "id": "m5-pre-q6-n-plus-1",
+      "kind": "scenario_choice",
+      "prompt": "Loading 50 users triggers 1 query for `users` followed by 50 separate `SELECT * FROM tasks WHERE user_id = ?` queries inside a loop. What is this anti-pattern called?",
+      "prompt_id": "Memuat 50 user memicu 1 query untuk `users` diikuti 50 query terpisah `SELECT * FROM tasks WHERE user_id = ?` di dalam loop. Disebut apakah anti-pattern ini?",
+      "options": [
+        {
+          "id": "a",
+          "text": "The N+1 Query Problem",
+          "text_id": "Masalah Query N+1 (N+1 Query Problem)"
+        },
+        {
+          "id": "b",
+          "text": "SQL Normalization",
+          "text_id": "Normalisasi SQL"
+        },
+        {
+          "id": "c",
+          "text": "Deadlock Starvation",
+          "text_id": "Deadlock Starvation"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "N+1 multiplies database round-trips linearly with row count. Fix it with a single JOIN or batched `WHERE user_id IN (...)` query.",
+      "explanation_id": "N+1 melipatgandakan jumlah round-trip database seiring bertambahnya baris. Selesaikan dengan satu JOIN atau query batch `WHERE user_id IN (...)`."
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "module_id": "web-sql-relational-orm",
+  "pass_criteria": [
+    "Defines normalized users & tasks SQL schema with FK cascade and user_id index",
+    "Enforces unique email (409) and valid Foreign Key userId (404) at API level",
+    "Returns JOINed owner info with pagination and cascade-deletes tasks when a user is deleted"
+  ],
+  "pass_criteria_id": [
+    "Mendefinisikan skema SQL users & tasks ternormalisasi dengan FK cascade dan index user_id",
+    "Menegakkan keunikan email (409) dan Foreign Key userId valid (404) di level API",
+    "Mengembalikan informasi owner hasil JOIN beserta pagination dan cascade delete saat user dihapus"
+  ],
+  "grill_me_questions": [
+    "Why should unique email constraints be enforced at the database schema level even if your service already checks before inserting?",
+    "What happens to pagination performance when OFFSET reaches 500,000 rows, and what alternative exists?"
+  ],
+  "grill_me_questions_id": [
+    "Mengapa constraint email unik tetap harus ditegakkan di level skema database meski service Anda sudah mengeceknya sebelum insert?",
+    "Apa yang terjadi pada performa pagination ketika OFFSET mencapai 500.000 baris, dan apa alternatifnya?"
+  ]
+}

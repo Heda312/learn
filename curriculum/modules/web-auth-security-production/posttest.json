@@ -1,0 +1,170 @@
+{
+  "module_id": "web-auth-security-production",
+  "test_type": "posttest",
+  "questions": [
+    {
+      "id": "m6-post-q1-hash-leak",
+      "kind": "spot_the_bug",
+      "prompt": "The `/auth/register` endpoint accidentally leaks the user's `passwordHash` in the JSON response. Select the leaky line.",
+      "prompt_id": "Endpoint `/auth/register` secara tidak sengaja membocorkan `passwordHash` pengguna di dalam respons JSON. Pilih baris yang bermasalah.",
+      "language": "javascript",
+      "code": "const user = { id: 'u1', email, role: 'USER', passwordHash: await hashPassword(password) };\nusers.push(user);\nreturn sendJson(res, 201, { user });",
+      "correct_lines": [
+        3
+      ],
+      "explanation": "Project a safe DTO (`{ id: user.id, email: user.email, role: user.role }`) so `passwordHash` never leaves the server.",
+      "explanation_id": "Bentuk DTO yang aman (`{ id: user.id, email: user.email, role: user.role }`) agar `passwordHash` tidak pernah keluar dari server."
+    },
+    {
+      "id": "m6-post-q2-cookie-flags",
+      "kind": "scenario_choice",
+      "prompt": "When storing a Session ID or Refresh Token in a browser cookie, which flags protect against XSS JavaScript theft and CSRF?",
+      "prompt_id": "Saat menyimpan Session ID atau Refresh Token di cookie browser, flag mana yang melindungi dari pencurian JavaScript XSS dan CSRF?",
+      "options": [
+        {
+          "id": "a",
+          "text": "`HttpOnly; Secure; SameSite=Lax` (or `Strict`)",
+          "text_id": "`HttpOnly; Secure; SameSite=Lax` (atau `Strict`)"
+        },
+        {
+          "id": "b",
+          "text": "`Public; VisibleToJS; AllowAll`",
+          "text_id": "`Public; VisibleToJS; AllowAll`"
+        },
+        {
+          "id": "c",
+          "text": "No flags are needed if JSON is used",
+          "text_id": "Tidak butuh flag apa pun jika memakai JSON"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "`HttpOnly` blocks `document.cookie` access from JS (XSS mitigation), `Secure` requires HTTPS, and `SameSite` mitigates cross-site CSRF.",
+      "explanation_id": "`HttpOnly` memblokir akses `document.cookie` dari JS (mitigasi XSS), `Secure` mewajibkan HTTPS, dan `SameSite` meredam CSRF."
+    },
+    {
+      "id": "m6-post-q3-cors-header",
+      "kind": "config_fix",
+      "prompt": "Fill in the CORS response header name that specifies which frontend origin is allowed to read the response.",
+      "prompt_id": "Lengkapi nama header respons CORS yang menentukan origin frontend mana yang diizinkan membaca respons.",
+      "template_with_blank": "res.setHeader('____', 'https://app.example.com');",
+      "accepted_patterns": [
+        "^Access-Control-Allow-Origin$"
+      ],
+      "explanation": "`Access-Control-Allow-Origin` must match an explicit allowlisted origin (never blindly reflect any incoming `Origin` header!).",
+      "explanation_id": "`Access-Control-Allow-Origin` harus cocok dengan daftar origin resmi yang diizinkan (jangan pernah memantulkan sembarang header `Origin`!)."
+    },
+    {
+      "id": "m6-post-q4-login-flow-order",
+      "kind": "parsons_order",
+      "prompt": "Order the secure steps for handling `POST /auth/login`.",
+      "prompt_id": "Urutkan langkah aman saat menangani `POST /auth/login`.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Check per-IP rate limiter (reject with 429 if exceeded)",
+          "text_id": "Cek rate limiter per IP (tolak dengan 429 jika melebihi batas)"
+        },
+        {
+          "id": "s2",
+          "text": "Look up user by normalized email and verify password against stored salted hash",
+          "text_id": "Cari user berdasarkan email ternormalisasi dan verifikasi password terhadap salted hash tersimpan"
+        },
+        {
+          "id": "s3",
+          "text": "On failure, return generic `401 Invalid credentials` (do not reveal whether email exists)",
+          "text_id": "Jika gagal, kembalikan `401 Invalid credentials` yang generik (jangan bocorkan apakah email terdaftar)"
+        },
+        {
+          "id": "s4",
+          "text": "On success, issue short-lived Access Token + Refresh Token and return safe user DTO",
+          "text_id": "Jika sukses, terbitkan Access Token berumur pendek + Refresh Token lalu kembalikan DTO user yang aman"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "explanation": "Rate limiting first blocks brute-force storms, generic 401 prevents account enumeration, and short-lived access tokens limit blast radius.",
+      "explanation_id": "Rate limiting di depan menahan brute-force, pesan 401 generik mencegah enumerasi akun, dan access token singkat membatasi dampak kebocoran."
+    },
+    {
+      "id": "m6-post-q5-timing-safe",
+      "kind": "scenario_choice",
+      "prompt": "Why should you compare cryptographic signatures or password hashes with `crypto.timingSafeEqual` instead of `===`?",
+      "prompt_id": "Mengapa Anda harus membandingkan signature kriptografi atau hash password memakai `crypto.timingSafeEqual` alih-alih `===`?",
+      "options": [
+        {
+          "id": "a",
+          "text": "`===` stops on the first mismatched byte, leaking timing side-channel clues; `timingSafeEqual` runs in constant time",
+          "text_id": "`===` langsung berhenti pada byte pertama yang beda sehingga membocorkan celah waktu; `timingSafeEqual` berjalan dalam waktu konstan"
+        },
+        {
+          "id": "b",
+          "text": "`===` cannot compare two strings in Node.js",
+          "text_id": "`===` tidak bisa membandingkan dua string di Node.js"
+        },
+        {
+          "id": "c",
+          "text": "`timingSafeEqual` automatically hashes plaintext passwords",
+          "text_id": "`timingSafeEqual` otomatis melakukan hashing password plaintext"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Constant-time comparison prevents attackers from guessing valid HMAC signatures byte by byte using response-time measurements.",
+      "explanation_id": "Perbandingan waktu konstan mencegah penyerang menebak signature HMAC byte demi byte melalui pengukuran waktu respons."
+    },
+    {
+      "id": "m6-post-q6-alg-none",
+      "kind": "spot_the_bug",
+      "prompt": "This JWT verifier trusts the `alg` field from the untrusted token header, allowing an attacker to forge a token with `{ alg: 'none' }`. Select the vulnerable line.",
+      "prompt_id": "Verifier JWT ini mempercayai field `alg` dari header token tak tepercaya sehingga penyerang bisa memalsukan token dengan `{ alg: 'none' }`. Pilih baris yang rentan.",
+      "language": "javascript",
+      "code": "const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString());\nif (header.alg === 'none') return JSON.parse(Buffer.from(parts[1], 'base64url').toString());\nreturn verifyHmac(parts, secret);",
+      "correct_lines": [
+        2
+      ],
+      "explanation": "Always hardcode/allowlist the expected signing algorithm on the server (`if (header.alg !== 'HS256') throw ...`) and NEVER accept `'none'`.",
+      "explanation_id": "Selalu tentukan algoritma yang diterima di sisi server (`if (header.alg !== 'HS256') throw ...`) dan JANGAN PERNAH menerima `'none'`."
+    },
+    {
+      "id": "m6-post-q7-sanitize-xss",
+      "kind": "scenario_choice",
+      "prompt": "A user submits `<script>alert('xss')</script>Buy milk` as a task title. What is the safest defense-in-depth practice on the backend?",
+      "prompt_id": "Pengguna mengirim `<script>alert('xss')</script>Buy milk` sebagai judul task. Apa praktik defense-in-depth paling aman di backend?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Validate length/type, strip or escape dangerous HTML tags/characters when plain text is expected, and set `Content-Type: application/json` + `X-Content-Type-Options: nosniff`",
+          "text_id": "Validasi panjang/tipe, bersihkan/escape tag HTML berbahaya jika teks polos yang diharapkan, serta pasang `Content-Type: application/json` + `X-Content-Type-Options: nosniff`"
+        },
+        {
+          "id": "b",
+          "text": "Use `eval()` to check if the string is valid JS",
+          "text_id": "Pakai `eval()` untuk mengecek apakah string itu JS valid"
+        },
+        {
+          "id": "c",
+          "text": "Allow raw HTML and disable CORS",
+          "text_id": "Izinkan HTML mentah dan matikan CORS"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Input sanitization + strict Content-Type headers + frontend auto-escaping form proper defense in depth against XSS.",
+      "explanation_id": "Sanitasi input + header Content-Type ketat + auto-escaping di frontend membentuk pertahanan berlapis terhadap XSS."
+    },
+    {
+      "id": "m6-post-q8-refresh-rotation",
+      "kind": "config_fix",
+      "prompt": "Fill in the standard JWT claim name that stores the Unix timestamp (in seconds) when the token expires.",
+      "prompt_id": "Lengkapi nama klaim JWT standar yang menyimpan Unix timestamp (dalam detik) kapan token kedaluwarsa.",
+      "template_with_blank": "const payload = { sub: user.id, role: user.role, ____: Math.floor(Date.now() / 1000) + 900 };",
+      "accepted_patterns": [
+        "^exp$"
+      ],
+      "explanation": "`exp` (Expiration Time) is checked by every standard JWT verifier to reject stale tokens.",
+      "explanation_id": "`exp` (Expiration Time) diperiksa oleh setiap verifier JWT standar untuk menolak token kedaluwarsa."
+    }
+  ]
+}

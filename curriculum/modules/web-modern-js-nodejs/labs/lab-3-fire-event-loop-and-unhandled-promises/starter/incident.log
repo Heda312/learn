@@ -1,0 +1,3 @@
+2026-12-27T01:12:04Z [ERROR] job=nightly-sync saved=0 expected=3 (file written before fetches completed!)
+2026-12-27T01:12:05Z [WARN]  UnhandledPromiseRejection: HTTP 503 crashed worker process
+2026-12-27T01:12:06Z [ERROR] shared defaultConfig.tags mutated across runs: ['core','urgent','urgent']

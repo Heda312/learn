@@ -1,0 +1,61 @@
+id: web-auth-security-production
+title: Authentication, Authorization & Production Security
+domain: web
+difficulty: advanced
+estimated_hours: 9
+prerequisites:
+- web-sql-relational-orm
+pass_thresholds:
+  pretest_skip_score: 80
+  posttest_pass_score: 80
+units:
+- id: lesson-1-password-hashing-jwt-and-sessions
+  type: feynman
+  title: Password Hashing (bcrypt/argon2/scrypt), JWT & Session Cookies
+  file: lessons/01-password-hashing-jwt-and-sessions.md
+  file_id: lessons/01-password-hashing-jwt-and-sessions.id.md
+  feynman_prompt: Explain in 2-3 sentences why passwords must be hashed with a unique per-user salt using slow algorithms
+    like argon2/bcrypt/scrypt instead of SHA-256, and why JWT access tokens are kept short-lived alongside refresh tokens.
+  feynman_prompt_id: Jelaskan dalam 2-3 kalimat mengapa password wajib di-hash dengan salt unik per pengguna memakai algoritma
+    lambat seperti argon2/bcrypt/scrypt alih-alih SHA-256, dan mengapa JWT access token dibuat berumur pendek bersama refresh
+    token.
+- id: lesson-2-rbac-cors-rate-limiting-and-sanitization
+  type: feynman
+  title: RBAC, Anti-IDOR Ownership, CORS, Rate Limiting & Input Sanitization
+  file: lessons/02-rbac-cors-rate-limiting-and-sanitization.md
+  file_id: lessons/02-rbac-cors-rate-limiting-and-sanitization.id.md
+  feynman_prompt: 'Explain in 2-3 sentences the difference between Authentication (401) and Authorization/IDOR checks (403),
+    and why setting Access-Control-Allow-Origin: * together with credentials is dangerous.'
+  feynman_prompt_id: 'Jelaskan dalam 2-3 kalimat perbedaan antara Autentikasi (401) dan Otorisasi/cek IDOR (403), serta mengapa
+    mengatur Access-Control-Allow-Origin: * bersama credentials berbahaya.'
+- id: lab-0-scrypt-hashing-and-jwt-hmac
+  type: lab
+  level: under_the_hood
+  lab_runtime: web
+  title: 'Lab 0: Salted scrypt Password Hashing & HS256 JWT Sign/Verify From Scratch'
+- id: lab-1-clean-auth-register-login-refresh
+  type: lab
+  level: clean_build
+  lab_runtime: web
+  title: 'Case 1 (Clean Build): Register, Login, Access/Refresh JWT & Auth Guard'
+- id: lab-2-messy-rbac-cors-and-rate-limiter
+  type: lab
+  level: messy_reality
+  lab_runtime: web
+  title: 'Case 2 (Messy Reality): RBAC Guards, Strict CORS Allowlist & 429 Rate Limiter'
+- id: lab-3-fire-idor-and-jwt-none-bypass
+  type: lab
+  level: production_fire
+  lab_runtime: web
+  title: 'Case 3 (Production Fire): IDOR Data Leak, JWT alg:none Bypass & Hash Exposure'
+- id: capstone-multiuser-secure-task-api
+  type: capstone
+  lab_runtime: web
+  title: 'Mini Capstone: Multi-User Secure Task Manager API (JWT, RBAC, Anti-IDOR & Rate Limit)'
+  grill_me_focus:
+  - Walk through how your DELETE /tasks/:id endpoint stops User A from deleting User B's task even with a valid JWT.
+  - Why did you use crypto.timingSafeEqual when comparing password hashes or HMAC signatures?
+  grill_me_focus_id:
+  - Telusuri bagaimana endpoint DELETE /tasks/:id Anda mencegah User A menghapus task milik User B meskipun User A memegang
+    JWT yang valid.
+  - Mengapa Anda memakai crypto.timingSafeEqual saat membandingkan hash password atau signature HMAC?

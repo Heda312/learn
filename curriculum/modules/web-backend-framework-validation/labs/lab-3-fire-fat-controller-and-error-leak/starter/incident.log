@@ -1,0 +1,3 @@
+2026-12-27T05:18:40Z [CRITICAL] Client received stack trace containing /srv/app/db-secret.mjs in 500 response!
+2026-12-27T05:19:02Z [ERROR] POST /tasks accepted { title: 'x', isAdmin: true } and stored isAdmin on task object!
+2026-12-27T05:19:15Z [ERROR] GET /tasks?done=false returned completed tasks because Boolean('false') === true!

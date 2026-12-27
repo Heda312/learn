@@ -1,0 +1,170 @@
+{
+  "module_id": "web-sql-relational-orm",
+  "test_type": "posttest",
+  "questions": [
+    {
+      "id": "m5-post-q1-index-tradeoff",
+      "kind": "scenario_choice",
+      "prompt": "Adding a B-Tree index on `tasks(user_id)` speeds up `WHERE user_id = $1` reads dramatically. What is the main trade-off of creating too many indexes on a write-heavy table?",
+      "prompt_id": "Menambahkan B-Tree index pada `tasks(user_id)` mempercepat query baca `WHERE user_id = $1` secara drastis. Apa trade-off utama jika membuat terlalu banyak index pada tabel yang sering ditulis?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Every INSERT, UPDATE, and DELETE becomes slower and uses more disk space because every index must be updated too",
+          "text_id": "Setiap INSERT, UPDATE, dan DELETE menjadi lebih lambat dan memakan disk lebih banyak karena setiap index juga harus diperbarui"
+        },
+        {
+          "id": "b",
+          "text": "SELECT queries stop returning matching rows",
+          "text_id": "Query SELECT berhenti mengembalikan baris yang cocok"
+        },
+        {
+          "id": "c",
+          "text": "Foreign Keys stop working",
+          "text_id": "Foreign Key berhenti berfungsi"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Indexes accelerate reads (O(log N)) at the cost of write amplification and storage. Index columns actually used in WHERE, JOIN, and ORDER BY.",
+      "explanation_id": "Index mempercepat pembacaan (O(log N)) dengan biaya tambahan saat tulis dan penyimpanan. Buat index hanya pada kolom yang sering dipakai di WHERE, JOIN, dan ORDER BY."
+    },
+    {
+      "id": "m5-post-q2-create-index",
+      "kind": "config_fix",
+      "prompt": "Complete the SQL statement to create an index named `idx_tasks_user_id` on the `user_id` column of `tasks`.",
+      "prompt_id": "Lengkapi perintah SQL untuk membuat index bernama `idx_tasks_user_id` pada kolom `user_id` di tabel `tasks`.",
+      "template_with_blank": "CREATE ____ idx_tasks_user_id ON tasks(user_id);",
+      "accepted_patterns": [
+        "^INDEX$"
+      ],
+      "explanation": "`CREATE INDEX idx_name ON table(column)` creates a B-Tree index to avoid full table scans on foreign-key lookups.",
+      "explanation_id": "`CREATE INDEX idx_name ON table(column)` membuat B-Tree index agar pencarian foreign key tidak memindai seluruh tabel."
+    },
+    {
+      "id": "m5-post-q3-transaction-rollback",
+      "kind": "spot_the_bug",
+      "prompt": "This transfer function deducts money from account A, then fails on account B, leaving money vanished! Select the missing-transaction line where partial state commits.",
+      "prompt_id": "Fungsi transfer ini memotong saldo akun A lalu gagal saat menambah akun B sehingga uang hilang! Pilih baris tempat mutasi parsial terjadi tanpa transaksi.",
+      "language": "javascript",
+      "code": "export async function transfer(db, fromId, toId, amount) {\n  await db.query('UPDATE accounts SET balance = balance - $1 WHERE id = $2', [amount, fromId]);\n  await db.query('UPDATE accounts SET balance = balance + $1 WHERE id = $2', [amount, toId]);\n}",
+      "correct_lines": [
+        2
+      ],
+      "explanation": "Multi-step writes that must succeed or fail together MUST be wrapped in a transaction (`BEGIN` ... `COMMIT`, with `ROLLBACK` in `catch`).",
+      "explanation_id": "Operasi tulis multi-langkah yang harus sukses atau gagal bersama WAJIB dibungkus dalam transaksi (`BEGIN` ... `COMMIT`, dan `ROLLBACK` di `catch`)."
+    },
+    {
+      "id": "m5-post-q4-migration-order",
+      "kind": "parsons_order",
+      "prompt": "Order the lifecycle of a safe database schema migration in a team project.",
+      "prompt_id": "Urutkan siklus hidup migrasi skema database yang aman di proyek tim.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Update ORM schema definition (Drizzle/Prisma) and generate a timestamped SQL migration file",
+          "text_id": "Perbarui definisi skema ORM (Drizzle/Prisma) dan hasilkan file migrasi SQL ber-timestamp"
+        },
+        {
+          "id": "s2",
+          "text": "Commit the migration file to Git so every environment applies identical DDL",
+          "text_id": "Commit file migrasi ke Git agar semua lingkungan menerapkan DDL yang identik"
+        },
+        {
+          "id": "s3",
+          "text": "Migration runner checks `_migrations` history table and executes only unapplied files inside a transaction",
+          "text_id": "Migration runner mengecek tabel riwayat `_migrations` dan menjalankan hanya file yang belum pernah dijalankan di dalam transaksi"
+        },
+        {
+          "id": "s4",
+          "text": "Run idempotent seed script in dev/staging if sample data is needed",
+          "text_id": "Jalankan script seed yang idempoten di dev/staging jika data contoh dibutuhkan"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "explanation": "Versioned migrations act like Git commits for your database schema, ensuring reproducible deployments.",
+      "explanation_id": "Migrasi berversi bekerja seperti commit Git untuk skema database Anda, memastikan deployment selalu konsisten."
+    },
+    {
+      "id": "m5-post-q5-orm-vs-raw",
+      "kind": "scenario_choice",
+      "prompt": "How do modern TypeScript ORMs like Drizzle ORM and Prisma differ at a high level?",
+      "prompt_id": "Bagaimana perbedaan utama antara ORM TypeScript modern seperti Drizzle ORM dan Prisma?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Drizzle is SQL-first (lightweight TypeScript query builder close to real SQL); Prisma uses a dedicated `schema.prisma` DSL with a generated client",
+          "text_id": "Drizzle bersifat SQL-first (query builder TypeScript ringan dekat dengan SQL asli); Prisma memakai file `schema.prisma` khusus dengan client ter-generate"
+        },
+        {
+          "id": "b",
+          "text": "Prisma only works with MongoDB and Drizzle only works with CSV files",
+          "text_id": "Prisma hanya jalan di MongoDB dan Drizzle hanya jalan di file CSV"
+        },
+        {
+          "id": "c",
+          "text": "Neither supports PostgreSQL or SQLite",
+          "text_id": "Keduanya tidak mendukung PostgreSQL atau SQLite"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Both provide type-safe queries and migrations for PostgreSQL/SQLite; knowing core SQL underneath lets you debug and optimize either ORM.",
+      "explanation_id": "Keduanya menyediakan query type-safe dan migrasi untuk PostgreSQL/SQLite; memahami SQL dasar membuat Anda lancar men-debug dan mengoptimasi keduanya."
+    },
+    {
+      "id": "m5-post-q6-limit-offset",
+      "kind": "config_fix",
+      "prompt": "To fetch page 3 with 10 items per page using `LIMIT 10 OFFSET ____`, what integer goes in the blank?",
+      "prompt_id": "Untuk mengambil halaman ke-3 dengan 10 item per halaman memakai `LIMIT 10 OFFSET ____`, angka berapa yang tepat untuk mengisi bagian kosong?",
+      "template_with_blank": "SELECT * FROM tasks ORDER BY id ASC LIMIT 10 OFFSET ____;",
+      "accepted_patterns": [
+        "^20$"
+      ],
+      "explanation": "Formula: `offset = (page - 1) * limit`. For page 3 and limit 10, `(3 - 1) * 10 = 20`.",
+      "explanation_id": "Rumus: `offset = (page - 1) * limit`. Untuk halaman 3 dan limit 10, `(3 - 1) * 10 = 20`."
+    },
+    {
+      "id": "m5-post-q7-idempotent-seed",
+      "kind": "scenario_choice",
+      "prompt": "Why should a database seed script use `INSERT ... ON CONFLICT DO NOTHING` (or upsert) instead of plain `INSERT`?",
+      "prompt_id": "Mengapa script seeding database sebaiknya memakai `INSERT ... ON CONFLICT DO NOTHING` (atau upsert) daripada `INSERT` polos?",
+      "options": [
+        {
+          "id": "a",
+          "text": "So running the seed script twice is idempotent and never crashes with duplicate unique-key errors",
+          "text_id": "Agar menjalankan script seed berkali-kali bersifat idempoten dan tidak crash karena error duplikasi unique key"
+        },
+        {
+          "id": "b",
+          "text": "Because plain INSERT cannot insert strings",
+          "text_id": "Karena INSERT polos tidak bisa memasukkan string"
+        },
+        {
+          "id": "c",
+          "text": "To disable Primary Keys permanently",
+          "text_id": "Untuk mematikan Primary Key secara permanen"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Idempotent seeds let developers and CI pipelines re-run setup safely at any time.",
+      "explanation_id": "Seed yang idempoten memungkinkan developer dan pipeline CI menjalankan ulang setup kapan saja dengan aman."
+    },
+    {
+      "id": "m5-post-q8-n-plus-1-spot",
+      "kind": "spot_the_bug",
+      "prompt": "This service triggers an N+1 query storm as user count grows. Select the line executing a database query inside a loop.",
+      "prompt_id": "Service ini memicu badai query N+1 seiring bertambahnya jumlah user. Pilih baris yang menjalankan query database di dalam loop.",
+      "language": "javascript",
+      "code": "export async function getUsersWithTasks(db) {\n  const users = await db.query('SELECT id, name FROM users');\n  for (const user of users) {\n    user.tasks = await db.query('SELECT * FROM tasks WHERE user_id = $1', [user.id]);\n  }\n  return users;\n}",
+      "correct_lines": [
+        4
+      ],
+      "explanation": "Replace the loop query with a single `LEFT JOIN` or `SELECT * FROM tasks WHERE user_id = ANY($1)` and group in memory.",
+      "explanation_id": "Ganti query di dalam loop dengan satu `LEFT JOIN` atau `SELECT * FROM tasks WHERE user_id = ANY($1)` lalu kelompokkan di memori."
+    }
+  ]
+}

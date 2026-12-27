@@ -1,0 +1,3 @@
+2026-12-27T07:14:00Z [CRITICAL] Penetration test: User B deleted User A's task via DELETE /tasks/t1 (IDOR)!
+2026-12-27T07:14:09Z [CRITICAL] Forged JWT with header {"alg":"none"} bypassed authentication!
+2026-12-27T07:14:15Z [HIGH] CORS header reflected https://evil-phish.com unconditionally!

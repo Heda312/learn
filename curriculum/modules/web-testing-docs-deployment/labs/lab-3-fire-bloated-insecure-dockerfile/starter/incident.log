@@ -1,0 +1,3 @@
+2026-12-27T08:30:01Z [SECURITY] Trivy scan FAILED: container runs as root and JWT_SECRET is hardcoded in Dockerfile ENV!
+2026-12-27T08:30:05Z [PERF] CI build takes 4m12s on every 1-line edit because COPY . . runs before npm ci!
+2026-12-27T08:30:10Z [SECURITY] docker-compose.yml exposes Postgres port 5432 on 0.0.0.0 publicly and lacks restart policy!

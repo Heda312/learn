@@ -1,0 +1,131 @@
+{
+  "module_id": "web-auth-security-production",
+  "test_type": "pretest",
+  "questions": [
+    {
+      "id": "m6-pre-q1-sha256-password",
+      "kind": "scenario_choice",
+      "prompt": "Why is plain `SHA-256(password)` insecure for storing user passwords in a database?",
+      "prompt_id": "Mengapa `SHA-256(password)` polos tidak aman untuk menyimpan password pengguna di database?",
+      "options": [
+        {
+          "id": "a",
+          "text": "SHA-256 is intentionally ultra-fast on GPUs and without a unique salt allows rainbow-table & identical-hash attacks",
+          "text_id": "SHA-256 sengaja dibuat sangat cepat di GPU dan tanpa salt unik rentan terhadap rainbow table serta serangan hash identik"
+        },
+        {
+          "id": "b",
+          "text": "SHA-256 can be decrypted back to plaintext with a single base64 decode",
+          "text_id": "SHA-256 bisa didekripsi balik ke plaintext dengan base64 decode"
+        },
+        {
+          "id": "c",
+          "text": "Node.js does not support SHA-256",
+          "text_id": "Node.js tidak mendukung SHA-256"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Password hashing needs slow, memory/CPU-hard salted KDFs (Argon2id, bcrypt, or scrypt) so brute-forcing leaked hashes takes centuries instead of seconds.",
+      "explanation_id": "Hashing password membutuhkan KDF lambat bersalt (Argon2id, bcrypt, atau scrypt) agar brute-force terhadap database bocor memakan berabad-abad, bukan hitungan detik."
+    },
+    {
+      "id": "m6-pre-q2-idor-bug",
+      "kind": "spot_the_bug",
+      "prompt": "Any logged-in user can delete another user's task simply by guessing `DELETE /tasks/5` (IDOR vulnerability). Select the buggy line.",
+      "prompt_id": "Setiap user yang sudah login bisa menghapus task milik user lain hanya dengan menebak `DELETE /tasks/5` (kerentanan IDOR). Pilih baris yang bermasalah.",
+      "language": "javascript",
+      "code": "export function deleteTask(req, res, store) {\n  const task = store.findById(req.params.id);\n  if (!task) return send(res, 404);\n  store.deleteById(task.id);\n  return send(res, 204);\n}",
+      "correct_lines": [
+        4
+      ],
+      "explanation": "Before deleting, verify ownership: `if (task.userId !== req.user.id && req.user.role !== 'ADMIN') return send(res, 403)`.",
+      "explanation_id": "Sebelum menghapus, verifikasi kepemilikan: `if (task.userId !== req.user.id && req.user.role !== 'ADMIN') return send(res, 403)`."
+    },
+    {
+      "id": "m6-pre-q3-401-vs-403",
+      "kind": "config_fix",
+      "prompt": "A logged-in `USER` with a valid JWT tries to access an `ADMIN`-only endpoint `GET /admin/audit`. Fill in the exact HTTP status code to return.",
+      "prompt_id": "Seorang `USER` yang sudah login dengan JWT valid mencoba mengakses endpoint khusus `ADMIN` `GET /admin/audit`. Lengkapi HTTP status code yang tepat.",
+      "template_with_blank": "if (req.user.role !== 'ADMIN') return sendJson(res, ____, { error: 'Forbidden' });",
+      "accepted_patterns": [
+        "^403$"
+      ],
+      "explanation": "401 Unauthorized means unauthenticated (who are you?); 403 Forbidden means authenticated, but lacking permission for this action.",
+      "explanation_id": "401 Unauthorized berarti belum terautentikasi (siapa Anda?); 403 Forbidden berarti sudah login, tetapi tidak punya hak akses untuk aksi ini."
+    },
+    {
+      "id": "m6-pre-q4-jwt-verify-order",
+      "kind": "parsons_order",
+      "prompt": "Order the exact steps a backend middleware must follow to verify a Bearer JWT.",
+      "prompt_id": "Urutkan langkah tepat yang harus dilakukan middleware backend untuk memverifikasi Bearer JWT.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Extract token from `Authorization: Bearer <token>` header (401 if missing)",
+          "text_id": "Ekstrak token dari header `Authorization: Bearer <token>` (401 jika tidak ada)"
+        },
+        {
+          "id": "s2",
+          "text": "Verify header `alg` matches expected algorithm (e.g., HS256, reject `none`)",
+          "text_id": "Pastikan header `alg` cocok dengan algoritma yang diharapkan (mis. HS256, tolak `none`)"
+        },
+        {
+          "id": "s3",
+          "text": "Recompute HMAC signature with server secret and compare using `timingSafeEqual`",
+          "text_id": "Hitung ulang signature HMAC dengan secret server lalu bandingkan memakai `timingSafeEqual`"
+        },
+        {
+          "id": "s4",
+          "text": "Check `exp` claim is in the future, then attach `req.user`",
+          "text_id": "Periksa klaim `exp` belum kedaluwarsa, lalu tempelkan `req.user`"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "explanation": "Never trust decoded JWT payload claims until algorithm, cryptographic signature, and expiration are all verified.",
+      "explanation_id": "Jangan pernah mempercayai isi payload JWT sebelum algoritma, signature kriptografi, dan waktu kedaluwarsa semuanya terverifikasi."
+    },
+    {
+      "id": "m6-pre-q5-rate-limit-status",
+      "kind": "config_fix",
+      "prompt": "Fill in the HTTP status code returned by a rate limiter when an IP exceeds its allowed login attempts per minute.",
+      "prompt_id": "Lengkapi HTTP status code yang dikembalikan rate limiter saat sebuah IP melebihi batas percobaan login per menit.",
+      "template_with_blank": "res.writeHead(____, { 'Retry-After': '60' });",
+      "accepted_patterns": [
+        "^429$"
+      ],
+      "explanation": "429 Too Many Requests with `Retry-After` throttles brute-force and credential-stuffing attacks.",
+      "explanation_id": "429 Too Many Requests beserta `Retry-After` menahan serangan brute-force dan credential stuffing."
+    },
+    {
+      "id": "m6-pre-q6-jwt-encoding",
+      "kind": "scenario_choice",
+      "prompt": "Is the payload section of a standard JWT (JWS) encrypted so clients cannot read it?",
+      "prompt_id": "Apakah bagian payload pada JWT standar (JWS) terenkripsi sehingga klien tidak bisa membacanya?",
+      "options": [
+        {
+          "id": "a",
+          "text": "No—it is only Base64URL-encoded and signed against tampering; never put passwords or secrets inside a JWT payload",
+          "text_id": "Tidak—payload hanya di-encode Base64URL dan ditandatangani agar tidak diubah; jangan pernah menaruh password atau rahasia di dalamnya"
+        },
+        {
+          "id": "b",
+          "text": "Yes—AES-256 encrypts every JWT automatically",
+          "text_id": "Ya—AES-256 otomatis mengenkripsi setiap JWT"
+        },
+        {
+          "id": "c",
+          "text": "Only when sent over HTTP/2",
+          "text_id": "Hanya jika dikirim melalui HTTP/2"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Anyone holding a JWT can Base64-decode its payload. The signature proves integrity/authenticity, not confidentiality.",
+      "explanation_id": "Siapa pun yang memegang JWT bisa men-decode Base64 payload-nya. Signature hanya menjamin keaslian/integritas, bukan kerahasiaan."
+    }
+  ]
+}

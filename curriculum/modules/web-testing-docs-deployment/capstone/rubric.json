@@ -1,0 +1,21 @@
+{
+  "module_id": "web-testing-docs-deployment",
+  "pass_criteria": [
+    "Serves valid OpenAPI 3.0.3 spec at GET /docs/openapi.json with bearerAuth",
+    "Separates /health/live from /health/ready and drains cleanly via shutdown()",
+    "Ships hardened multi-stage Dockerfile, .dockerignore, and production docker-compose.yml"
+  ],
+  "pass_criteria_id": [
+    "Menyajikan spesifikasi OpenAPI 3.0.3 valid di GET /docs/openapi.json lengkap dengan bearerAuth",
+    "Memisahkan /health/live dari /health/ready serta melakukan shutdown() secara graceful",
+    "Menyertakan multi-stage Dockerfile yang aman, .dockerignore, dan docker-compose.yml produksi"
+  ],
+  "grill_me_questions": [
+    "How would you automate running your unit + integration tests and Docker build on every Git push (CI/CD)?",
+    "What happens if a container hits an out-of-memory error at 3 AM, and how do restart policies + healthchecks recover it?"
+  ],
+  "grill_me_questions_id": [
+    "Bagaimana cara Anda mengotomatiskan unit test + integration test dan Docker build di setiap Git push (CI/CD)?",
+    "Apa yang terjadi jika container mengalami out-of-memory pada jam 3 pagi, dan bagaimana restart policy + healthcheck memulihkannya?"
+  ]
+}

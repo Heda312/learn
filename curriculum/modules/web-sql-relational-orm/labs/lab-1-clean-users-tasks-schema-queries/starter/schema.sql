@@ -1,0 +1,1 @@
+-- TODO: define users, tasks (1:N), tags, task_tags (M:N), and CREATE INDEX on tasks(user_id)

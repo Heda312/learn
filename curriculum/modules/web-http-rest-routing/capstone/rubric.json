@@ -1,0 +1,21 @@
+{
+  "module_id": "web-http-rest-routing",
+  "pass_criteria": [
+    "Logs every request with method, path, and statusCode via middleware",
+    "Keeps GET /health public while protecting /books* with x-api-key middleware",
+    "Implements complete CRUD + /books/stats + query filtering with accurate HTTP status codes"
+  ],
+  "pass_criteria_id": [
+    "Mencatat setiap request (method, path, statusCode) melalui middleware logger",
+    "Membiarkan GET /health publik sambil melindungi /books* dengan middleware x-api-key",
+    "Mengimplementasikan CRUD lengkap + /books/stats + filter query dengan status code HTTP akurat"
+  ],
+  "grill_me_questions": [
+    "Why should GET /health bypass authentication middleware in production?",
+    "How does your router prevent GET /books/stats from colliding with GET /books/:id?"
+  ],
+  "grill_me_questions_id": [
+    "Mengapa GET /health sebaiknya melewati middleware autentikasi di produksi?",
+    "Bagaimana router Anda mencegah GET /books/stats bertabrakan dengan GET /books/:id?"
+  ]
+}

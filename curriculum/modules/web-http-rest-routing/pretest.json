@@ -1,0 +1,132 @@
+{
+  "module_id": "web-http-rest-routing",
+  "test_type": "pretest",
+  "questions": [
+    {
+      "id": "m3-pre-q1-put-vs-patch",
+      "kind": "scenario_choice",
+      "prompt": "A client wants to update ONLY the `status` field of task #42 without resending `title` and `description`. Which HTTP method best expresses a partial update?",
+      "prompt_id": "Klien hanya ingin mengubah field `status` pada task #42 tanpa mengirim ulang `title` dan `description`. HTTP method mana yang paling tepat untuk update parsial?",
+      "options": [
+        {
+          "id": "a",
+          "text": "PATCH /tasks/42",
+          "text_id": "PATCH /tasks/42"
+        },
+        {
+          "id": "b",
+          "text": "GET /tasks/42?status=done",
+          "text_id": "GET /tasks/42?status=done"
+        },
+        {
+          "id": "c",
+          "text": "POST /updateTaskStatus",
+          "text_id": "POST /updateTaskStatus"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "PATCH applies partial modifications to an existing resource, whereas PUT semantically replaces the entire representation.",
+      "explanation_id": "PATCH menerapkan perubahan sebagian pada resource yang sudah ada, sedangkan PUT secara semantik mengganti seluruh representasi resource."
+    },
+    {
+      "id": "m3-pre-q2-double-send-bug",
+      "kind": "spot_the_bug",
+      "prompt": "This auth middleware crashes Node.js with `ERR_HTTP_HEADERS_SENT` when the API key is invalid. Select the buggy line.",
+      "prompt_id": "Middleware auth ini membuat Node.js crash dengan `ERR_HTTP_HEADERS_SENT` ketika API key salah. Pilih baris yang bermasalah.",
+      "language": "javascript",
+      "code": "function requireApiKey(req, res, next) {\n  if (req.headers['x-api-key'] !== 'secret') {\n    res.writeHead(401, { 'Content-Type': 'application/json' });\n    res.end(JSON.stringify({ error: 'Unauthorized' }));\n  }\n  next();\n}",
+      "correct_lines": [
+        6
+      ],
+      "explanation": "Missing `return` inside the `if` block allows `next()` to run even after sending 401, causing the downstream handler to write headers a second time.",
+      "explanation_id": "Tanpa `return` di dalam blok `if`, `next()` tetap dipanggil setelah 401 dikirim sehingga handler berikutnya menulis header kedua kalinya."
+    },
+    {
+      "id": "m3-pre-q3-created-status",
+      "kind": "config_fix",
+      "prompt": "Fill in the HTTP status code returned when `POST /tasks` successfully creates a new resource.",
+      "prompt_id": "Lengkapi HTTP status code yang dikembalikan ketika `POST /tasks` berhasil membuat resource baru.",
+      "template_with_blank": "res.writeHead(____, { 'Content-Type': 'application/json', Location: `/tasks/${task.id}` });",
+      "accepted_patterns": [
+        "^201$"
+      ],
+      "explanation": "201 Created indicates a new resource was created and pairs naturally with a `Location` header.",
+      "explanation_id": "201 Created menandakan resource baru berhasil dibuat dan ideal dipasangkan dengan header `Location`."
+    },
+    {
+      "id": "m3-pre-q4-middleware-order",
+      "kind": "parsons_order",
+      "prompt": "Order the middleware execution sequence for a protected `POST /tasks` endpoint.",
+      "prompt_id": "Urutkan alur eksekusi middleware untuk endpoint terproteksi `POST /tasks`.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Request Logger records method, path, and start timestamp",
+          "text_id": "Request Logger mencatat method, path, dan waktu mulai"
+        },
+        {
+          "id": "s2",
+          "text": "Auth Middleware verifies token/API key (or short-circuits with 401)",
+          "text_id": "Auth Middleware memverifikasi token/API key (atau memutus dengan 401)"
+        },
+        {
+          "id": "s3",
+          "text": "JSON Body Parser parses and validates request payload",
+          "text_id": "JSON Body Parser mem-parsing dan memvalidasi payload request"
+        },
+        {
+          "id": "s4",
+          "text": "Route Handler creates the task and sends 201 Created",
+          "text_id": "Route Handler membuat task dan mengirim 201 Created"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "explanation": "Log first for observability, authenticate early before wasting CPU parsing untrusted bodies, then parse and handle.",
+      "explanation_id": "Log dulu untuk observabilitas, autentikasi di awal sebelum membuang CPU mem-parsing body tak tepercaya, lalu parsing dan jalankan handler."
+    },
+    {
+      "id": "m3-pre-q5-params-vs-query",
+      "kind": "scenario_choice",
+      "prompt": "In `GET /users/42/tasks?status=done&limit=10`, what are `42` and `status=done` respectively?",
+      "prompt_id": "Pada `GET /users/42/tasks?status=done&limit=10`, apa masing-masing `42` dan `status=done`?",
+      "options": [
+        {
+          "id": "a",
+          "text": "`42` is a Path Param identifying a specific user; `status=done` is a Query Param filtering the collection",
+          "text_id": "`42` adalah Path Param untuk mengidentifikasi user spesifik; `status=done` adalah Query Param untuk memfilter koleksi"
+        },
+        {
+          "id": "b",
+          "text": "Both are HTTP Headers",
+          "text_id": "Keduanya adalah HTTP Header"
+        },
+        {
+          "id": "c",
+          "text": "`42` is a Query Param and `status=done` is the Request Body",
+          "text_id": "`42` adalah Query Param dan `status=done` adalah Request Body"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Path params identify a resource hierarchy (`/users/:id`), while query params filter, sort, or paginate collections.",
+      "explanation_id": "Path param mengidentifikasi hierarki resource (`/users/:id`), sedangkan query param dipakai untuk filter, sort, dan pagination."
+    },
+    {
+      "id": "m3-pre-q6-route-shadowing",
+      "kind": "spot_the_bug",
+      "prompt": "Requests to `GET /tasks/summary` always hit the `/:id` handler with `id = 'summary'`. Select the line causing route shadowing.",
+      "prompt_id": "Request ke `GET /tasks/summary` selalu masuk ke handler `/:id` dengan `id = 'summary'`. Pilih baris penyebab route shadowing.",
+      "language": "javascript",
+      "code": "router.get('/tasks', listTasks);\nrouter.get('/tasks/:id', getTaskById);\nrouter.get('/tasks/summary', getTaskSummary);",
+      "correct_lines": [
+        2
+      ],
+      "explanation": "Dynamic wildcard route `/tasks/:id` matches `'summary'` before the static route `/tasks/summary` is ever checked. Always register static routes before parameterized routes.",
+      "explanation_id": "Route dinamis `/tasks/:id` menangkap `'summary'` sebelum route statis `/tasks/summary` diperiksa. Selalu daftarkan route statis lebih dulu."
+    }
+  ]
+}

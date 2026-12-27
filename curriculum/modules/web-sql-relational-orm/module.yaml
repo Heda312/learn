@@ -1,0 +1,60 @@
+id: web-sql-relational-orm
+title: Relational Databases, SQL & ORM Engineering
+domain: web
+difficulty: intermediate
+estimated_hours: 9
+prerequisites:
+- web-backend-framework-validation
+pass_thresholds:
+  pretest_skip_score: 80
+  posttest_pass_score: 80
+units:
+- id: lesson-1-relational-modeling-and-sql-queries
+  type: feynman
+  title: Relational Modeling (1:1, 1:N, M:N), Core SQL & Indexing
+  file: lessons/01-relational-modeling-and-sql-queries.md
+  file_id: lessons/01-relational-modeling-and-sql-queries.id.md
+  feynman_prompt: Explain in 2-3 sentences why storing a foreign key user_id on tasks (1:N) with a B-Tree index is faster
+    and safer than storing a comma-separated list of task IDs inside the users table.
+  feynman_prompt_id: Jelaskan dalam 2-3 kalimat mengapa menyimpan foreign key user_id pada tabel tasks (1:N) disertai B-Tree
+    index jauh lebih cepat dan aman dibandingkan menyimpan daftar ID task dipisahkan koma di tabel users.
+- id: lesson-2-orm-migrations-seeding-and-n-plus-1
+  type: feynman
+  title: ORM (Drizzle & Prisma), Migrations, Seeding & Solving N+1
+  file: lessons/02-orm-migrations-seeding-and-n-plus-1.md
+  file_id: lessons/02-orm-migrations-seeding-and-n-plus-1.id.md
+  feynman_prompt: Explain in 2-3 sentences what the N+1 query problem is when listing users with their tasks, and how a SQL
+    JOIN or batched IN query eliminates it.
+  feynman_prompt_id: Jelaskan dalam 2-3 kalimat apa itu masalah query N+1 saat menampilkan daftar user beserta task-nya, dan
+    bagaimana SQL JOIN atau batched IN query menghilangkannya.
+- id: lab-0-query-builder-and-relational-join
+  type: lab
+  level: under_the_hood
+  lab_runtime: web
+  title: 'Lab 0: Parameterized SQL Query Builder & Indexed JOIN Simulator'
+- id: lab-1-clean-users-tasks-schema-queries
+  type: lab
+  level: clean_build
+  lab_runtime: web
+  title: 'Case 1 (Clean Build): Relational Users, Tasks & Tags Schema (1:N & M:N)'
+- id: lab-2-messy-migrations-seeding-and-transactions
+  type: lab
+  level: messy_reality
+  lab_runtime: web
+  title: 'Case 2 (Messy Reality): Idempotent Migrations, Seeding & Atomic Rollback'
+- id: lab-3-fire-sql-injection-and-n-plus-1
+  type: lab
+  level: production_fire
+  lab_runtime: web
+  title: 'Case 3 (Production Fire): SQL Injection Leak & N+1 Query Storm Incident'
+- id: capstone-task-manager-with-db
+  type: capstone
+  lab_runtime: web
+  title: 'Mini Capstone: Relational Task Manager API (Users & Tasks 1:N + Migrations)'
+  grill_me_focus:
+  - Why must database schema changes go through versioned migration files instead of manually editing tables in production?
+  - How do parameterized queries ($1, $2 or ?) stop SQL injection even when a user types `' OR '1'='1` in a search box?
+  grill_me_focus_id:
+  - Mengapa perubahan skema database harus melalui file migrasi berversi alih-alih mengedit tabel secara manual di produksi?
+  - Bagaimana parameterized query ($1, $2 atau ?) menghentikan SQL injection meski pengguna mengetik `' OR '1'='1` di kolom
+    pencarian?

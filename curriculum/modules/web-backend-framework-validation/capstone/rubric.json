@@ -1,0 +1,21 @@
+{
+  "module_id": "web-backend-framework-validation",
+  "pass_criteria": [
+    "Separates routes, controllers, services, schemas, and errors into distinct modules",
+    "Validates request body & query params and strips unknown fields",
+    "Returns consistent JSON error envelope without leaking internal stack traces"
+  ],
+  "pass_criteria_id": [
+    "Memisahkan routes, controllers, services, schemas, dan errors ke dalam modul terpisah",
+    "Memvalidasi request body & query params serta membuang field tak dikenal",
+    "Mengembalikan format JSON error yang konsisten tanpa membocorkan stack trace internal"
+  ],
+  "grill_me_questions": [
+    "If you swapped Node's http module for Fastify or Hono tomorrow, which folders would change and which folders would stay 100% untouched?",
+    "Why is a uniform error envelope `{ success: false, error: { code, message } }` valuable for frontend and mobile teams?"
+  ],
+  "grill_me_questions_id": [
+    "Jika besok Anda mengganti modul http Node dengan Fastify atau Hono, folder mana yang berubah dan folder mana yang tetap 100% utuh?",
+    "Mengapa format amplop error seragam `{ success: false, error: { code, message } }` sangat penting bagi tim frontend dan mobile?"
+  ]
+}

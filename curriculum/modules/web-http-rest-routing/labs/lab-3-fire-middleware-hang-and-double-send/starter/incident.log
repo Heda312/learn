@@ -1,0 +1,3 @@
+2026-12-27T04:10:01Z [ERROR] ERR_HTTP_HEADERS_SENT on GET /tasks/stats when x-api-key header is missing
+2026-12-27T04:10:05Z [WARN]  GET /tasks/stats returned 404 {error:'Task stats not found'} (shadowed by /tasks/:id!)
+2026-12-27T04:10:12Z [ERROR] PATCH /tasks/1 wiped out `title` to undefined when only `{ done: true }` was sent

@@ -1,0 +1,21 @@
+{
+  "module_id": "web-auth-security-production",
+  "pass_criteria": [
+    "Hashes passwords with salted scrypt and signs/verifies HS256 JWTs with timingSafeEqual",
+    "Isolates tasks per user (USER sees/deletes only own tasks; ADMIN sees/deletes all)",
+    "Enforces strict CORS allowlist, input sanitization, and 429 rate limiting"
+  ],
+  "pass_criteria_id": [
+    "Melakukan hashing password dengan scrypt bersalt dan verifikasi JWT HS256 memakai timingSafeEqual",
+    "Mengisolasi task per pengguna (USER hanya melihat/menghapus miliknya; ADMIN bisa semua)",
+    "Menerapkan CORS allowlist ketat, sanitasi input, dan rate limiting 429"
+  ],
+  "grill_me_questions": [
+    "Why should GET /tasks filter by `req.user.sub` from the verified JWT rather than trusting a `?userId=` query parameter?",
+    "How would you handle token revocation if a user clicks 'Log out of all devices'?"
+  ],
+  "grill_me_questions_id": [
+    "Mengapa GET /tasks harus memfilter memakai `req.user.sub` dari JWT terverifikasi daripada mempercayai query parameter `?userId=`?",
+    "Bagaimana Anda menangani pencabutan token jika pengguna menekan tombol 'Keluar dari semua perangkat'?"
+  ]
+}

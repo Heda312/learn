@@ -1,0 +1,170 @@
+{
+  "module_id": "web-testing-docs-deployment",
+  "test_type": "posttest",
+  "questions": [
+    {
+      "id": "m7-post-q1-live-vs-ready",
+      "kind": "scenario_choice",
+      "prompt": "PostgreSQL briefly loses network connectivity for 5 seconds, while your Node.js process is completely healthy. What should `/health/live` and `/health/ready` return?",
+      "prompt_id": "PostgreSQL sempat terputus 5 detik, sementara proses Node.js masih sehat. Apa yang harus dikembalikan oleh `/health/live` dan `/health/ready`?",
+      "options": [
+        {
+          "id": "a",
+          "text": "`/health/live` returns 200 (do not restart Node); `/health/ready` returns 503 (pause routing traffic until DB reconnects)",
+          "text_id": "`/health/live` mengembalikan 200 (jangan restart Node); `/health/ready` mengembalikan 503 (tahan traffic sampai DB tersambung kembali)"
+        },
+        {
+          "id": "b",
+          "text": "Both return 200 so users get 500 errors",
+          "text_id": "Keduanya mengembalikan 200 sehingga pengguna menerima error 500"
+        },
+        {
+          "id": "c",
+          "text": "`/health/live` kills the container immediately",
+          "text_id": "`/health/live` langsung mematikan container"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Restarting healthy app containers when the DB blips causes a thundering restart storm! Readiness (503) cleanly pauses traffic until dependencies recover.",
+      "explanation_id": "Me-restart container aplikasi yang sehat saat DB berkedip justru memicu badai restart! Readiness (503) menghentikan traffic sementara sampai DB pulih."
+    },
+    {
+      "id": "m7-post-q2-shared-test-state",
+      "kind": "spot_the_bug",
+      "prompt": "Test #2 passes when run alone, but fails randomly when run after Test #1 because both mutate the same global `tasks` array. Select the line causing test pollution.",
+      "prompt_id": "Test #2 lulus saat dijalankan sendiri, tetapi gagal saat dijalankan setelah Test #1 karena keduanya memakai array `tasks` global yang sama. Pilih baris penyebab polusi test.",
+      "language": "javascript",
+      "code": "const service = new TaskService();\nit('creates task', () => { service.create({ title: 'A' }); });\nit('starts empty', () => { expect(service.list()).toEqual([]); });",
+      "correct_lines": [
+        1
+      ],
+      "explanation": "Instantiate a fresh `TaskService` inside `beforeEach()` (or inside each test) so tests are 100% isolated and order-independent.",
+      "explanation_id": "Buat instance `TaskService` baru di dalam `beforeEach()` (atau di setiap test) agar semua test terisolasi 100% dan tidak bergantung urutan."
+    },
+    {
+      "id": "m7-post-q3-compose-restart",
+      "kind": "config_fix",
+      "prompt": "Fill in the `docker-compose.yml` restart policy that keeps your API running 24/7 after crashes or server reboots unless manually stopped.",
+      "prompt_id": "Lengkapi kebijakan restart di `docker-compose.yml` agar API tetap berjalan 24/7 setelah crash atau reboot server kecuali dihentikan manual.",
+      "template_with_blank": "services:\n  api:\n    restart: ____",
+      "accepted_patterns": [
+        "^(unless-stopped|always)$"
+      ],
+      "explanation": "`restart: unless-stopped` automatically restarts the API container on crash or host reboot while respecting manual `docker compose stop`.",
+      "explanation_id": "`restart: unless-stopped` otomatis menyalakan ulang container API saat crash atau reboot server, namun tetap menghormati `docker compose stop` manual."
+    },
+    {
+      "id": "m7-post-q4-multistage-order",
+      "kind": "parsons_order",
+      "prompt": "Order the stages of a secure, minimal multi-stage Node.js/TypeScript Dockerfile.",
+      "prompt_id": "Urutkan tahapan pada multi-stage Dockerfile Node.js/TypeScript yang aman dan ramping.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Builder stage (`FROM node:20-alpine AS builder`): install all deps and compile TypeScript (`npm run build`)",
+          "text_id": "Tahap Builder (`FROM node:20-alpine AS builder`): install semua dependensi dan compile TypeScript (`npm run build`)"
+        },
+        {
+          "id": "s2",
+          "text": "Runtime stage (`FROM node:20-alpine`): install production-only deps (`npm ci --omit=dev`)",
+          "text_id": "Tahap Runtime (`FROM node:20-alpine`): install dependensi produksi saja (`npm ci --omit=dev`)"
+        },
+        {
+          "id": "s3",
+          "text": "Copy compiled `dist/` from `--from=builder` into runtime stage",
+          "text_id": "Salin hasil compile `dist/` dari `--from=builder` ke tahap runtime"
+        },
+        {
+          "id": "s4",
+          "text": "Switch to `USER node`, declare `HEALTHCHECK`, and start server with `CMD [\"node\", \"dist/server.js\"]`",
+          "text_id": "Pindah ke `USER node`, definisikan `HEALTHCHECK`, dan jalankan server dengan `CMD [\"node\", \"dist/server.js\"]`"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "explanation": "Multi-stage builds strip compilers, devDependencies, and TypeScript source from the final image—shrinking size and attack surface.",
+      "explanation_id": "Multi-stage build membuang compiler, devDependencies, dan source TS dari image akhir—memperkecil ukuran dan celah keamanan."
+    },
+    {
+      "id": "m7-post-q5-openapi-security",
+      "kind": "scenario_choice",
+      "prompt": "In an OpenAPI 3.0 spec, where do you declare that protected endpoints require a `Bearer` JWT so Swagger UI displays an 'Authorize' lock button?",
+      "prompt_id": "Pada spesifikasi OpenAPI 3.0, di mana Anda mendeklarasikan bahwa endpoint terproteksi membutuhkan JWT `Bearer` agar Swagger UI menampilkan tombol gembok 'Authorize'?",
+      "options": [
+        {
+          "id": "a",
+          "text": "`components.securitySchemes.bearerAuth` (`type: 'http', scheme: 'bearer', bearerFormat: 'JWT'`) referenced by `security` on operations",
+          "text_id": "`components.securitySchemes.bearerAuth` (`type: 'http', scheme: 'bearer', bearerFormat: 'JWT'`) yang dirujuk oleh `security` di endpoint"
+        },
+        {
+          "id": "b",
+          "text": "Inside `info.description` as plain text",
+          "text_id": "Di dalam `info.description` sebagai teks biasa"
+        },
+        {
+          "id": "c",
+          "text": "Inside `package.json` scripts",
+          "text_id": "Di dalam scripts `package.json`"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Defining `components.securitySchemes` lets Swagger UI automatically inject `Authorization: Bearer <token>` when testing endpoints.",
+      "explanation_id": "Mendefinisikan `components.securitySchemes` membuat Swagger UI otomatis menyisipkan header `Authorization: Bearer <token>` saat menguji endpoint."
+    },
+    {
+      "id": "m7-post-q6-dockerignore",
+      "kind": "scenario_choice",
+      "prompt": "Why is a `.dockerignore` file containing `node_modules`, `.env`, and `.git` essential in every backend repo?",
+      "prompt_id": "Mengapa file `.dockerignore` yang berisi `node_modules`, `.env`, dan `.git` wajib ada di setiap repositori backend?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Prevents leaking local `.env` secrets and gigabytes of host `node_modules`/`.git` history into the Docker build context and image",
+          "text_id": "Mencegah bocornya rahasia `.env` lokal serta ratusan MB `node_modules`/`.git` dari laptop masuk ke Docker build context dan image"
+        },
+        {
+          "id": "b",
+          "text": "It compiles TypeScript into WebAssembly",
+          "text_id": "Untuk mengompilasi TypeScript menjadi WebAssembly"
+        },
+        {
+          "id": "c",
+          "text": "Docker refuses to build without a `.dockerignore` file",
+          "text_id": "Docker menolak build jika tidak ada `.dockerignore`"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Without `.dockerignore`, `COPY . .` can accidentally ship your local `.env` secrets straight into a public Docker image!",
+      "explanation_id": "Tanpa `.dockerignore`, `COPY . .` bisa tidak sengaja memasukkan file `.env` rahasia laptop Anda ke dalam image Docker!"
+    },
+    {
+      "id": "m7-post-q7-db-port-exposure",
+      "kind": "spot_the_bug",
+      "prompt": "This `docker-compose.yml` exposes the PostgreSQL database port publicly to the entire internet on the host machine instead of keeping it private inside the Docker network. Select the risky line.",
+      "prompt_id": "`docker-compose.yml` ini membuka port database PostgreSQL ke seluruh internet di mesin host alih-alih menjaganya privat di dalam jaringan Docker. Pilih baris yang berisiko.",
+      "language": "yaml",
+      "code": "services:\n  db:\n    image: postgres:16-alpine\n    ports:\n      - \"0.0.0.0:5432:5432\"",
+      "correct_lines": [
+        5
+      ],
+      "explanation": "In production, omit `ports` on `db` (or bind to `127.0.0.1:5432:5432` for local dev) so only containers on the private Docker network can reach Postgres.",
+      "explanation_id": "Di produksi, hilangkan `ports` pada `db` (atau ikat ke `127.0.0.1:5432:5432` untuk dev lokal) agar hanya container di jaringan Docker internal yang bisa mengakses Postgres."
+    },
+    {
+      "id": "m7-post-q8-healthcheck-instruction",
+      "kind": "config_fix",
+      "prompt": "Fill in the Dockerfile instruction that tells Docker how to periodically test whether the API container is healthy.",
+      "prompt_id": "Lengkapi instruksi Dockerfile yang memberi tahu Docker cara mengecek berkala apakah container API masih sehat.",
+      "template_with_blank": "____ --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:3000/health/live || exit 1",
+      "accepted_patterns": [
+        "^HEALTHCHECK$"
+      ],
+      "explanation": "`HEALTHCHECK` lets Docker and orchestrators detect hung Node.js processes and auto-heal or route traffic away.",
+      "explanation_id": "`HEALTHCHECK` memungkinkan Docker dan orkestrator mendeteksi proses Node.js yang hang lalu memulihkannya otomatis."
+    }
+  ]
+}

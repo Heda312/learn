@@ -1,0 +1,131 @@
+{
+  "module_id": "web-testing-docs-deployment",
+  "test_type": "pretest",
+  "questions": [
+    {
+      "id": "m7-pre-q1-docker-layer-cache",
+      "kind": "spot_the_bug",
+      "prompt": "Every single 1-line edit to `src/app.ts` forces `npm ci` to re-download all dependencies from scratch! Select the line breaking Docker layer caching.",
+      "prompt_id": "Setiap edit 1 baris pada `src/app.ts` memaksa `npm ci` mengunduh ulang seluruh dependensi dari nol! Pilih baris yang merusak Docker layer cache.",
+      "language": "dockerfile",
+      "code": "FROM node:20-alpine\nWORKDIR /app\nCOPY . .\nRUN npm ci --omit=dev\nCMD [\"node\", \"dist/server.js\"]",
+      "correct_lines": [
+        3
+      ],
+      "explanation": "Copy `package*.json` and run `npm ci` BEFORE `COPY . .` so Docker reuses the cached dependency layer whenever source code changes.",
+      "explanation_id": "Salin `package*.json` dan jalankan `npm ci` SEBELUM `COPY . .` agar Docker memakai ulang layer cache dependensi setiap kali kode aplikasi berubah."
+    },
+    {
+      "id": "m7-pre-q2-unit-vs-integration",
+      "kind": "scenario_choice",
+      "prompt": "What is the key difference between a Unit Test and an Integration Test for a backend API?",
+      "prompt_id": "Apa perbedaan utama antara Unit Test dan Integration Test untuk sebuah backend API?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Unit tests verify one isolated function/service in milliseconds with mocked dependencies; Integration tests exercise real HTTP routing, middleware, validation, and storage together",
+          "text_id": "Unit test menguji satu fungsi/service terisolasi dalam milidetik dengan dependency di-mock; Integration test menguji routing HTTP, middleware, validasi, dan penyimpanan bersama-sama"
+        },
+        {
+          "id": "b",
+          "text": "Unit tests only run in production; Integration tests only run in browsers",
+          "text_id": "Unit test hanya berjalan di produksi; Integration test hanya berjalan di browser"
+        },
+        {
+          "id": "c",
+          "text": "Integration tests replace the need for OpenAPI specs",
+          "text_id": "Integration test menggantikan kebutuhan spesifikasi OpenAPI"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Both complement each other: unit tests give instant feedback on business logic, while integration tests catch wiring, middleware, and serialization bugs.",
+      "explanation_id": "Keduanya saling melengkapi: unit test memberi umpan balik instan pada logika bisnis, sementara integration test menangkap bug wiring, middleware, dan serialisasi."
+    },
+    {
+      "id": "m7-pre-q3-openapi-version",
+      "kind": "config_fix",
+      "prompt": "Fill in the required top-level OpenAPI 3.0 version string inside `openapi.json`.",
+      "prompt_id": "Lengkapi string versi OpenAPI 3.0 wajib di level teratas `openapi.json`.",
+      "template_with_blank": "{\n  \"openapi\": \"____\",\n  \"info\": { \"title\": \"Task API\", \"version\": \"1.0.0\" }\n}",
+      "accepted_patterns": [
+        "^3\\.[01]\\.[0-9]+$"
+      ],
+      "explanation": "OpenAPI 3.0/3.1 documents must declare `\"openapi\": \"3.0.3\"` (or `3.1.0`) so Swagger UI and SDK generators can parse them.",
+      "explanation_id": "Dokumen OpenAPI 3.0/3.1 wajib mendeklarasikan `\"openapi\": \"3.0.3\"` (atau `3.1.0`) agar Swagger UI dan generator SDK bisa mem-parsing-nya."
+    },
+    {
+      "id": "m7-pre-q4-graceful-shutdown-order",
+      "kind": "parsons_order",
+      "prompt": "Order the steps a Node.js backend should execute when Docker sends `SIGTERM` during a rolling deploy.",
+      "prompt_id": "Urutkan langkah yang harus dijalankan backend Node.js saat Docker mengirim sinyal `SIGTERM` selama rolling deploy.",
+      "items": [
+        {
+          "id": "s1",
+          "text": "Mark readiness probe as unhealthy so load balancer stops sending new traffic",
+          "text_id": "Tandai readiness probe menjadi tidak siap agar load balancer berhenti mengirim traffic baru"
+        },
+        {
+          "id": "s2",
+          "text": "Call `server.close()` to stop accepting new connections while letting in-flight requests finish",
+          "text_id": "Panggil `server.close()` agar berhenti menerima koneksi baru sambil menyelesaikan request yang sedang berjalan"
+        },
+        {
+          "id": "s3",
+          "text": "Close database connection pools cleanly",
+          "text_id": "Tutup database connection pool secara bersih"
+        },
+        {
+          "id": "s4",
+          "text": "Exit process with code 0 (`process.exit(0)`)",
+          "text_id": "Keluar dari proses dengan exit code 0 (`process.exit(0)`)"
+        }
+      ],
+      "correct_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "explanation": "Graceful shutdown prevents dropped 502 requests and half-written database transactions during deployments.",
+      "explanation_id": "Graceful shutdown mencegah error 502 dan transaksi database terputus di tengah jalan saat deployment."
+    },
+    {
+      "id": "m7-pre-q5-nonroot-user",
+      "kind": "config_fix",
+      "prompt": "Fill in the Dockerfile instruction used to drop root privileges and run Node.js as the built-in `node` user.",
+      "prompt_id": "Lengkapi instruksi Dockerfile untuk melepas hak akses root dan menjalankan Node.js sebagai user bawaan `node`.",
+      "template_with_blank": "____ node\nCMD [\"node\", \"dist/server.js\"]",
+      "accepted_patterns": [
+        "^USER$"
+      ],
+      "explanation": "Running as `USER node` enforces least privilege so a container breakout or RCE cannot modify system files as root.",
+      "explanation_id": "Menjalankan container sebagai `USER node` menerapkan prinsip least privilege agar celah RCE tidak memiliki akses root di dalam container."
+    },
+    {
+      "id": "m7-pre-q6-docker-secrets",
+      "kind": "scenario_choice",
+      "prompt": "Why must you NEVER write `ENV JWT_SECRET=my_prod_secret` directly inside a `Dockerfile`?",
+      "prompt_id": "Mengapa Anda TIDAK BOLEH menulis `ENV JWT_SECRET=my_prod_secret` langsung di dalam `Dockerfile`?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Secrets baked into Dockerfile layers stay permanently visible via `docker history` and in Git/image registries",
+          "text_id": "Rahasia yang tertanam di layer Dockerfile tetap terlihat permanen lewat `docker history`, Git, dan image registry"
+        },
+        {
+          "id": "b",
+          "text": "Docker cannot read ENV variables longer than 8 characters",
+          "text_id": "Docker tidak bisa membaca variabel ENV lebih dari 8 karakter"
+        },
+        {
+          "id": "c",
+          "text": "Node.js ignores ENV variables in Alpine Linux",
+          "text_id": "Node.js mengabaikan variabel ENV di Alpine Linux"
+        }
+      ],
+      "correct_option_id": "a",
+      "explanation": "Inject secrets at runtime via `docker-compose.yml` (`env_file` / environment) or a cloud secret manager—never bake them into images.",
+      "explanation_id": "Suntikkan rahasia saat runtime melalui `docker-compose.yml` (`env_file` / environment) atau secret manager—jangan pernah menanamnya ke dalam image."
+    }
+  ]
+}

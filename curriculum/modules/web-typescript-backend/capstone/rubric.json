@@ -1,0 +1,21 @@
+{
+  "module_id": "web-typescript-backend",
+  "pass_criteria": [
+    "tsconfig.json enables strict: true and noUncheckedIndexedAccess: true",
+    "types.ts defines generic ApiResult<T> and Pick-based ExportedPost with zero any",
+    "exporter.mjs validates runtime payload shape and returns discriminated Result<T, E>"
+  ],
+  "pass_criteria_id": [
+    "tsconfig.json mengaktifkan strict: true dan noUncheckedIndexedAccess: true",
+    "types.ts mendefinisikan generic ApiResult<T> dan ExportedPost berbasis Pick tanpa any",
+    "exporter.mjs memvalidasi bentuk payload saat runtime dan mengembalikan discriminated Result<T, E>"
+  ],
+  "grill_me_questions": [
+    "Why did we keep a runtime guard in exporter.mjs even though types.ts already defines the Post interface?",
+    "How does returning a discriminated union ApiResult<T> change how callers handle errors compared to throwing raw exceptions?"
+  ],
+  "grill_me_questions_id": [
+    "Mengapa kita tetap memasang runtime guard di exporter.mjs padahal types.ts sudah mendefinisikan interface Post?",
+    "Bagaimana mengembalikan discriminated union ApiResult<T> mengubah cara pemanggil menangani error dibandingkan melempar exception mentah?"
+  ]
+}
