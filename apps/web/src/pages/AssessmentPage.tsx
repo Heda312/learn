@@ -27,6 +27,7 @@ import type {
 import { apiClient } from "../api/client";
 import { AssessmentQuestionCard } from "../components/assessments/AssessmentQuestionCard";
 import { useI18n } from "../context/I18nContext";
+import { useWorkspaceStatus } from "../context/WorkspaceStatusContext";
 import {
   buildInitialAnswerMap,
   collectCompleteAnswers,
@@ -35,6 +36,7 @@ import {
 
 export function AssessmentPage() {
   const { locale, t } = useI18n();
+  const { notifyProgressUpdated } = useWorkspaceStatus();
   const { moduleId, testType } = useParams<{
     moduleId: string;
     testType: string;
@@ -143,6 +145,7 @@ export function AssessmentPage() {
         locale,
       });
       setSubmission(res);
+      notifyProgressUpdated();
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setError(

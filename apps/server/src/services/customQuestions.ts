@@ -2,6 +2,8 @@ import { and, asc, eq } from "drizzle-orm";
 import {
   AssessmentFileSchema,
   AssessmentQuestionSchema,
+  DEFAULT_LOCALE,
+  type ActiveQuestionItem,
   type AssessmentFile,
   type AssessmentQuestion,
   type AssessmentTestType,
@@ -15,16 +17,19 @@ import {
   type ImportCustomQuestionsResponse,
   type Locale,
   type ModuleCustomQuestionsResponse,
+  type ReorderCustomQuestionsRequest,
+  type ReorderCustomQuestionsResponse,
 } from "@learnforge/shared";
-import {
-  localizeModuleConfig,
-  type CurriculumLoader,
-  type CurriculumSnapshot,
-  type CustomQuestionOverlayRecord,
-  type LoadedModule,
+import type {
+  CurriculumLoader,
+  CurriculumSnapshot,
+  CustomQuestionOverlayRecord,
+  CustomQuestionSetRecord,
+  LoadedModule,
 } from "../curriculum/loader.js";
 import {
   customQuestions,
+  customQuestionSets,
   type CustomQuestionRow,
   type DatabaseHandle,
   type LearnForgeDb,
@@ -50,6 +55,17 @@ function parseStoredQuestion(rawJson: string): AssessmentQuestion | null {
     return validated.data;
   } catch {
     return null;
+  }
+}
+
+function parseStringArrayJson(rawJson: string | null | undefined): string[] {
+  if (!rawJson) return [];
+  try {
+    const parsed = JSON.parse(rawJson) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is string => typeof item === "string" && item.length > 0);
+  } catch {
+    return [];
   }
 }
 
@@ -93,10 +109,108 @@ export function listAllCustomQuestionOverlays(
   return records;
 }
 
+export function listAllCustomQuestionSets(
+  db: LearnForgeDb,
+): CustomQuestionSetRecord[] {
+  const rows = db.select().from(customQuestionSets).all();
+  return rows.map((row) => ({
+    moduleId: row.moduleId,
+    testType: row.testType,
+    orderedIds: parseStringArrayJson(row.orderedIdsJson),
+    hiddenBaseIds: parseStringArrayJson(row.hiddenBaseIdsJson),
+  }));
+}
+
+function getQuestionSetRow(
+  db: LearnForgeDb,
+  moduleId: string,
+  testType: AssessmentTestType,
+): { orderedIds: string[]; hiddenBaseIds: string[] } {
+  const row = db
+    .select()
+    .from(customQuestionSets)
+    .where(
+      and(
+        eq(customQuestionSets.moduleId, moduleId),
+        eq(customQuestionSets.testType, testType),
+      ),
+    )
+    .get();
+
+  if (!row) {
+    return { orderedIds: [], hiddenBaseIds: [] };
+  }
+  return {
+    orderedIds: parseStringArrayJson(row.orderedIdsJson),
+    hiddenBaseIds: parseStringArrayJson(row.hiddenBaseIdsJson),
+  };
+}
+
+function upsertQuestionSetRow(
+  db: LearnForgeDb,
+  moduleId: string,
+  testType: AssessmentTestType,
+  orderedIds: string[],
+  hiddenBaseIds: string[],
+  now: number,
+): void {
+  const dedupOrdered = Array.from(new Set(orderedIds));
+  const dedupHidden = Array.from(new Set(hiddenBaseIds));
+
+  if (dedupOrdered.length === 0 && dedupHidden.length === 0) {
+    db.delete(customQuestionSets)
+      .where(
+        and(
+          eq(customQuestionSets.moduleId, moduleId),
+          eq(customQuestionSets.testType, testType),
+        ),
+      )
+      .run();
+    return;
+  }
+
+  const existing = db
+    .select()
+    .from(customQuestionSets)
+    .where(
+      and(
+        eq(customQuestionSets.moduleId, moduleId),
+        eq(customQuestionSets.testType, testType),
+      ),
+    )
+    .get();
+
+  if (existing) {
+    db.update(customQuestionSets)
+      .set({
+        orderedIdsJson: JSON.stringify(dedupOrdered),
+        hiddenBaseIdsJson: JSON.stringify(dedupHidden),
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(customQuestionSets.moduleId, moduleId),
+          eq(customQuestionSets.testType, testType),
+        ),
+      )
+      .run();
+  } else {
+    db.insert(customQuestionSets)
+      .values({
+        moduleId,
+        testType,
+        orderedIdsJson: JSON.stringify(dedupOrdered),
+        hiddenBaseIdsJson: JSON.stringify(dedupHidden),
+        updatedAt: now,
+      })
+      .run();
+  }
+}
+
 export function listCustomQuestionsOverview(
   db: LearnForgeDb,
   snapshot: CurriculumSnapshot,
-  locale: Locale = "en",
+  _locale: Locale = DEFAULT_LOCALE,
 ): CustomQuestionsOverviewResponse {
   const allRows = db
     .select()
@@ -116,12 +230,11 @@ export function listCustomQuestionsOverview(
   )
     .sort((a, b) => a.config.id.localeCompare(b.config.id))
     .map((loaded) => {
-      const localized = localizeModuleConfig(loaded.config, locale);
       const basePre = loaded.basePretest ?? loaded.pretest;
       const basePost = loaded.basePosttest ?? loaded.posttest;
       return {
         moduleId: loaded.config.id,
-        title: localized.title,
+        title: loaded.config.title,
         domain: loaded.config.domain,
         basePretestCount: basePre.questions.length,
         customPretestCount: countByKey.get(`${loaded.config.id}:pretest`) ?? 0,
@@ -162,6 +275,7 @@ export function getModuleCustomQuestions(
   const baseIds = new Set(baseFile.questions.map((q) => q.id));
 
   const rows = getModuleCustomRows(db, loadedModule.config.id, testType);
+  const setConfig = getQuestionSetRow(db, loadedModule.config.id, testType);
   const customItems: CustomQuestionOverlayItem[] = [];
   const customIdSet = new Set<string>();
 
@@ -188,6 +302,26 @@ export function getModuleCustomQuestions(
     }),
   );
 
+  const activeQuestions: ActiveQuestionItem[] = mergedFile.questions.map(
+    (question) => {
+      const isBase = baseIds.has(question.id);
+      const isCustom = customIdSet.has(question.id);
+      const source = isBase
+        ? isCustom
+          ? "git_override"
+          : "git"
+        : "custom";
+      return { question, source };
+    },
+  );
+
+  const validHiddenBaseIds = setConfig.hiddenBaseIds.filter(
+    (id) => baseIds.has(id) && !customIdSet.has(id),
+  );
+  const hasCustomOrder = setConfig.orderedIds.length > 0;
+  const hasAnyOverlay =
+    customItems.length > 0 || validHiddenBaseIds.length > 0 || hasCustomOrder;
+
   return {
     moduleId: loadedModule.config.id,
     testType,
@@ -196,6 +330,10 @@ export function getModuleCustomQuestions(
     mergedCount: mergedFile.questions.length,
     baseQuestions,
     customQuestions: customItems,
+    activeQuestions,
+    hiddenBaseIds: validHiddenBaseIds,
+    hasCustomOrder,
+    hasAnyOverlay,
   };
 }
 
@@ -217,6 +355,8 @@ export function importCustomQuestions(
 
   const runTx = handle.sqlite.transaction(() => {
     const existingRows = getModuleCustomRows(handle.db, moduleId, req.testType);
+    const setConfig = getQuestionSetRow(handle.db, moduleId, req.testType);
+    const incomingIds = new Set(req.questions.map((q) => q.id));
 
     if (req.mode === "replace_custom") {
       if (existingRows.length > 0) {
@@ -247,6 +387,18 @@ export function importCustomQuestions(
           .run();
         createdCount += 1;
       }
+
+      const nextHidden = setConfig.hiddenBaseIds.filter(
+        (id) => !incomingIds.has(id),
+      );
+      upsertQuestionSetRow(
+        handle.db,
+        moduleId,
+        req.testType,
+        [],
+        nextHidden,
+        now,
+      );
       return;
     }
 
@@ -255,6 +407,7 @@ export function importCustomQuestions(
       existingByQuestionId.set(row.questionId, row);
     }
 
+    const nextOrdered = [...setConfig.orderedIds];
     for (const question of req.questions) {
       const existing = existingByQuestionId.get(question.id);
       if (existing) {
@@ -280,8 +433,23 @@ export function importCustomQuestions(
           })
           .run();
         createdCount += 1;
+        if (nextOrdered.length > 0 && !nextOrdered.includes(question.id)) {
+          nextOrdered.push(question.id);
+        }
       }
     }
+
+    const nextHidden = setConfig.hiddenBaseIds.filter(
+      (id) => !incomingIds.has(id),
+    );
+    upsertQuestionSetRow(
+      handle.db,
+      moduleId,
+      req.testType,
+      nextOrdered,
+      nextHidden,
+      now,
+    );
   });
 
   runTx();
@@ -316,10 +484,93 @@ export function deleteCustomQuestion(
   moduleId: string,
   testType: AssessmentTestType,
   questionId: string,
+  options?: { hideBase?: boolean },
 ): DeleteCustomQuestionResponse {
   const loadedModule = curriculumLoader.getSnapshot().modulesById.get(moduleId);
   if (!loadedModule) {
     throw new CustomQuestionError(`Module "${moduleId}" not found`, 404);
+  }
+
+  const baseFile = getBaseAssessment(loadedModule, testType);
+  const mergedFile = getMergedAssessment(loadedModule, testType);
+  const isBaseQuestion = baseFile.questions.some((q) => q.id === questionId);
+  const hideBase = options?.hideBase === true;
+  const now = Date.now();
+
+  if (hideBase && isBaseQuestion) {
+    const remainingActive = mergedFile.questions.filter(
+      (q) => q.id !== questionId,
+    );
+    if (remainingActive.length === 0) {
+      throw new CustomQuestionError(
+        "Cannot remove the last remaining active question from this assessment.",
+        400,
+      );
+    }
+
+    let deletedCount = 0;
+    const runTx = handle.sqlite.transaction(() => {
+      const deleted = handle.db
+        .delete(customQuestions)
+        .where(
+          and(
+            eq(customQuestions.moduleId, moduleId),
+            eq(customQuestions.testType, testType),
+            eq(customQuestions.questionId, questionId),
+          ),
+        )
+        .returning()
+        .all();
+
+      const setConfig = getQuestionSetRow(handle.db, moduleId, testType);
+      const nextHidden = Array.from(
+        new Set([...setConfig.hiddenBaseIds, questionId]),
+      );
+      const nextOrdered = setConfig.orderedIds.filter(
+        (id) => id !== questionId,
+      );
+      upsertQuestionSetRow(
+        handle.db,
+        moduleId,
+        testType,
+        nextOrdered,
+        nextHidden,
+        now,
+      );
+      deletedCount = Math.max(1, deleted.length);
+    });
+
+    runTx();
+
+    const nextSnapshot = curriculumLoader.load();
+    const updatedModule = nextSnapshot.modulesById.get(moduleId);
+    const totalCustomCount = getModuleCustomRows(
+      handle.db,
+      moduleId,
+      testType,
+    ).length;
+    const totalMergedCount = updatedModule
+      ? getMergedAssessment(updatedModule, testType).questions.length
+      : totalCustomCount;
+
+    return {
+      ok: true,
+      deletedCount,
+      totalCustomCount,
+      totalMergedCount,
+    };
+  }
+
+  if (!isBaseQuestion) {
+    const remainingActive = mergedFile.questions.filter(
+      (q) => q.id !== questionId,
+    );
+    if (remainingActive.length === 0 && !loadedModule.hasGitBase) {
+      throw new CustomQuestionError(
+        "Cannot delete the last remaining question in a custom module.",
+        400,
+      );
+    }
   }
 
   const deleted = handle.db
@@ -341,6 +592,20 @@ export function deleteCustomQuestion(
     );
   }
 
+  if (!isBaseQuestion) {
+    const setConfig = getQuestionSetRow(handle.db, moduleId, testType);
+    if (setConfig.orderedIds.includes(questionId)) {
+      upsertQuestionSetRow(
+        handle.db,
+        moduleId,
+        testType,
+        setConfig.orderedIds.filter((id) => id !== questionId),
+        setConfig.hiddenBaseIds,
+        now,
+      );
+    }
+  }
+
   const nextSnapshot = curriculumLoader.load();
   const updatedModule = nextSnapshot.modulesById.get(moduleId);
   const totalCustomCount = getModuleCustomRows(
@@ -360,6 +625,57 @@ export function deleteCustomQuestion(
   };
 }
 
+export function reorderCustomQuestions(
+  handle: DatabaseHandle,
+  curriculumLoader: CurriculumLoader,
+  moduleId: string,
+  req: ReorderCustomQuestionsRequest,
+): ReorderCustomQuestionsResponse {
+  const loadedModule = curriculumLoader.getSnapshot().modulesById.get(moduleId);
+  if (!loadedModule) {
+    throw new CustomQuestionError(`Module "${moduleId}" not found`, 404);
+  }
+
+  const mergedFile = getMergedAssessment(loadedModule, req.testType);
+  const activeIds = new Set(mergedFile.questions.map((q) => q.id));
+
+  for (const id of req.orderedQuestionIds) {
+    if (!activeIds.has(id)) {
+      throw new CustomQuestionError(
+        `Question "${id}" is not an active question in "${moduleId}" (${req.testType})`,
+        400,
+      );
+    }
+  }
+
+  const normalizedOrder = [...req.orderedQuestionIds];
+  for (const q of mergedFile.questions) {
+    if (!normalizedOrder.includes(q.id)) {
+      normalizedOrder.push(q.id);
+    }
+  }
+
+  const now = Date.now();
+  const setConfig = getQuestionSetRow(handle.db, moduleId, req.testType);
+  upsertQuestionSetRow(
+    handle.db,
+    moduleId,
+    req.testType,
+    normalizedOrder,
+    setConfig.hiddenBaseIds,
+    now,
+  );
+
+  curriculumLoader.load();
+
+  return {
+    ok: true,
+    moduleId,
+    testType: req.testType,
+    orderedQuestionIds: normalizedOrder,
+  };
+}
+
 export function clearCustomQuestions(
   handle: DatabaseHandle,
   curriculumLoader: CurriculumLoader,
@@ -371,16 +687,34 @@ export function clearCustomQuestions(
     throw new CustomQuestionError(`Module "${moduleId}" not found`, 404);
   }
 
-  const deleted = handle.db
-    .delete(customQuestions)
-    .where(
-      and(
-        eq(customQuestions.moduleId, moduleId),
-        eq(customQuestions.testType, testType),
-      ),
-    )
-    .returning()
-    .all();
+  let deletedCount = 0;
+  const runTx = handle.sqlite.transaction(() => {
+    const deleted = handle.db
+      .delete(customQuestions)
+      .where(
+        and(
+          eq(customQuestions.moduleId, moduleId),
+          eq(customQuestions.testType, testType),
+        ),
+      )
+      .returning()
+      .all();
+
+    const deletedSet = handle.db
+      .delete(customQuestionSets)
+      .where(
+        and(
+          eq(customQuestionSets.moduleId, moduleId),
+          eq(customQuestionSets.testType, testType),
+        ),
+      )
+      .returning()
+      .all();
+
+    deletedCount = deleted.length + (deleted.length === 0 ? deletedSet.length : 0);
+  });
+
+  runTx();
 
   const nextSnapshot = curriculumLoader.load();
   const updatedModule = nextSnapshot.modulesById.get(moduleId);
@@ -390,7 +724,7 @@ export function clearCustomQuestions(
 
   return {
     ok: true,
-    deletedCount: deleted.length,
+    deletedCount,
     totalCustomCount: 0,
     totalMergedCount,
   };

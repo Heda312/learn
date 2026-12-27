@@ -7,6 +7,7 @@ import {
   AssessmentFileSchema,
   CapstoneRubricSchema,
   CurriculumSyncResponseSchema,
+  DEFAULT_LOCALE,
   LearningPathSchema,
   ModuleSchema,
   type AssessmentFile,
@@ -18,8 +19,10 @@ import {
   type Locale,
   type ModuleConfig,
   type ModuleLessonContent,
+  type ModuleOverlaySource,
   type PublicAssessmentQuestion,
   type PublicAssessmentResponse,
+  type StarterArchiveFile,
 } from "@learnforge/shared";
 
 export interface CustomQuestionOverlayRecord {
@@ -28,8 +31,42 @@ export interface CustomQuestionOverlayRecord {
   question: AssessmentQuestion;
 }
 
+export interface CustomQuestionSetRecord {
+  moduleId: string;
+  testType: AssessmentTestType;
+  orderedIds: string[];
+  hiddenBaseIds: string[];
+}
+
+export interface CustomModuleOverlayRecord {
+  moduleId: string;
+  source: "git_override" | "custom";
+  config: ModuleConfig;
+  lessonsByUnitId: Record<string, string>;
+  lessonsIdByUnitId: Record<string, string>;
+  capstoneReadme: string | null;
+  capstoneReadmeId: string | null;
+  capstoneRubric: CapstoneRubric | null;
+  starterFiles: Record<string, StarterArchiveFile[]>;
+}
+
+export interface CustomPathPlacementRecord {
+  moduleId: string;
+  pathId: string;
+  milestoneId: string;
+  milestoneTitle: string | null;
+  position: number;
+}
+
+export interface QuestionSetOverlayConfig {
+  orderedIds: string[];
+  hiddenBaseIds: string[];
+}
+
 export interface LoadedModule {
   config: ModuleConfig;
+  source: ModuleOverlaySource;
+  hasGitBase: boolean;
   basePretest?: AssessmentFile;
   basePosttest?: AssessmentFile;
   pretest: AssessmentFile;
@@ -39,44 +76,125 @@ export interface LoadedModule {
   capstoneReadme: string | null;
   capstoneReadmeId?: string | null;
   capstoneRubric: CapstoneRubric | null;
+  overlayStarterFiles?: Record<string, StarterArchiveFile[]>;
+  questionSetConfig?: {
+    pretest: QuestionSetOverlayConfig;
+    posttest: QuestionSetOverlayConfig;
+  };
   moduleDir: string;
+}
+
+export function buildDefaultPlaceholderQuestion(
+  moduleId: string,
+  testType: AssessmentTestType,
+): AssessmentQuestion {
+  const testLabel = testType === "pretest" ? "Pre-test" : "Post-test";
+  return {
+    id: `${moduleId}-${testType}-starter-q1`,
+    kind: "scenario_choice",
+    prompt: `Starter ${testLabel} question for ${moduleId}. Replace this question in the Question Editor.`,
+    prompt_id: `Soal starter ${testLabel} untuk modul ${moduleId}. Ganti soal ini di Question Editor.`,
+    options: [
+      {
+        id: "opt-a",
+        text: "Review the module lessons and update this assessment in Curriculum Editor",
+        text_id:
+          "Pelajari materi modul ini dan perbarui asesmen di Curriculum Editor",
+      },
+      {
+        id: "opt-b",
+        text: "Skip editing this placeholder question",
+        text_id: "Lewati pengeditan soal placeholder ini",
+      },
+    ],
+    correct_option_id: "opt-a",
+    explanation:
+      "This starter question was automatically created for a custom module so the assessment remains runnable until edited.",
+    explanation_id:
+      "Soal starter ini dibuat otomatis untuk modul custom agar asesmen tetap dapat dijalankan sebelum diedit.",
+  };
 }
 
 export function mergeAssessmentQuestions(
   baseFile: AssessmentFile,
   customQuestions: ReadonlyArray<AssessmentQuestion>,
+  setConfig?: QuestionSetOverlayConfig,
 ): AssessmentFile {
-  if (customQuestions.length === 0) {
-    return baseFile;
-  }
+  const hiddenSet = new Set(setConfig?.hiddenBaseIds ?? []);
+  const orderedIds = setConfig?.orderedIds ?? [];
 
   const customById = new Map<string, AssessmentQuestion>();
-  const appended: AssessmentQuestion[] = [];
-  const baseIds = new Set(baseFile.questions.map((q) => q.id));
-
   for (const question of customQuestions) {
     customById.set(question.id, question);
   }
 
-  const merged: AssessmentQuestion[] = baseFile.questions.map(
-    (baseQ) => customById.get(baseQ.id) ?? baseQ,
-  );
+  const baseIds = new Set(baseFile.questions.map((q) => q.id));
+  const merged: AssessmentQuestion[] = [];
+
+  for (const baseQ of baseFile.questions) {
+    if (hiddenSet.has(baseQ.id) && !customById.has(baseQ.id)) {
+      continue;
+    }
+    merged.push(customById.get(baseQ.id) ?? baseQ);
+  }
 
   const appendedIds = new Set<string>();
   for (const question of customQuestions) {
     if (!baseIds.has(question.id) && !appendedIds.has(question.id)) {
-      appended.push(customById.get(question.id) ?? question);
+      merged.push(customById.get(question.id) ?? question);
       appendedIds.add(question.id);
     }
+  }
+
+  let finalQuestions = merged;
+  if (finalQuestions.length === 0) {
+    finalQuestions =
+      baseFile.questions.length > 0
+        ? [...baseFile.questions]
+        : [
+            buildDefaultPlaceholderQuestion(
+              baseFile.module_id,
+              baseFile.test_type,
+            ),
+          ];
+  }
+
+  if (orderedIds.length > 0) {
+    const orderIndex = new Map<string, number>();
+    for (let i = 0; i < orderedIds.length; i += 1) {
+      const id = orderedIds[i];
+      if (id !== undefined && !orderIndex.has(id)) {
+        orderIndex.set(id, i);
+      }
+    }
+
+    finalQuestions = [...finalQuestions].sort((a, b) => {
+      const idxA = orderIndex.get(a.id);
+      const idxB = orderIndex.get(b.id);
+      if (idxA !== undefined && idxB !== undefined) {
+        return idxA - idxB;
+      }
+      if (idxA !== undefined) return -1;
+      if (idxB !== undefined) return 1;
+      return 0;
+    });
   }
 
   return {
     module_id: baseFile.module_id,
     test_type: baseFile.test_type,
-    questions: [...merged, ...appended],
+    questions: finalQuestions,
   };
 }
 
+/**
+ * Global Language Policy:
+ * - Curriculum body prose (path descriptions, lesson Markdown, Feynman prompts,
+ *   Capstone READMEs/rubrics, assessment prompts/options/items/explanations)
+ *   follows the active app locale (default: Bahasa Indonesia "id").
+ * - Proper names (Learning Path titles, Milestone titles, Module titles,
+ *   Lesson/Lab/Capstone titles) and technical terms ALWAYS remain in English.
+ */
 export function pickLocaleText(
   locale: Locale,
   enText: string,
@@ -99,51 +217,101 @@ export function pickLocaleArray(
   return [...enItems];
 }
 
+/**
+ * Strips translated proper-name overrides (`title_id`) while preserving
+ * bilingual prose fields (`feynman_prompt_id`, `grill_me_focus_id`, `file_id`).
+ */
+export function normalizeModuleConfigNames(config: ModuleConfig): ModuleConfig {
+  return {
+    id: config.id,
+    title: config.title,
+    domain: config.domain,
+    difficulty: config.difficulty,
+    estimated_hours: config.estimated_hours,
+    prerequisites: [...config.prerequisites],
+    pass_thresholds: { ...config.pass_thresholds },
+    units: config.units.map((unit) => {
+      if (unit.type === "feynman") {
+        return {
+          id: unit.id,
+          type: "feynman",
+          ...(unit.title ? { title: unit.title } : {}),
+          file: unit.file,
+          ...(unit.file_id ? { file_id: unit.file_id } : {}),
+          feynman_prompt: unit.feynman_prompt,
+          ...(unit.feynman_prompt_id
+            ? { feynman_prompt_id: unit.feynman_prompt_id }
+            : {}),
+        };
+      }
+      if (unit.type === "lab") {
+        return {
+          id: unit.id,
+          type: "lab",
+          level: unit.level,
+          lab_runtime: unit.lab_runtime,
+          title: unit.title,
+          ...(unit.ml_thresholds ? { ml_thresholds: unit.ml_thresholds } : {}),
+        };
+      }
+      return {
+        id: unit.id,
+        type: "capstone",
+        lab_runtime: unit.lab_runtime,
+        title: unit.title,
+        ...(unit.grill_me_focus
+          ? { grill_me_focus: [...unit.grill_me_focus] }
+          : {}),
+        ...(unit.grill_me_focus_id
+          ? { grill_me_focus_id: [...unit.grill_me_focus_id] }
+          : {}),
+        ...(unit.ml_thresholds ? { ml_thresholds: unit.ml_thresholds } : {}),
+      };
+    }),
+  };
+}
+
 export function localizeLearningPath(
   learningPath: LearningPath,
-  locale: Locale,
+  locale: Locale = DEFAULT_LOCALE,
 ): LearningPath {
-  if (locale === "en") {
-    return learningPath;
-  }
   return {
-    ...learningPath,
-    title: pickLocaleText(locale, learningPath.title, learningPath.title_id),
+    id: learningPath.id,
+    // Learning Path & Milestone names ALWAYS remain in English
+    title: learningPath.title,
     description: pickLocaleText(
       locale,
       learningPath.description,
       learningPath.description_id,
     ),
     milestones: learningPath.milestones.map((m) => ({
-      ...m,
-      title: pickLocaleText(locale, m.title, m.title_id),
+      id: m.id,
+      title: m.title,
+      modules: [...m.modules],
     })),
   };
 }
 
 export function localizeModuleConfig(
   config: ModuleConfig,
-  locale: Locale,
+  locale: Locale = DEFAULT_LOCALE,
 ): ModuleConfig {
-  if (locale === "en") {
-    return config;
-  }
   return {
-    ...config,
-    title: pickLocaleText(locale, config.title, config.title_id),
+    id: config.id,
+    // Module & Unit names ALWAYS remain in English
+    title: config.title,
+    domain: config.domain,
+    difficulty: config.difficulty,
+    estimated_hours: config.estimated_hours,
+    prerequisites: [...config.prerequisites],
+    pass_thresholds: { ...config.pass_thresholds },
     units: config.units.map((unit) => {
       if (unit.type === "feynman") {
         return {
-          ...unit,
-          ...(unit.title || unit.title_id
-            ? {
-                title: pickLocaleText(
-                  locale,
-                  unit.title ?? unit.id,
-                  unit.title_id,
-                ),
-              }
-            : {}),
+          id: unit.id,
+          type: "feynman",
+          ...(unit.title ? { title: unit.title } : {}),
+          file: unit.file,
           feynman_prompt: pickLocaleText(
             locale,
             unit.feynman_prompt,
@@ -153,13 +321,19 @@ export function localizeModuleConfig(
       }
       if (unit.type === "lab") {
         return {
-          ...unit,
-          title: pickLocaleText(locale, unit.title, unit.title_id),
+          id: unit.id,
+          type: "lab",
+          level: unit.level,
+          lab_runtime: unit.lab_runtime,
+          title: unit.title,
+          ...(unit.ml_thresholds ? { ml_thresholds: unit.ml_thresholds } : {}),
         };
       }
       return {
-        ...unit,
-        title: pickLocaleText(locale, unit.title, unit.title_id),
+        id: unit.id,
+        type: "capstone",
+        lab_runtime: unit.lab_runtime,
+        title: unit.title,
         ...(unit.grill_me_focus
           ? {
               grill_me_focus: pickLocaleArray(
@@ -169,6 +343,7 @@ export function localizeModuleConfig(
               ),
             }
           : {}),
+        ...(unit.ml_thresholds ? { ml_thresholds: unit.ml_thresholds } : {}),
       };
     }),
   };
@@ -176,7 +351,7 @@ export function localizeModuleConfig(
 
 export function localizeModuleLessons(
   loaded: LoadedModule,
-  locale: Locale,
+  locale: Locale = DEFAULT_LOCALE,
 ): ModuleLessonContent[] {
   if (locale === "id" && loaded.lessonsId && loaded.lessonsId.length > 0) {
     return loaded.lessonsId;
@@ -186,7 +361,7 @@ export function localizeModuleLessons(
 
 export function localizeCapstoneReadme(
   loaded: LoadedModule,
-  locale: Locale,
+  locale: Locale = DEFAULT_LOCALE,
 ): string | null {
   if (locale === "id" && loaded.capstoneReadmeId) {
     return loaded.capstoneReadmeId;
@@ -196,13 +371,13 @@ export function localizeCapstoneReadme(
 
 export function localizeCapstoneRubric(
   rubric: CapstoneRubric | null,
-  locale: Locale,
+  locale: Locale = DEFAULT_LOCALE,
 ): CapstoneRubric | null {
-  if (!rubric || locale === "en") {
-    return rubric;
+  if (!rubric) {
+    return null;
   }
   return {
-    ...rubric,
+    module_id: rubric.module_id,
     pass_criteria: pickLocaleArray(
       locale,
       rubric.pass_criteria,
@@ -218,13 +393,14 @@ export function localizeCapstoneRubric(
 
 export function localizeQuestionExplanation(
   question: AssessmentQuestion,
-  locale: Locale = "en",
+  locale: Locale = DEFAULT_LOCALE,
 ): string {
   return pickLocaleText(locale, question.explanation, question.explanation_id);
 }
 
 export interface CurriculumSnapshot {
   pathsById: Map<string, LearningPath>;
+  gitPathsById: Map<string, LearningPath>;
   modulesById: Map<string, LoadedModule>;
   commitSha?: string;
   loadedAt: number;
@@ -233,6 +409,9 @@ export interface CurriculumSnapshot {
 export interface CurriculumLoaderOptions {
   runGitPull?: boolean;
   loadCustomQuestions?: () => ReadonlyArray<CustomQuestionOverlayRecord>;
+  loadCustomQuestionSets?: () => ReadonlyArray<CustomQuestionSetRecord>;
+  loadCustomModules?: () => ReadonlyArray<CustomModuleOverlayRecord>;
+  loadCustomPathPlacements?: () => ReadonlyArray<CustomPathPlacementRecord>;
 }
 
 function isDirectory(dirPath: string): boolean {
@@ -341,7 +520,7 @@ function loadAssessmentFile(
 
 export function sanitizeQuestionForClient(
   question: AssessmentQuestion,
-  locale: Locale = "en",
+  locale: Locale = DEFAULT_LOCALE,
 ): PublicAssessmentQuestion {
   const prompt = pickLocaleText(locale, question.prompt, question.prompt_id);
   switch (question.kind) {
@@ -385,7 +564,7 @@ export function sanitizeQuestionForClient(
 
 export function sanitizeAssessmentForClient(
   assessment: AssessmentFile,
-  locale: Locale = "en",
+  locale: Locale = DEFAULT_LOCALE,
 ): PublicAssessmentResponse {
   return {
     moduleId: assessment.module_id,
@@ -396,10 +575,57 @@ export function sanitizeAssessmentForClient(
   };
 }
 
+function buildLessonsFromOverlay(
+  config: ModuleConfig,
+  lessonsByUnitId: Record<string, string>,
+  fallbackLessons: ReadonlyArray<ModuleLessonContent> = [],
+  locale: Locale = "en",
+  secondaryFallbackLessons: ReadonlyArray<ModuleLessonContent> = [],
+): ModuleLessonContent[] {
+  const fallbackMap = new Map<string, ModuleLessonContent>();
+  for (const item of fallbackLessons) {
+    fallbackMap.set(item.unitId, item);
+  }
+  const secondaryMap = new Map<string, ModuleLessonContent>();
+  for (const item of secondaryFallbackLessons) {
+    secondaryMap.set(item.unitId, item);
+  }
+
+  const results: ModuleLessonContent[] = [];
+  for (const unit of config.units) {
+    if (unit.type !== "feynman") continue;
+    const overrideMarkdown = lessonsByUnitId[unit.id];
+    const fallback = fallbackMap.get(unit.id);
+    const secondary = secondaryMap.get(unit.id);
+    const markdown =
+      overrideMarkdown && overrideMarkdown.trim().length > 0
+        ? overrideMarkdown
+        : fallback?.markdown ??
+          secondary?.markdown ??
+          `# ${unit.title ?? unit.id}\n\nLesson content pending.`;
+
+    results.push({
+      unitId: unit.id,
+      // Lesson / material name ALWAYS stays in English
+      title: unit.title ?? unit.id,
+      feynmanPrompt: pickLocaleText(
+        locale,
+        unit.feynman_prompt,
+        unit.feynman_prompt_id,
+      ),
+      markdown,
+    });
+  }
+  return results;
+}
+
 export class CurriculumLoader {
   private readonly curriculumDir: string;
   private readonly defaultRunGitPull: boolean;
   private readonly loadCustomQuestions?: () => ReadonlyArray<CustomQuestionOverlayRecord>;
+  private readonly loadCustomQuestionSets?: () => ReadonlyArray<CustomQuestionSetRecord>;
+  private readonly loadCustomModules?: () => ReadonlyArray<CustomModuleOverlayRecord>;
+  private readonly loadCustomPathPlacements?: () => ReadonlyArray<CustomPathPlacementRecord>;
   private snapshot: CurriculumSnapshot;
 
   constructor(curriculumDir?: string, options?: CurriculumLoaderOptions) {
@@ -408,6 +634,9 @@ export class CurriculumLoader {
     );
     this.defaultRunGitPull = options?.runGitPull ?? true;
     this.loadCustomQuestions = options?.loadCustomQuestions;
+    this.loadCustomQuestionSets = options?.loadCustomQuestionSets;
+    this.loadCustomModules = options?.loadCustomModules;
+    this.loadCustomPathPlacements = options?.loadCustomPathPlacements;
     this.snapshot = this.buildSnapshot(this.readGitCommitSha());
   }
 
@@ -469,7 +698,6 @@ export class CurriculumLoader {
         },
       );
     } catch {
-      // Not a git repo or no upstream tracking branch configured; skip pull cleanly.
       return;
     }
 
@@ -480,7 +708,7 @@ export class CurriculumLoader {
         encoding: "utf8",
       });
     } catch {
-      // In local dev/offline environments without remote access, continue with local reload.
+      // Continue with local reload when offline.
     }
   }
 
@@ -506,6 +734,25 @@ export class CurriculumLoader {
       customQuestionsByKey.set(key, list);
     }
 
+    const customSets = this.loadCustomQuestionSets
+      ? this.loadCustomQuestionSets()
+      : [];
+    const customSetsByKey = new Map<string, QuestionSetOverlayConfig>();
+    for (const setRow of customSets) {
+      customSetsByKey.set(`${setRow.moduleId}:${setRow.testType}`, {
+        orderedIds: [...setRow.orderedIds],
+        hiddenBaseIds: [...setRow.hiddenBaseIds],
+      });
+    }
+
+    const customModuleRecords = this.loadCustomModules
+      ? this.loadCustomModules()
+      : [];
+    const customModulesById = new Map<string, CustomModuleOverlayRecord>();
+    for (const modRecord of customModuleRecords) {
+      customModulesById.set(modRecord.moduleId, modRecord);
+    }
+
     const modulesById = new Map<string, LoadedModule>();
     const moduleEntries = fs
       .readdirSync(modulesDir, { withFileTypes: true })
@@ -527,95 +774,109 @@ export class CurriculumLoader {
         );
       }
 
-      const config = parsedModule.data;
-      if (config.id !== dirName) {
+      const gitConfig = parsedModule.data;
+      if (gitConfig.id !== dirName) {
         throw new Error(
-          `module.yaml id "${config.id}" does not match directory "${dirName}"`,
+          `module.yaml id "${gitConfig.id}" does not match directory "${dirName}"`,
         );
       }
 
-      const basePretest = loadAssessmentFile(moduleDir, config.id, "pretest");
-      const basePosttest = loadAssessmentFile(moduleDir, config.id, "posttest");
+      const basePretest = loadAssessmentFile(moduleDir, gitConfig.id, "pretest");
+      const basePosttest = loadAssessmentFile(
+        moduleDir,
+        gitConfig.id,
+        "posttest",
+      );
+
+      const pretestSetConfig = customSetsByKey.get(`${gitConfig.id}:pretest`) ?? {
+        orderedIds: [],
+        hiddenBaseIds: [],
+      };
+      const posttestSetConfig = customSetsByKey.get(
+        `${gitConfig.id}:posttest`,
+      ) ?? {
+        orderedIds: [],
+        hiddenBaseIds: [],
+      };
+
       const pretest = mergeAssessmentQuestions(
         basePretest,
-        customQuestionsByKey.get(`${config.id}:pretest`) ?? [],
+        customQuestionsByKey.get(`${gitConfig.id}:pretest`) ?? [],
+        pretestSetConfig,
       );
       const posttest = mergeAssessmentQuestions(
         basePosttest,
-        customQuestionsByKey.get(`${config.id}:posttest`) ?? [],
+        customQuestionsByKey.get(`${gitConfig.id}:posttest`) ?? [],
+        posttestSetConfig,
       );
 
-      const lessons: ModuleLessonContent[] = [];
-      const lessonsId: ModuleLessonContent[] = [];
-      let capstoneRubric: CapstoneRubric | null = null;
-      let capstoneReadme: string | null = null;
-      let capstoneReadmeId: string | null = null;
+      const gitLessons: ModuleLessonContent[] = [];
+      const gitLessonsId: ModuleLessonContent[] = [];
+      let gitCapstoneRubric: CapstoneRubric | null = null;
+      let gitCapstoneReadme: string | null = null;
+      let gitCapstoneReadmeId: string | null = null;
 
-      for (const unit of config.units) {
+      for (const unit of gitConfig.units) {
         if (unit.type === "feynman") {
           const lessonPath = resolveInsideDir(moduleDir, unit.file);
           if (!lessonPath) {
             throw new Error(
-              `Lesson file "${unit.file}" escapes module directory "${config.id}"`,
+              `Lesson file "${unit.file}" escapes module directory "${gitConfig.id}"`,
             );
           }
           if (!isFile(lessonPath)) {
             throw new Error(
-              `Missing lesson markdown file "${unit.file}" in module "${config.id}"`,
+              `Missing lesson markdown file "${unit.file}" in module "${gitConfig.id}"`,
             );
           }
           const markdown = fs.readFileSync(lessonPath, "utf8");
           if (markdown.trim().length === 0) {
             throw new Error(
-              `Empty lesson markdown file "${unit.file}" in module "${config.id}"`,
+              `Empty lesson markdown file "${unit.file}" in module "${gitConfig.id}"`,
             );
           }
-          lessons.push({
+          const englishLessonTitle = unit.title ?? unit.id;
+          gitLessons.push({
             unitId: unit.id,
-            title: unit.title ?? unit.id,
+            title: englishLessonTitle,
             feynmanPrompt: unit.feynman_prompt,
             markdown,
           });
 
-          let idMarkdown: string | null = null;
-          if (unit.file_id) {
-            const lessonIdPath = resolveInsideDir(moduleDir, unit.file_id);
-            if (!lessonIdPath) {
-              throw new Error(
-                `Indonesian lesson file "${unit.file_id}" escapes module directory "${config.id}"`,
-              );
-            }
-            if (!isFile(lessonIdPath)) {
-              throw new Error(
-                `Missing Indonesian lesson markdown file "${unit.file_id}" in module "${config.id}"`,
-              );
-            }
-            const rawIdMd = fs.readFileSync(lessonIdPath, "utf8");
-            if (rawIdMd.trim().length === 0) {
-              throw new Error(
-                `Empty Indonesian lesson markdown file "${unit.file_id}" in module "${config.id}"`,
-              );
-            }
-            idMarkdown = rawIdMd;
-          } else if (
+          let idMarkdown = markdown;
+          const explicitIdRel = unit.file_id;
+          const derivedIdRel =
+            !explicitIdRel &&
             /\.md$/i.test(unit.file) &&
             !/\.id\.md$/i.test(unit.file)
-          ) {
-            const derivedRel = unit.file.replace(/\.md$/i, ".id.md");
-            const derivedPath = resolveInsideDir(moduleDir, derivedRel);
-            if (derivedPath && isFile(derivedPath)) {
-              const rawIdMd = fs.readFileSync(derivedPath, "utf8");
+              ? unit.file.replace(/\.md$/i, ".id.md")
+              : undefined;
+          const candidateIdRel = explicitIdRel ?? derivedIdRel;
+          if (candidateIdRel) {
+            const idLessonPath = resolveInsideDir(moduleDir, candidateIdRel);
+            if (!idLessonPath) {
+              throw new Error(
+                `Indonesian lesson file "${candidateIdRel}" escapes module directory "${gitConfig.id}"`,
+              );
+            }
+            if (isFile(idLessonPath)) {
+              const rawIdMd = fs.readFileSync(idLessonPath, "utf8");
               if (rawIdMd.trim().length > 0) {
                 idMarkdown = rawIdMd;
               }
             }
           }
 
-          lessonsId.push({
+          gitLessonsId.push({
             unitId: unit.id,
-            title: unit.title_id ?? unit.title ?? unit.id,
-            feynmanPrompt: unit.feynman_prompt_id ?? unit.feynman_prompt,
-            markdown: idMarkdown ?? markdown,
+            // Lesson name ALWAYS stays in English
+            title: englishLessonTitle,
+            feynmanPrompt: pickLocaleText(
+              "id",
+              unit.feynman_prompt,
+              unit.feynman_prompt_id,
+            ),
+            markdown: idMarkdown,
           });
         } else if (unit.type === "capstone") {
           const rubricPath = path.join(moduleDir, "capstone", "rubric.json");
@@ -623,45 +884,172 @@ export class CurriculumLoader {
           const parsedRubric = CapstoneRubricSchema.safeParse(rawRubric);
           if (!parsedRubric.success) {
             throw new Error(
-              `Invalid capstone/rubric.json in "${config.id}": ${formatZodIssues(
+              `Invalid capstone/rubric.json in "${gitConfig.id}": ${formatZodIssues(
                 parsedRubric.error.issues,
               )}`,
             );
           }
-          if (parsedRubric.data.module_id !== config.id) {
+          if (parsedRubric.data.module_id !== gitConfig.id) {
             throw new Error(
-              `capstone/rubric.json module_id "${parsedRubric.data.module_id}" does not match "${config.id}"`,
+              `capstone/rubric.json module_id "${parsedRubric.data.module_id}" does not match "${gitConfig.id}"`,
             );
           }
-          capstoneRubric = parsedRubric.data;
+          gitCapstoneRubric = parsedRubric.data;
 
           const readmePath = path.join(moduleDir, "capstone", "README.md");
           if (isFile(readmePath)) {
-            capstoneReadme = fs.readFileSync(readmePath, "utf8");
+            gitCapstoneReadme = fs.readFileSync(readmePath, "utf8");
           }
-
           const readmeIdPath = path.join(moduleDir, "capstone", "README.id.md");
           if (isFile(readmeIdPath)) {
             const rawReadmeId = fs.readFileSync(readmeIdPath, "utf8");
             if (rawReadmeId.trim().length > 0) {
-              capstoneReadmeId = rawReadmeId;
+              gitCapstoneReadmeId = rawReadmeId;
             }
           }
         }
       }
 
-      modulesById.set(config.id, {
-        config,
-        basePretest,
-        basePosttest,
+      const moduleOverlay = customModulesById.get(gitConfig.id);
+      if (moduleOverlay) {
+        const normalizedOverlayConfig = normalizeModuleConfigNames(
+          moduleOverlay.config,
+        );
+        const mergedLessons = buildLessonsFromOverlay(
+          normalizedOverlayConfig,
+          moduleOverlay.lessonsByUnitId,
+          gitLessons,
+          "en",
+        );
+        const mergedLessonsId = buildLessonsFromOverlay(
+          normalizedOverlayConfig,
+          moduleOverlay.lessonsIdByUnitId,
+          gitLessonsId,
+          "id",
+          mergedLessons,
+        );
+        const mergedCapstoneReadme =
+          moduleOverlay.capstoneReadme ?? gitCapstoneReadme;
+        const mergedCapstoneReadmeId =
+          moduleOverlay.capstoneReadmeId ??
+          gitCapstoneReadmeId ??
+          mergedCapstoneReadme;
+
+        modulesById.set(gitConfig.id, {
+          config: normalizedOverlayConfig,
+          source: "git_override",
+          hasGitBase: true,
+          basePretest,
+          basePosttest,
+          pretest,
+          posttest,
+          lessons: mergedLessons,
+          lessonsId: mergedLessonsId,
+          capstoneReadme: mergedCapstoneReadme,
+          capstoneReadmeId: mergedCapstoneReadmeId,
+          capstoneRubric:
+            moduleOverlay.capstoneRubric ?? gitCapstoneRubric,
+          overlayStarterFiles: moduleOverlay.starterFiles,
+          questionSetConfig: {
+            pretest: pretestSetConfig,
+            posttest: posttestSetConfig,
+          },
+          moduleDir,
+        });
+      } else {
+        modulesById.set(gitConfig.id, {
+          config: normalizeModuleConfigNames(gitConfig),
+          source: "git",
+          hasGitBase: true,
+          basePretest,
+          basePosttest,
+          pretest,
+          posttest,
+          lessons: gitLessons,
+          lessonsId: gitLessonsId,
+          capstoneReadme: gitCapstoneReadme,
+          capstoneReadmeId: gitCapstoneReadmeId,
+          capstoneRubric: gitCapstoneRubric,
+          questionSetConfig: {
+            pretest: pretestSetConfig,
+            posttest: posttestSetConfig,
+          },
+          moduleDir,
+        });
+      }
+    }
+
+    // Load pure custom modules (uploaded / created in SQLite overlay, not in Git)
+    for (const [moduleId, overlay] of customModulesById.entries()) {
+      if (modulesById.has(moduleId)) {
+        continue;
+      }
+
+      const emptyBasePre: AssessmentFile = {
+        module_id: moduleId,
+        test_type: "pretest",
+        questions: [],
+      } as unknown as AssessmentFile;
+      const emptyBasePost: AssessmentFile = {
+        module_id: moduleId,
+        test_type: "posttest",
+        questions: [],
+      } as unknown as AssessmentFile;
+
+      const pretestSetConfig = customSetsByKey.get(`${moduleId}:pretest`) ?? {
+        orderedIds: [],
+        hiddenBaseIds: [],
+      };
+      const posttestSetConfig = customSetsByKey.get(`${moduleId}:posttest`) ?? {
+        orderedIds: [],
+        hiddenBaseIds: [],
+      };
+
+      const pretest = mergeAssessmentQuestions(
+        emptyBasePre,
+        customQuestionsByKey.get(`${moduleId}:pretest`) ?? [],
+        pretestSetConfig,
+      );
+      const posttest = mergeAssessmentQuestions(
+        emptyBasePost,
+        customQuestionsByKey.get(`${moduleId}:posttest`) ?? [],
+        posttestSetConfig,
+      );
+
+      const normalizedConfig = normalizeModuleConfigNames(overlay.config);
+      const lessons = buildLessonsFromOverlay(
+        normalizedConfig,
+        overlay.lessonsByUnitId,
+        [],
+        "en",
+      );
+      const lessonsId = buildLessonsFromOverlay(
+        normalizedConfig,
+        overlay.lessonsIdByUnitId,
+        [],
+        "id",
+        lessons,
+      );
+
+      modulesById.set(moduleId, {
+        config: normalizedConfig,
+        source: "custom",
+        hasGitBase: false,
+        basePretest: emptyBasePre,
+        basePosttest: emptyBasePost,
         pretest,
         posttest,
         lessons,
         lessonsId,
-        capstoneReadme,
-        capstoneReadmeId,
-        capstoneRubric,
-        moduleDir,
+        capstoneReadme: overlay.capstoneReadme,
+        capstoneReadmeId: overlay.capstoneReadmeId ?? overlay.capstoneReadme,
+        capstoneRubric: overlay.capstoneRubric,
+        overlayStarterFiles: overlay.starterFiles,
+        questionSetConfig: {
+          pretest: pretestSetConfig,
+          posttest: posttestSetConfig,
+        },
+        moduleDir: "",
       });
     }
 
@@ -675,6 +1063,7 @@ export class CurriculumLoader {
       }
     }
 
+    const gitPathsById = new Map<string, LearningPath>();
     const pathsById = new Map<string, LearningPath>();
     const pathEntries = fs
       .readdirSync(pathsDir, { withFileTypes: true })
@@ -715,11 +1104,103 @@ export class CurriculumLoader {
         }
       }
 
-      pathsById.set(learningPath.id, learningPath);
+      // Keep English path & milestone titles while preserving bilingual description_id
+      const normalizedPath: LearningPath = {
+        id: learningPath.id,
+        title: learningPath.title,
+        description: learningPath.description,
+        ...(learningPath.description_id
+          ? { description_id: learningPath.description_id }
+          : {}),
+        milestones: learningPath.milestones.map((m) => ({
+          id: m.id,
+          title: m.title,
+          modules: [...m.modules],
+        })),
+      };
+      gitPathsById.set(learningPath.id, normalizedPath);
+      pathsById.set(learningPath.id, {
+        ...normalizedPath,
+        milestones: normalizedPath.milestones.map((m) => ({
+          ...m,
+          modules: [...m.modules],
+        })),
+      });
+    }
+
+    // Apply SQLite path placement overlays
+    const placements = this.loadCustomPathPlacements
+      ? this.loadCustomPathPlacements()
+      : [];
+
+    if (placements.length > 0) {
+      const placementsByModule = new Map<string, CustomPathPlacementRecord[]>();
+      for (const placement of placements) {
+        if (
+          !modulesById.has(placement.moduleId) ||
+          !pathsById.has(placement.pathId)
+        ) {
+          continue;
+        }
+        const list = placementsByModule.get(placement.moduleId) ?? [];
+        list.push(placement);
+        placementsByModule.set(placement.moduleId, list);
+      }
+
+      for (const [moduleId, modulePlacements] of placementsByModule.entries()) {
+        // Remove existing occurrences of this module before applying its explicit overlay placements
+        for (const pathObj of pathsById.values()) {
+          for (const milestone of pathObj.milestones) {
+            milestone.modules = milestone.modules.filter(
+              (id) => id !== moduleId,
+            );
+          }
+        }
+
+        const sorted = [...modulePlacements].sort(
+          (a, b) => a.position - b.position,
+        );
+        for (const placement of sorted) {
+          const targetPath = pathsById.get(placement.pathId);
+          if (!targetPath) continue;
+
+          let milestone = targetPath.milestones.find(
+            (m) => m.id === placement.milestoneId,
+          );
+          if (!milestone) {
+            milestone = {
+              id: placement.milestoneId,
+              title: placement.milestoneTitle?.trim() || placement.milestoneId,
+              modules: [],
+            };
+            targetPath.milestones.push(milestone);
+          } else if (
+            placement.milestoneTitle &&
+            placement.milestoneTitle.trim().length > 0 &&
+            !gitPathsById
+              .get(placement.pathId)
+              ?.milestones.some((gm) => gm.id === placement.milestoneId)
+          ) {
+            milestone.title = placement.milestoneTitle.trim();
+          }
+
+          if (!milestone.modules.includes(moduleId)) {
+            milestone.modules.push(moduleId);
+          }
+        }
+      }
+
+      // Drop milestones that became empty (while keeping at least existing non-empty milestones)
+      for (const pathObj of pathsById.values()) {
+        pathObj.milestones = pathObj.milestones.filter(
+          (m) => m.modules.length > 0,
+        );
+      }
     }
 
     return {
       pathsById,
+      gitPathsById,
       modulesById,
       ...(commitSha ? { commitSha } : {}),
       loadedAt: Date.now(),

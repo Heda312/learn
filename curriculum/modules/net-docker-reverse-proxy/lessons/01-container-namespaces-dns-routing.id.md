@@ -1,4 +1,4 @@
-# Linux Network Namespace, Bridge Subnet & Embedded Docker DNS
+# Linux Network Namespaces, Bridge Subnets & Embedded Docker DNS
 
 ## 1. Masalah di Dunia Nyata
 Seorang engineer mengemas API Node.js yang sudah berjalan baik ke dalam kontainer lalu menempatkan Nginx di depannya dengan `docker-compose.yml`. Secara lokal di bare metal, `proxy_pass http://127.0.0.1:3000;` selalu berhasil. Begitu dijalankan di Docker Compose, setiap request langsung gagal dengan `502 Bad Gateway` dan `connect() failed (111: Connection refused)`. Setelah mengganti `127.0.0.1` menjadi nama service `api-backend`, hasilnya tetap `111: Connection refused` karena aplikasi Node masih memanggil `server.listen(3000, "127.0.0.1")`.
@@ -91,5 +91,5 @@ flowchart LR
 3. **Debugging secara membabi buta alih-alih memakai `dig`, `ip route`, dan `ss -tln`:**
    Selalu pastikan (1) DNS teresolve ke sebuah IP (`dig @127.0.0.11 <service>`), (2) rute tersedia (`ip route get <ip>`), dan (3) socket tujuan mendengarkan pada `0.0.0.0:<port>` (`ss -tln`).
 
-## 5. Pertanyaan Gerbang Feynman
+## 5. Pertanyaan Feynman Gate
 Jelaskan dalam 2–3 kalimat mengapa '127.0.0.1' di dalam kontainer proxy tidak pernah bisa menjangkau kontainer backend sebelah pada bridge network Docker Compose yang sama, dan bagaimana embedded DNS Docker di 127.0.0.11 meresolve nama service.

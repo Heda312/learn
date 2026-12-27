@@ -7,7 +7,6 @@ import {
   Flame,
   FlaskConical,
   GitBranch,
-  Layers,
   Loader2,
   Map as MapIcon,
   MessageSquareText,
@@ -21,14 +20,17 @@ import type {
 import { apiClient } from "../api/client";
 import { ActivityHeatmap } from "../components/ActivityHeatmap";
 import { CompletedInventory } from "../components/CompletedInventory";
+import { DashboardModuleList } from "../components/DashboardModuleList";
 import { SkillMap } from "../components/SkillMap";
 import { VoxelNodeCluster } from "../components/VoxelArtwork";
 import { useI18n } from "../context/I18nContext";
+import { useWorkspaceStatus } from "../context/WorkspaceStatusContext";
 
 type DashboardTab = "skill_map" | "completed_inventory";
 
 export function DashboardPage() {
   const { locale, t } = useI18n();
+  const { progressVersion } = useWorkspaceStatus();
   const [searchParams, setSearchParams] = useSearchParams();
   const [paths, setPaths] = useState<PathSummary[]>([]);
   const [selectedPathId, setSelectedPathId] = useState<string | null>(
@@ -68,7 +70,7 @@ export function DashboardPage() {
 
   useEffect(() => {
     void loadPathsAndTimeline();
-  }, [loadPathsAndTimeline]);
+  }, [loadPathsAndTimeline, progressVersion]);
 
   useEffect(() => {
     if (!selectedPathId) {
@@ -98,7 +100,7 @@ export function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedPathId, locale, t.dashboard.loadProgressFailed]);
+  }, [selectedPathId, locale, progressVersion, t.dashboard.loadProgressFailed]);
 
   const handleSelectPath = (pathId: string) => {
     setSelectedPathId(pathId);
@@ -166,7 +168,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6 voxel-enter">
-      {/* Learning Path Switcher Card */}
+      {/* 1. Learning Path Switcher */}
       <section className="voxel-card p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <span className="voxel-eyebrow bg-voxel-green-tint text-voxel-green-text border border-voxel-green-border">
@@ -220,7 +222,7 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* Command Center Progress Overview */}
+      {/* 2. Command Center Progress Overview */}
       {progress && (
         <section className="voxel-card p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -253,9 +255,15 @@ export function DashboardPage() {
             </div>
           </div>
 
-          <div className="voxel-progress-track h-3 w-full">
+          <div
+            role="progressbar"
+            aria-valuenow={Math.round(progress.percentDone)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="voxel-progress-track h-3 w-full"
+          >
             <div
-              className="h-full rounded-full bg-gradient-to-r from-voxel-green to-voxel-green-mint transition-all duration-300"
+              className="h-full rounded-full bg-gradient-to-r from-voxel-green to-voxel-green-mint transition-[width] duration-300"
               style={{
                 width: `${Math.min(100, Math.max(0, progress.percentDone))}%`,
               }}
@@ -285,49 +293,13 @@ export function DashboardPage() {
               </div>
             ))}
           </div>
-
-          {/* Milestone Breakdown */}
-          {progress.milestones.length > 0 && (
-            <div className="border-t border-border-voxel pt-4 space-y-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-heading font-extrabold uppercase tracking-wider text-ink-secondary">
-                <Layers className="h-3.5 w-3.5 text-cube-blue" />
-                {t.dashboard.milestones}
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {progress.milestones.map((m) => (
-                  <div
-                    key={m.milestoneId}
-                    className="rounded-control border-[1.5px] border-border-voxel bg-surface-subtle p-3.5 space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-ink-primary truncate">
-                        {m.title}
-                      </span>
-                      <span className="font-metric text-xs font-bold text-cube-blue-text shrink-0">
-                        {m.percentDone}%
-                      </span>
-                    </div>
-                    <div className="voxel-progress-track h-2">
-                      <div
-                        className="h-full bg-cube-blue rounded-full transition-all"
-                        style={{ width: `${m.percentDone}%` }}
-                      />
-                    </div>
-                    <div className="text-[11px] font-metric text-ink-muted">
-                      {t.dashboard.modulesCompleted(
-                        m.completedModules,
-                        m.totalModules,
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </section>
       )}
 
-      {/* Primary Workspace Tabs: Skill Map vs Completed Inventory */}
+      {/* 3. Primary Structured Module List & Expandable Children grouped by Milestone */}
+      {progress && <DashboardModuleList milestones={progress.milestones} />}
+
+      {/* 4. Secondary Workspace Tabs: Skill Map vs Completed Inventory */}
       {progress && (
         <section className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -368,7 +340,7 @@ export function DashboardPage() {
         </section>
       )}
 
-      {/* Activity Heatmap */}
+      {/* 5. Activity Heatmap */}
       <ActivityHeatmap events={timeline} />
     </div>
   );

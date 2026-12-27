@@ -729,7 +729,7 @@ describe("Fastify Server Core API (Phase 2A)", () => {
     expect(authApi404.json()).toEqual({ error: "Not Found" });
   });
 
-  it("localizes curriculum, assessments, warmup, and mistake exports for ?lang=id / Accept-Language: id with fallback to en", async () => {
+  it("defaults to Bahasa Indonesia for curriculum content, switches dynamically with ?lang / Accept-Language, and keeps proper names in English", async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "learnforge-i18n-"));
     const currDir = path.join(tmpDir, "curriculum");
     const modDir = path.join(currDir, "modules", "bilingual-mod");
@@ -792,9 +792,9 @@ describe("Fastify Server Core API (Phase 2A)", () => {
     );
 
     fs.writeFileSync(path.join(modDir, "lessons", "01.md"), "# Lesson EN\nBody EN\n", "utf8");
-    fs.writeFileSync(path.join(modDir, "lessons", "01.id.md"), "# Pelajaran ID\nIsi ID\n", "utf8");
-    fs.writeFileSync(path.join(modDir, "capstone", "README.md"), "# Capstone EN\n", "utf8");
-    fs.writeFileSync(path.join(modDir, "capstone", "README.id.md"), "# Proyek Akhir ID\n", "utf8");
+    fs.writeFileSync(path.join(modDir, "lessons", "01.id.md"), "# Lesson EN\nIsi ID\n", "utf8");
+    fs.writeFileSync(path.join(modDir, "capstone", "README.md"), "# Capstone EN\nBrief EN\n", "utf8");
+    fs.writeFileSync(path.join(modDir, "capstone", "README.id.md"), "# Capstone EN\nRingkasan ID\n", "utf8");
     fs.writeFileSync(
       path.join(modDir, "capstone", "rubric.json"),
       JSON.stringify({
@@ -839,21 +839,20 @@ describe("Fastify Server Core API (Phase 2A)", () => {
     });
     cleanups.push({ app, tmpDir });
 
-    // ?lang=id returns localized path, progress, module, lesson, rubric, and falls back for untranslated lab
-    const pathsId = PathListResponseSchema.parse(
+    // 1. Default locale (no ?lang / Accept-Language) -> Bahasa Indonesia prose, English proper names
+    const pathsDefault = PathListResponseSchema.parse(
       (
         await app.inject({
           method: "GET",
-          url: "/api/paths?lang=id",
+          url: "/api/paths",
           headers: bearerHeaders,
         })
       ).json(),
     );
-    expect(pathsId.paths[0]?.title).toBe("Jalur Indonesia");
-    expect(pathsId.paths[0]?.description).toBe("Deskripsi Indonesia");
-    expect(pathsId.paths[0]?.milestones[0]?.title).toBe("Tahap ID");
+    expect(pathsDefault.paths[0]?.title).toBe("English Path");
+    expect(pathsDefault.paths[0]?.description).toBe("Deskripsi Indonesia");
+    expect(pathsDefault.paths[0]?.milestones[0]?.title).toBe("Milestone EN");
 
-    // Accept-Language: id also resolves Indonesian
     const progId = PathProgressResponseSchema.parse(
       (
         await app.inject({
@@ -863,8 +862,18 @@ describe("Fastify Server Core API (Phase 2A)", () => {
         })
       ).json(),
     );
-    expect(progId.title).toBe("Jalur Indonesia");
-    expect(progId.skillMap[0]?.title).toBe("Modul ID");
+    expect(progId.title).toBe("English Path");
+    expect(progId.skillMap[0]?.title).toBe("Module EN");
+    const msMod = progId.milestones[0]?.modules[0];
+    expect(msMod?.moduleId).toBe("bilingual-mod");
+    expect(msMod?.title).toBe("Module EN");
+    expect(msMod?.children.map((c) => c.type)).toEqual([
+      "pretest",
+      "feynman",
+      "lab",
+      "posttest",
+      "capstone",
+    ]);
 
     const modId = ModuleDetailResponseSchema.parse(
       (
@@ -875,17 +884,23 @@ describe("Fastify Server Core API (Phase 2A)", () => {
         })
       ).json(),
     );
-    expect(modId.module.title).toBe("Modul ID");
-    expect(modId.lessons[0]?.title).toBe("Pelajaran ID");
+    // Names stay in English while lessons, prompts, README, and rubric serve Indonesian
+    expect(modId.module.title).toBe("Module EN");
+    expect(modId.lessons[0]?.title).toBe("Lesson EN");
     expect(modId.lessons[0]?.feynmanPrompt).toBe("Pertanyaan ID");
     expect(modId.lessons[0]?.markdown).toContain("Isi ID");
-    expect(modId.capstoneReadme).toContain("Proyek Akhir ID");
+    expect(modId.capstoneReadme).toContain("Ringkasan ID");
     expect(modId.capstoneRubric?.pass_criteria).toEqual(["Kriteria ID"]);
-    // Untranslated lab falls back to English
+    expect(modId.capstoneRubric?.grill_me_questions).toEqual([
+      "Pertanyaan Grill ID",
+    ]);
     const labUnit = modId.module.units.find((u) => u.id === "lab-0");
     expect(labUnit?.type === "lab" ? labUnit.title : "").toBe("Lab Only EN");
+    const capUnit = modId.module.units.find((u) => u.id === "capstone-1");
+    expect(capUnit?.type === "capstone" ? capUnit.title : "").toBe(
+      "Capstone EN",
+    );
 
-    // Pretest questions localize prompt & translated option, falling back for option B
     const pretestId = PublicAssessmentResponseSchema.parse(
       (
         await app.inject({
@@ -895,14 +910,13 @@ describe("Fastify Server Core API (Phase 2A)", () => {
         })
       ).json(),
     );
-    const q = pretestId.questions[0];
-    expect(q?.prompt).toBe("Soal ID");
-    if (q?.kind === "scenario_choice") {
-      expect(q.options[0]?.text).toBe("Opsi A ID");
-      expect(q.options[1]?.text).toBe("Choice B EN");
+    const qId = pretestId.questions[0];
+    expect(qId?.prompt).toBe("Soal ID");
+    if (qId?.kind === "scenario_choice") {
+      expect(qId.options[0]?.text).toBe("Opsi A ID");
+      expect(qId.options[1]?.text).toBe("Choice B EN");
     }
 
-    // Submitting with locale: "id" returns Indonesian explanation
     const submittedId = SubmitAssessmentResponseSchema.parse(
       (
         await app.inject({
@@ -926,7 +940,6 @@ describe("Fastify Server Core API (Phase 2A)", () => {
     );
     expect(submittedId.results[0]?.explanation).toBe("Penjelasan ID");
 
-    // Warmup in Indonesian returns localized posttest question
     const warmupId = WarmupResponseSchema.parse(
       (
         await app.inject({
@@ -936,12 +949,74 @@ describe("Fastify Server Core API (Phase 2A)", () => {
         })
       ).json(),
     );
-    const warmupQ = warmupId.items.find((i) => i.source === "posttest_question");
-    expect(warmupQ?.source === "posttest_question" ? warmupQ.question.prompt : "").toBe(
-      "Soal ID",
+    const warmupQId = warmupId.items.find(
+      (i) => i.source === "posttest_question",
     );
+    expect(
+      warmupQId?.source === "posttest_question" ? warmupQId.question.prompt : "",
+    ).toBe("Soal ID");
 
-    // Mistake export in Indonesian
+    // 2. Switching to ?lang=en or Accept-Language: en-US serves English content everywhere
+    const pathsEn = PathListResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/paths",
+          headers: { ...bearerHeaders, "accept-language": "en-US,en;q=0.9" },
+        })
+      ).json(),
+    );
+    expect(pathsEn.paths[0]?.description).toBe("English description");
+
+    const modEn = ModuleDetailResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/modules/bilingual-mod?lang=en",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(modEn.lessons[0]?.feynmanPrompt).toBe("Prompt EN");
+    expect(modEn.lessons[0]?.markdown).toContain("Body EN");
+    expect(modEn.capstoneReadme).toContain("Brief EN");
+    expect(modEn.capstoneRubric?.pass_criteria).toEqual(["Criteria EN"]);
+
+    const pretestEn = PublicAssessmentResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/modules/bilingual-mod/assessments/pretest?lang=en",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(pretestEn.questions[0]?.prompt).toBe("Prompt EN");
+
+    const submittedEn = SubmitAssessmentResponseSchema.parse(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/api/assessments/submit",
+          headers: bearerHeaders,
+          payload: {
+            moduleId: "bilingual-mod",
+            testType: "posttest",
+            locale: "en",
+            answers: [
+              {
+                questionId: "posttest-q1",
+                kind: "scenario_choice",
+                selectedOptionId: "a",
+              },
+            ],
+          },
+        })
+      ).json(),
+    );
+    expect(submittedEn.results[0]?.explanation).toBe("Explanation EN");
+
+    // 3. Mistake export localizes prose while keeping English technical & feature names
     await app.inject({
       method: "POST",
       url: "/api/mistakes",
@@ -961,10 +1036,10 @@ describe("Fastify Server Core API (Phase 2A)", () => {
       headers: bearerHeaders,
     });
     expect(exportId.statusCode).toBe(200);
-    expect(exportId.body).toContain("# Catatan Kesalahan LearnForge");
-    expect(exportId.body).toContain("Pengembangan Web");
+    expect(exportId.body).toContain("# LearnForge Mistake Log");
+    expect(exportId.body).toContain("Web Development");
     expect(exportId.body).toContain("**Gejala:** Body terpotong");
-    expect(exportId.body).toContain("**Akar Masalah:** Pakai length");
-    expect(exportId.body).toContain("**Pelajaran Utama:** Pakai Buffer.byteLength");
+    expect(exportId.body).toContain("**Root Cause:** Pakai length");
+    expect(exportId.body).toContain("**Takeaway:** Pakai Buffer.byteLength");
   });
 });

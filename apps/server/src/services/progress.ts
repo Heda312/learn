@@ -1,9 +1,12 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import {
+  DEFAULT_LOCALE,
   MODULE_WEIGHTS,
+  type DashboardModuleSummary,
   type LearningEventItem,
   type Locale,
   type MilestoneProgress,
+  type ModuleChildSummary,
   type ModuleConfig,
   type PathProgressResponse,
   type PathSummary,
@@ -22,7 +25,6 @@ import {
 } from "../db/index.js";
 import {
   localizeLearningPath,
-  pickLocaleText,
   type CurriculumSnapshot,
 } from "../curriculum/loader.js";
 
@@ -272,7 +274,7 @@ export function computePathProgress(
   db: LearnForgeDb,
   snapshot: CurriculumSnapshot,
   pathId: string,
-  locale: Locale = "en",
+  locale: Locale = DEFAULT_LOCALE,
 ): PathProgressResponse | null {
   const rawLearningPath = snapshot.pathsById.get(pathId);
   if (!rawLearningPath) {
@@ -291,6 +293,7 @@ export function computePathProgress(
   for (const milestone of learningPath.milestones) {
     let milestonePercentSum = 0;
     let completedModules = 0;
+    const milestoneModules: DashboardModuleSummary[] = [];
 
     for (const moduleId of milestone.modules) {
       if (!seenModuleIds.has(moduleId)) {
@@ -298,12 +301,90 @@ export function computePathProgress(
         uniqueModuleIds.push(moduleId);
       }
 
+      const loaded = snapshot.modulesById.get(moduleId);
       const info = resolvedStates.get(moduleId);
       if (info) {
         milestonePercentSum += info.metrics.percentDone;
         if (info.metrics.isComplete) {
           completedModules += 1;
         }
+      }
+
+      if (loaded && info) {
+        const unitRows =
+          progressByModule.get(moduleId) ?? new Map<string, UnitProgressRow>();
+        const children: ModuleChildSummary[] = [];
+
+        const pretestRow = unitRows.get("pretest");
+        children.push({
+          id: "pretest",
+          type: "pretest",
+          title: "Diagnostic Pre-test",
+          status: pretestRow?.status ?? null,
+          score: pretestRow?.score ?? null,
+        });
+
+        for (const unit of loaded.config.units) {
+          if (unit.type === "feynman") {
+            const row = unitRows.get(unit.id);
+            children.push({
+              id: unit.id,
+              type: "feynman",
+              title: unit.title ?? unit.id,
+              status: row?.status ?? null,
+              score: row?.score ?? null,
+            });
+          }
+        }
+
+        for (const unit of loaded.config.units) {
+          if (unit.type === "lab") {
+            const row = unitRows.get(unit.id);
+            children.push({
+              id: unit.id,
+              type: "lab",
+              title: unit.title,
+              level: unit.level,
+              status: row?.status ?? null,
+              score: row?.score ?? null,
+            });
+          }
+        }
+
+        const posttestRow = unitRows.get("posttest");
+        children.push({
+          id: "posttest",
+          type: "posttest",
+          title: "Interactive Post-test",
+          status: posttestRow?.status ?? null,
+          score: posttestRow?.score ?? null,
+        });
+
+        for (const unit of loaded.config.units) {
+          if (unit.type === "capstone") {
+            const row = unitRows.get(unit.id);
+            children.push({
+              id: unit.id,
+              type: "capstone",
+              title: unit.title,
+              status: row?.status ?? null,
+              score: row?.score ?? null,
+            });
+          }
+        }
+
+        milestoneModules.push({
+          moduleId: loaded.config.id,
+          title: loaded.config.title,
+          domain: loaded.config.domain,
+          difficulty: loaded.config.difficulty,
+          estimatedHours: loaded.config.estimated_hours,
+          state: info.state,
+          percentDone: info.metrics.percentDone,
+          prerequisites: [...loaded.config.prerequisites],
+          source: loaded.source,
+          children,
+        });
       }
     }
 
@@ -318,6 +399,7 @@ export function computePathProgress(
       percentDone: milestonePercentDone,
       completedModules,
       totalModules: milestone.modules.length,
+      modules: milestoneModules,
     });
   }
 
@@ -349,7 +431,7 @@ export function computePathProgress(
 
     skillMap.push({
       moduleId: loaded.config.id,
-      title: pickLocaleText(locale, loaded.config.title, loaded.config.title_id),
+      title: loaded.config.title,
       domain: loaded.config.domain,
       difficulty: loaded.config.difficulty,
       state: info.state,
@@ -392,7 +474,7 @@ export function computePathProgress(
 export function listPathSummaries(
   db: LearnForgeDb,
   snapshot: CurriculumSnapshot,
-  locale: Locale = "en",
+  locale: Locale = DEFAULT_LOCALE,
 ): PathSummary[] {
   const allProgressRows = db.select().from(unitProgress).all();
   const progressByModule = groupProgressByModule(allProgressRows);

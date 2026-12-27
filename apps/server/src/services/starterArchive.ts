@@ -118,6 +118,24 @@ export function buildLabStarterArchive(
     return null;
   }
 
+  const overlayFiles = loadedModule.overlayStarterFiles?.[matchedUnit.id];
+  if (overlayFiles && overlayFiles.length > 0) {
+    const sorted = [...overlayFiles].sort((a, b) =>
+      a.path.localeCompare(b.path),
+    );
+    return LabStarterArchiveSchema.parse({
+      moduleId,
+      labId,
+      labType: matchedUnit.lab_runtime,
+      mainFile: selectMainFile(sorted, matchedUnit.lab_runtime),
+      files: sorted,
+    });
+  }
+
+  if (!loadedModule.moduleDir) {
+    return null;
+  }
+
   const starterDir =
     matchedUnit.type === "lab"
       ? path.join(loadedModule.moduleDir, "labs", matchedUnit.id, "starter")

@@ -128,9 +128,17 @@ export const UiWsEditorAskMessageSchema = z.object({
   event: EditorAskEventSchema,
 });
 
+export const UiWsProgressUpdatedMessageSchema = z.object({
+  type: z.literal("PROGRESS_UPDATED"),
+  moduleId: z.string().min(1).optional(),
+  unitId: z.string().min(1).optional(),
+  timestamp: z.number().int(),
+});
+
 export const UiWsMessageSchema = z.discriminatedUnion("type", [
   UiWsStatusMessageSchema,
   UiWsEditorAskMessageSchema,
+  UiWsProgressUpdatedMessageSchema,
 ]);
 
 export type DiagnosticSeverity = z.infer<typeof DiagnosticSeveritySchema>;
@@ -151,4 +159,7 @@ export type WsMessage = z.infer<typeof WsMessageSchema>;
 export type EditorAskEvent = z.infer<typeof EditorAskEventSchema>;
 export type UiWsStatusMessage = z.infer<typeof UiWsStatusMessageSchema>;
 export type UiWsEditorAskMessage = z.infer<typeof UiWsEditorAskMessageSchema>;
+export type UiWsProgressUpdatedMessage = z.infer<
+  typeof UiWsProgressUpdatedMessageSchema
+>;
 export type UiWsMessage = z.infer<typeof UiWsMessageSchema>;

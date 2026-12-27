@@ -1,4 +1,4 @@
-# Mini Capstone: Layanan REST Wallet Ledger Terindeks & Transaksional
+# Mini Capstone: Indexed & Transactional Wallet Ledger REST Service
 
 Gabungkan composite B-Tree indexing, kebersihan `EXPLAIN QUERY PLAN`, pembacaan batch bebas N+1, transfer atomik dengan `BEGIN IMMEDIATE`, idempotency per-tenant, transport guard, serta ketahanan terhadap `SQLITE_BUSY` ke dalam satu layanan Node.js siap produksi (`server.mjs`).
 

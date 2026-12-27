@@ -1,10 +1,11 @@
 import { and, desc, eq, type SQL } from "drizzle-orm";
-import type {
-  CreateMistakeLogRequest,
-  Domain,
-  Locale,
-  MistakeLogItem,
-  UpdateMistakeLogRequest,
+import {
+  DEFAULT_LOCALE,
+  type CreateMistakeLogRequest,
+  type Domain,
+  type Locale,
+  type MistakeLogItem,
+  type UpdateMistakeLogRequest,
 } from "@learnforge/shared";
 import {
   mistakeLogs,
@@ -161,20 +162,20 @@ const DOMAIN_HEADINGS: Record<Locale, Record<Domain, string>> = {
     ml: "Data Science & AI/ML",
   },
   id: {
-    web: "Pengembangan Web",
-    network: "Jaringan & Infrastruktur",
-    ml: "Sains Data & AI/ML",
+    web: "Web Development",
+    network: "Networking & Infra",
+    ml: "Data Science & AI/ML",
   },
 };
 
 export function exportMistakesMarkdown(
   items: ReadonlyArray<MistakeLogItem>,
-  locale: Locale = "en",
+  locale: Locale = DEFAULT_LOCALE,
 ): string {
   const isId = locale === "id";
   const exportedAt = new Date().toISOString();
   const lines: string[] = [
-    isId ? "# Catatan Kesalahan LearnForge" : "# LearnForge Mistake Log",
+    "# LearnForge Mistake Log",
     "",
     `- **${isId ? "Diekspor" : "Exported"}:** ${exportedAt}`,
     `- **${isId ? "Total Entri" : "Total Entries"}:** ${items.length}`,
@@ -184,7 +185,7 @@ export function exportMistakesMarkdown(
   if (items.length === 0) {
     lines.push(
       isId
-        ? "_Belum ada catatan kesalahan yang terekam._"
+        ? "_Belum ada catatan Mistake Log yang terekam._"
         : "_No mistake logs recorded yet._",
       "",
     );
@@ -224,12 +225,8 @@ export function exportMistakesMarkdown(
         lines.push(`#### ${item.topicTag} (#${item.id})`);
         lines.push("");
         lines.push(`- **${isId ? "Gejala" : "Symptom"}:** ${item.symptom}`);
-        lines.push(
-          `- **${isId ? "Akar Masalah" : "Root Cause"}:** ${item.rootCause}`,
-        );
-        lines.push(
-          `- **${isId ? "Pelajaran Utama" : "Takeaway"}:** ${item.takeaway}`,
-        );
+        lines.push(`- **Root Cause:** ${item.rootCause}`);
+        lines.push(`- **Takeaway:** ${item.takeaway}`);
         lines.push(
           `- **${isId ? "Tinjauan" : "Reviews"}:** ${item.reviewCnt} (${
             isId ? "Terakhir ditinjau" : "Last reviewed"

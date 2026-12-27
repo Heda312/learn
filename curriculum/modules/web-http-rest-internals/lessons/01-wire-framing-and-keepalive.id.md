@@ -1,4 +1,4 @@
-# TCP Byte Stream, HTTP/1.1 Framing & Pipeline Keep-Alive
+# TCP Byte Streams, HTTP/1.1 Framing & Keep-Alive Pipelines
 
 ## 1. Masalah di Dunia Nyata
 Sebuah layanan checkout internal lolos di setiap unit test dan smoke check `curl` lokal, tetapi gagal secara intermiten di produksi setiap kali klien mobile mengirim payload lebih besar dari 16 KB atau memakai ulang koneksi keep-alive melalui edge proxy. Log dipenuhi `SyntaxError: Unexpected end of JSON input` dan klien menggantung menunggu respons yang tidak pernah datang. Akar masalahnya adalah menganggap setiap event `data` TCP sebagai satu HTTP request utuh dan membuang sisa byte di belakang pesan pertama.
@@ -86,5 +86,5 @@ sequenceDiagram
    buf = buf.subarray(headerEnd + 4 + contentLength);
    ```
 
-## 5. Pertanyaan Gerbang Feynman
+## 5. Pertanyaan Feynman Gate
 Jelaskan dalam 2–3 kalimat mengapa pembacaan dari TCP socket dalam satu event 'data' tidak bisa dianggap sebagai satu HTTP request, dan bagaimana server keep-alive mengetahui secara persis di mana satu request berakhir dan request berikutnya dimulai.

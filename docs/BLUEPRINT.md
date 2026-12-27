@@ -12,7 +12,8 @@ Core split: **Web Portal = Brain** (theory, visualizations, Q&A, tests, progress
 - **Backend & WS:** **Fastify** (Node.js 22) + `@fastify/websocket`. Serves static Web SPA at `/` in production (single container, single port).
 - **Frontend Web:** **React (Vite)** + Tailwind CSS + **React Flow** (Skill Map) + **Mermaid.js** (diagrams).
 - **Database:** **SQLite** (`better-sqlite3`, WAL mode) + **Drizzle ORM**. Single-user, zero separate DB container.
-- **Auth:** Single-user static `APP_AUTH_TOKEN` (HTTP-only cookie for Web, `Bearer` token for VS Code WS).
+- **Auth:** Single-owner username/password login (Scrypt hash in SQLite `owner_auth`, signed HTTP-only `SameSite=Lax` cookie for Web) + `APP_AUTH_TOKEN` (`Bearer` token for VS Code WS).
+- **Curriculum Language & Overlays:** Both UI chrome and all curriculum prose (Learning Path descriptions, lessons, Feynman prompts, assessments, warmups, capstones, rubrics, and AI Tutor) follow the active app language (`id` / `en`) with **Bahasa Indonesia (`id`) as the default**, while **proper names** (Learning Path, Milestone, Module, Lesson/Material, Lab, and Capstone titles) and **technical terms** always remain in **English** globally. User-uploaded modules, structure/content edits, and custom questions are stored in **SQLite overlay tables** so Git files under `CURRICULUM_DIR` remain strictly read-only.
 - **AI / LLM Client:** `openai` SDK (OpenAI-compatible via `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`).
 - **VS Code Extension:** Thin TypeScript bridge (`ws` client + VS Code API). Zero custom Webview UI inside VS Code.
 - **Auto-Grading:** **GitHub Actions** in a separate workspace repo (`learnforge-workspace`) reporting back via HMAC-SHA256 webhook.
@@ -23,10 +24,13 @@ Core split: **Web Portal = Brain** (theory, visualizations, Q&A, tests, progress
 
 ```text
 learnforge/                        # Repo 1: Platform + Curriculum (Docker Linux)
+├── README.md
 ├── AGENTS.md
 ├── CURRICULUM_SPEC.md
 ├── PROGRESS.md
-├── docs/BLUEPRINT.md
+├── docs/
+│   ├── BLUEPRINT.md
+│   └── INPUT_SOAL.md
 ├── pnpm-workspace.yaml
 ├── Dockerfile
 ├── docker-compose.yml
@@ -68,6 +72,10 @@ Separate GitHub repo: `learnforge-workspace` stores user lab/capstone code under
 7. **Mini Capstone + Grill Me (VS Code -> GitHub -> Web):** Passing GitHub Actions webhook unlocks **Grill Me** mode. AI fetches commit diff from GitHub REST API and asks 2 targeted architectural questions before marking the module `mastered`.
 8. **ML Heavy Compute Bridge:** ML labs link directly to Google Colab (`ipynb` in `learnforge-workspace`). Final notebook cell posts `metrics.json` to `POST /api/labs/ml-report` for metric threshold & data-leakage sanity check.
 9. **5-Minute Warmup & Mistake Export:** Pulls 3 spaced-repetition items from `mistake_logs` and past post-tests; supports exporting `mistake_logs` as `.md`.
+10. **Dashboard Module Outline & Unified Curriculum Editor (`/editor`):**
+    - Dashboard organizes Learning Path progress into a clickable, Milestone-grouped **Modules & Curriculum Outline** with expandable children (Pre-test, Lessons, Labs, Post-test, Capstone) deep-linking directly to the target unit or test, followed by interactive Skill Map, Completed Inventory, and Activity Heatmap.
+    - Unified **Curriculum Editor** (`/editor`, with `/questions` aliased to the Question Editor tab) stores uploaded `.zip`/`.json` modules (with pre-save Confirmation Editor), unit/lesson/capstone edits, path/milestone placements, and question overrides/ordering/hiding inside SQLite overlay tables while keeping `CURRICULUM_DIR` Git files read-only. Supports Export `.zip` and `.json`.
+11. **Live Progress Broadcast (`/ws/ui`):** Server pushes `PROGRESS_UPDATED` events over `/ws/ui` whenever assessments, Feynman gates, Capstone Grill Me, GitHub webhooks, or ML reports update progress so Module and Dashboard progress bars stay live without manual refresh.
 
 ---
 
@@ -135,6 +143,57 @@ CREATE TABLE chat_messages (
   snapshot_meta TEXT,
   created_at    INTEGER NOT NULL
 );
+
+CREATE TABLE owner_auth (
+  id              INTEGER PRIMARY KEY CHECK (id = 1),
+  username        TEXT NOT NULL,
+  password_hash   TEXT NOT NULL,
+  session_version INTEGER NOT NULL DEFAULT 1,
+  updated_at      INTEGER NOT NULL
+);
+
+CREATE TABLE custom_questions (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  module_id     TEXT NOT NULL,
+  test_type     TEXT NOT NULL CHECK (test_type IN ('pretest', 'posttest')),
+  question_id   TEXT NOT NULL,
+  question_json TEXT NOT NULL,
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL,
+  UNIQUE (module_id, test_type, question_id)
+);
+
+CREATE TABLE custom_question_sets (
+  module_id            TEXT NOT NULL,
+  test_type            TEXT NOT NULL CHECK (test_type IN ('pretest', 'posttest')),
+  ordered_ids_json     TEXT NOT NULL DEFAULT '[]',
+  hidden_base_ids_json TEXT NOT NULL DEFAULT '[]',
+  updated_at           INTEGER NOT NULL,
+  PRIMARY KEY (module_id, test_type)
+);
+
+CREATE TABLE custom_modules (
+  module_id            TEXT PRIMARY KEY,
+  source               TEXT NOT NULL CHECK (source IN ('git_override', 'custom')),
+  config_json          TEXT NOT NULL,
+  lessons_json         TEXT NOT NULL,
+  capstone_readme      TEXT,
+  capstone_rubric_json TEXT,
+  starter_files_json   TEXT NOT NULL DEFAULT '{}',
+  created_at           INTEGER NOT NULL,
+  updated_at           INTEGER NOT NULL
+);
+
+CREATE TABLE custom_path_placements (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  module_id       TEXT NOT NULL,
+  path_id         TEXT NOT NULL,
+  milestone_id    TEXT NOT NULL,
+  milestone_title TEXT,
+  position        INTEGER NOT NULL DEFAULT 0,
+  updated_at      INTEGER NOT NULL,
+  UNIQUE (module_id, path_id, milestone_id)
+);
 ```
 
 ### Progress Engine Rules (Compute on Read)
@@ -146,7 +205,7 @@ CREATE TABLE chat_messages (
   - Post-test: **20%**
   - Mini Capstone + Grill Me: **30%**
 - Status `skipped` (from Pre-test) counts as completed for basic units.
-- Response must return: `percentDone`, `percentRemaining`, milestone breakdown, concrete remaining counts (remaining modules, labs, post-tests, capstones), and Skill Map node states (`locked` | `in_progress` | `passed` | `mastered`).
+- Response must return: `percentDone`, `percentRemaining`, milestone breakdown (including clickable per-milestone module summaries and ordered child units: pretest, lessons, labs, posttest, capstone), concrete remaining counts (remaining modules, labs, post-tests, capstones), and Skill Map node states (`locked` | `in_progress` | `passed` | `mastered`).
 
 ---
 
@@ -274,9 +333,9 @@ Supports 4 interactive kinds (zero Web IDE required):
 
 ## Section 8: Docker Linux Deployment & Environment
 
-- **Multi-stage `Dockerfile`:** Stage 1 (`node:22-alpine` + `python3 make g++` for `better-sqlite3`) builds `shared`, `web`, and `server`. Stage 2 (`node:22-alpine` + `git`) copies built artifacts + serves `apps/web/dist` at `./public`.
+- **Multi-stage `Dockerfile`:** Stage 1 (`node:22-slim`, Debian/glibc) builds `shared`, `web`, and `server` and deploys production dependencies via `pnpm --filter @learnforge/server --prod deploy --legacy`. Stage 2 (`node:22-slim` + `ca-certificates`, `curl`, `git`, `gosu`) copies built artifacts, serves `apps/web/dist` at `/app/public`, seeds empty curriculum bind mounts, and runs as non-root `node`.
 - **`docker-compose.yml`:**
   - Port binding: `127.0.0.1:3080:3000` (exposed externally via reverse proxy / HTTPS tunnel with WebSocket Upgrade enabled).
-  - Volumes: `./data/db:/data/db` (SQLite persistence) and `./data/curriculum:/data/curriculum` (live curriculum pull without rebuild).
-  - Healthcheck: `wget -qO- http://localhost:3000/api/health`.
-- **Required `.env` variables:** `PORT`, `DB_PATH`, `CURRICULUM_DIR`, `APP_AUTH_TOKEN`, `GITHUB_WORKSPACE_REPO`, `GITHUB_READ_TOKEN`, `GITHUB_WEBHOOK_SECRET`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.
+  - Volumes: `./data/db:/data/db` (SQLite persistence) and `./data/curriculum-repo:/data/curriculum-repo` (`CURRICULUM_DIR=/data/curriculum-repo/curriculum` for live curriculum pull without rebuild).
+  - Healthcheck: `curl -fsS http://127.0.0.1:3000/api/health`.
+- **Required `.env` variables:** `PORT`, `DB_PATH`, `CURRICULUM_DIR`, `WEB_DIST_DIR`, `APP_AUTH_TOKEN`, `AUTH_USERNAME`, `AUTH_PASSWORD`, `GITHUB_WORKSPACE_REPO`, `GITHUB_READ_TOKEN`, `GITHUB_WEBHOOK_SECRET`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.

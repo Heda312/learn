@@ -21,12 +21,20 @@ import { createDatabase, type DatabaseHandle } from "./db/index.js";
 import { registerAssessmentRoutes } from "./routes/assessments.js";
 import { registerChatRoutes } from "./routes/chat.js";
 import { registerCurriculumRoutes } from "./routes/curriculum.js";
+import { registerCurriculumEditorRoutes } from "./routes/curriculumEditor.js";
 import { registerCustomQuestionRoutes } from "./routes/customQuestions.js";
 import { registerGradingRoutes } from "./routes/grading.js";
 import { registerMistakeRoutes } from "./routes/mistakes.js";
 import { registerWarmupRoutes } from "./routes/warmup.js";
 import { registerWsBridgeRoutes } from "./routes/wsBridge.js";
-import { listAllCustomQuestionOverlays } from "./services/customQuestions.js";
+import {
+  listAllCustomModuleOverlays,
+  listAllCustomPathPlacements,
+} from "./services/curriculumEditor.js";
+import {
+  listAllCustomQuestionOverlays,
+  listAllCustomQuestionSets,
+} from "./services/customQuestions.js";
 import { WsHub } from "./ws/hub.js";
 
 export interface BuildAppOptions {
@@ -106,6 +114,10 @@ export async function buildApp(
       new CurriculumLoader(options.curriculumDir, {
         runGitPull: options.runGitPullOnSync ?? true,
         loadCustomQuestions: () => listAllCustomQuestionOverlays(dbHandle.db),
+        loadCustomQuestionSets: () => listAllCustomQuestionSets(dbHandle.db),
+        loadCustomModules: () => listAllCustomModuleOverlays(dbHandle.db),
+        loadCustomPathPlacements: () =>
+          listAllCustomPathPlacements(dbHandle.db),
       });
   } catch (err) {
     if (ownsDb) {
@@ -179,14 +191,16 @@ export async function buildApp(
   });
 
   registerCurriculumRoutes(app, { dbHandle, curriculumLoader });
+  registerCurriculumEditorRoutes(app, { dbHandle, curriculumLoader });
   registerCustomQuestionRoutes(app, { dbHandle, curriculumLoader });
-  registerAssessmentRoutes(app, { dbHandle, curriculumLoader });
+  registerAssessmentRoutes(app, { dbHandle, curriculumLoader, wsHub });
   registerMistakeRoutes(app, { dbHandle });
   registerWarmupRoutes(app, { dbHandle, curriculumLoader });
-  registerChatRoutes(app, { aiOrchestrator });
+  registerChatRoutes(app, { aiOrchestrator, wsHub });
   await registerGradingRoutes(app, {
     dbHandle,
     curriculumLoader,
+    wsHub,
     githubWebhookSecret:
       options.githubWebhookSecret ?? process.env.GITHUB_WEBHOOK_SECRET,
   });

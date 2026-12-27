@@ -65,6 +65,7 @@ export interface TranslationMessages {
     navWarmup: string;
     navMistakes: string;
     navQuestions: string;
+    navEditor: string;
     navSettings: string;
     syncedNotice: (paths: number, modules: number) => string;
     syncFailed: string;
@@ -98,6 +99,22 @@ export interface TranslationMessages {
     modulesCompleted: (completed: number, total: number) => string;
     tabSkillMap: string;
     tabCompletedInventory: string;
+    modulesOutlineHeading: string;
+    modulesOutlineSubtitle: string;
+    expandAll: string;
+    collapseAll: string;
+    manageModules: string;
+    openModule: string;
+    customBadge: string;
+    editedBadge: string;
+    prereqHint: (prereqs: string) => string;
+    expandModuleAria: (title: string) => string;
+    collapseModuleAria: (title: string) => string;
+    noModulesInMilestone: string;
+    childTypes: Record<
+      "pretest" | "feynman" | "lab" | "posttest" | "capstone",
+      string
+    >;
   };
   skillMap: {
     empty: string;
@@ -157,6 +174,7 @@ export interface TranslationMessages {
     retakePosttest: string;
     startPosttest: string;
     manageQuestions: string;
+    editModule: string;
     capstoneDescPrefix: string;
     capstoneDescSuffix: string;
     openGrillMe: string;
@@ -470,18 +488,96 @@ export interface TranslationMessages {
     formUpdateQuestion: string;
     formSaving: string;
   };
+  curriculumEditor: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    tabModules: string;
+    tabQuestions: string;
+    selectModuleLabel: string;
+    uploadModuleButton: string;
+    newModuleButton: string;
+    exportZipButton: string;
+    exportJsonButton: string;
+    openModuleButton: string;
+    confirmBannerTitle: string;
+    confirmBannerUploadDesc: (filename: string) => string;
+    confirmBannerNewDesc: string;
+    confirmAndSaveButton: string;
+    cancelDraftButton: string;
+    saveOverlayButton: string;
+    savingButton: string;
+    resetGitButton: string;
+    confirmResetGit: string;
+    deleteModuleButton: string;
+    confirmDeleteModule: string;
+    savedSuccess: (moduleId: string, isNew: boolean) => string;
+    resetSuccess: (moduleId: string) => string;
+    deletedSuccess: (moduleId: string) => string;
+    editQuestionsShortcut: string;
+    metadataHeading: string;
+    moduleIdLabel: string;
+    moduleTitleLabel: string;
+    domainLabel: string;
+    difficultyLabel: string;
+    estimatedHoursLabel: string;
+    pretestThresholdLabel: string;
+    posttestThresholdLabel: string;
+    prerequisitesLabel: string;
+    noPrerequisites: string;
+    placementHeading: string;
+    placementHint: string;
+    addPlacementButton: string;
+    newMilestoneToggle: string;
+    existingMilestoneToggle: string;
+    newMilestoneIdPlaceholder: string;
+    newMilestoneTitlePlaceholder: string;
+    structureHeading: string;
+    addLessonButton: string;
+    addLabButton: string;
+    addCapstoneButton: string;
+    selectUnitPrompt: string;
+    unitTitleLabel: string;
+    feynmanPromptLabel: string;
+    markdownWriteTab: string;
+    markdownPreviewTab: string;
+    lessonMarkdownLabel: string;
+    labLevelLabel: string;
+    labRuntimeLabel: string;
+    starterFilesBadge: (count: number) => string;
+    capstoneReadmeLabel: string;
+    capstoneCriteriaLabel: string;
+    capstoneGrillLabel: string;
+    addItemButton: string;
+    questionEditorTitle: string;
+    addQuestionButton: string;
+    importJsonToggle: string;
+    resetQuestionsGitButton: string;
+    confirmResetQuestionsGit: string;
+    activeQuestionsHeading: (count: number) => string;
+    hiddenGitNotice: (count: number) => string;
+    sourceGit: string;
+    sourceEdited: string;
+    sourceCustom: string;
+    revertGitButton: string;
+    hideGitButton: string;
+    moveUpAria: string;
+    moveDownAria: string;
+    englishOnlyHint: string;
+    contentLanguageLabel: string;
+  };
 }
 
 export const translations: Record<Locale, TranslationMessages> = {
   id: {
     common: {
       appName: "LearnForge",
-      pageTitle: "LearnForge — Meja Kerja Rekayasa Pribadi",
+      pageTitle: "LearnForge — Engineering Workbench Pribadi",
       checkingSession: "Memeriksa sesi LearnForge...",
       cancel: "Batal",
       saving: "Menyimpan...",
-      backToDashboard: "Kembali ke Dasbor",
-      backToSkillMap: "Kembali ke Peta Keahlian",
+      backToDashboard: "Kembali ke Dashboard",
+      backToSkillMap: "Kembali ke Skill Map",
       copy: "Salin",
       copied: "Disalin",
       text: "teks",
@@ -492,12 +588,12 @@ export const translations: Record<Locale, TranslationMessages> = {
     },
     domains: {
       all: "Semua Domain",
-      web: "Pengembangan Web",
-      network: "Jaringan",
+      web: "Web Development",
+      network: "Networking",
       ml: "AI / ML",
       short: {
         web: "Web",
-        network: "Jaringan",
+        network: "Network",
         ml: "ML",
       },
     },
@@ -510,38 +606,38 @@ export const translations: Record<Locale, TranslationMessages> = {
       notStarted: "belum dimulai",
       in_progress: "sedang berjalan",
       passed: "lulus",
-      skipped: "dilewati",
-      mastered: "dikuasai",
+      skipped: "skipped",
+      mastered: "mastered",
     },
     skillStates: {
       locked: "Terkunci",
       in_progress: "Sedang Berjalan",
       passed: "Lulus",
-      mastered: "Dikuasai",
+      mastered: "Mastered",
     },
     labLevels: {
-      under_the_hood: "Lab 0: Di Balik Layar",
-      clean_build: "Kasus 1: Implementasi Bersih",
-      messy_reality: "Kasus 2: Realitas Berantakan",
-      production_fire: "Kasus 3: Insiden Produksi",
+      under_the_hood: "Lab 0: Under the Hood",
+      clean_build: "Case 1: Clean Build",
+      messy_reality: "Case 2: Messy Reality",
+      production_fire: "Case 3: Production Fire",
     },
     runtimeLabels: {
-      web: "Runtime Web / Node Lokal",
-      network: "Topologi Break-Fix Docker Compose",
-      ml: "Notebook Lokal / Jembatan Colab",
+      web: "Local Web / Node Runtime",
+      network: "Docker Compose Break-Fix Topology",
+      ml: "Local Notebook / Colab Bridge",
     },
     eventLabels: {
-      feynman_passed: "Gerbang Feynman Lulus",
+      feynman_passed: "Feynman Gate Lulus",
       lab_passed: "Lab Lulus",
       posttest_passed: "Post-test Lulus",
-      capstone_mastered: "Capstone Dikuasai",
-      warmup_done: "Pemanasan 5 Menit Selesai",
+      capstone_mastered: "Capstone Mastered",
+      warmup_done: "5-Min Warmup Selesai",
     },
     assessmentKinds: {
-      spot_the_bug: "Temukan Bug",
-      parsons_order: "Urutan Parsons",
-      config_fix: "Perbaikan Konfigurasi",
-      scenario_choice: "Pilihan Skenario",
+      spot_the_bug: "Spot the Bug",
+      parsons_order: "Parsons Order",
+      config_fix: "Config Fix",
+      scenario_choice: "Scenario Choice",
     },
     auth: {
       subtitle:
@@ -564,13 +660,14 @@ export const translations: Record<Locale, TranslationMessages> = {
         "Dilindungi hashing Scrypt, cookie sesi HttpOnly SameSite=Lax, dan pembatasan percobaan login.",
     },
     shell: {
-      navDashboard: "Dasbor",
-      navWarmup: "Pemanasan 5 Menit",
-      navMistakes: "Catatan Kesalahan",
+      navDashboard: "Dashboard",
+      navWarmup: "5-Min Warmup",
+      navMistakes: "Mistake Log",
       navQuestions: "Upload Soal",
+      navEditor: "Curriculum Editor",
       navSettings: "Pengaturan",
       syncedNotice: (paths, modules) =>
-        `Tersinkronisasi ${paths} jalur, ${modules} modul`,
+        `Tersinkronisasi ${paths} Learning Path, ${modules} modul`,
       syncFailed: "Sinkronisasi kurikulum gagal",
       syncTooltip: "Sinkronkan kurikulum dari CURRICULUM_DIR",
       syncLabel: "Sinkron",
@@ -579,33 +676,53 @@ export const translations: Record<Locale, TranslationMessages> = {
       vscodeConnectedTooltip: (workspacePath) =>
         `VS Code Terhubung${workspacePath ? ` (${workspacePath})` : ""}. Klik untuk memuat ulang.`,
       vscodeOfflineTooltip:
-        "Ekstensi VS Code sedang offline. Hubungkan apps/vscode-ext untuk mengaktifkan Pull-on-Ask dan Buka Lab 1-Klik.",
-      aiTutor: "Tutor AI",
+        "Ekstensi VS Code sedang offline. Hubungkan apps/vscode-ext untuk mengaktifkan Pull-on-Ask dan Launch Lab 1-Klik.",
+      aiTutor: "AI Tutor",
       lockSession: "Keluar / Kunci sesi",
       lockLabel: "Keluar",
       workbenchBadge: "COMMAND CENTER",
       navigationHeading: "Navigasi",
     },
     dashboard: {
-      loadingPaths: "Memuat jalur pembelajaran...",
-      loadFailed: "Gagal memuat data dasbor.",
-      loadProgressFailed: "Gagal memuat progres jalur pembelajaran.",
-      pathSwitcher: "Pemilih Jalur Pembelajaran",
-      startWarmup: "Mulai Pemanasan 5 Menit",
+      loadingPaths: "Memuat Learning Path...",
+      loadFailed: "Gagal memuat data Dashboard.",
+      loadProgressFailed: "Gagal memuat progres Learning Path.",
+      pathSwitcher: "Pilih Learning Path",
+      startWarmup: "Mulai 5-Min Warmup",
       modulesSummary: (completed, total, percent) =>
         `${completed}/${total} modul • ${percent}%`,
       done: "selesai",
       remaining: "tersisa",
       modulesLeft: "Modul Tersisa",
-      feynmanGates: "Gerbang Feynman",
+      feynmanGates: "Feynman Gate",
       labsLeft: "Lab Tersisa",
       posttests: "Post-test",
       capstones: "Capstone",
-      milestones: "Tahapan",
+      milestones: "Milestone",
       modulesCompleted: (completed, total) =>
         `${completed}/${total} modul selesai`,
-      tabSkillMap: "Peta Keahlian Interaktif",
-      tabCompletedInventory: "Inventaris Selesai",
+      tabSkillMap: "Skill Map Interaktif",
+      tabCompletedInventory: "Completed Inventory",
+      modulesOutlineHeading: "Daftar Modul & Turunannya",
+      modulesOutlineSubtitle:
+        "Klik modul untuk membuka halaman belajar, atau buka panah untuk langsung melompat ke materi, lab, tes, dan capstone.",
+      expandAll: "Buka Semua",
+      collapseAll: "Tutup Semua",
+      manageModules: "Upload / Edit Modul",
+      openModule: "Buka",
+      customBadge: "Custom",
+      editedBadge: "Diedit",
+      prereqHint: (prereqs) => `Prasyarat: ${prereqs} (tetap bisa pratinjau)`,
+      expandModuleAria: (title) => `Tampilkan turunan modul ${title}`,
+      collapseModuleAria: (title) => `Sembunyikan turunan modul ${title}`,
+      noModulesInMilestone: "Belum ada modul pada milestone ini.",
+      childTypes: {
+        pretest: "Pre-test",
+        feynman: "Teori",
+        lab: "Lab",
+        posttest: "Post-test",
+        capstone: "Capstone",
+      },
     },
     skillMap: {
       empty: "Tidak ada modul yang ditemukan pada jalur pembelajaran ini.",
@@ -653,35 +770,36 @@ export const translations: Record<Locale, TranslationMessages> = {
       notFound: "Modul tidak ditemukan.",
       hoursShort: (hours) => `~${hours}j`,
       weightLegend:
-        "10% Feynman • 40% Lab • 20% Post-test • 30% Capstone",
-      pretestTitle: "Pre-test Diagnostik",
+        "10% Feynman • 40% Labs • 20% Post-test • 30% Capstone",
+      pretestTitle: "Diagnostic Pre-test",
       bestScore: (score) => `Terbaik: ${score}%`,
       pretestDescPrefix: "Raih skor",
       pretestDescMid:
-        "untuk menandai otomatis unit dasar Feynman & Di Balik Layar/Implementasi Bersih sebagai",
+        "untuk menandai otomatis unit dasar Feynman & Under the Hood / Clean Build sebagai",
       pretestDescSuffix: ".",
       retakePretest: "Ulangi Pre-test",
       startPretest: "Mulai Pre-test",
       theoryHeading: "Teori & Mekanisme Visual",
-      labsHeading: "Lab Praktik (Workspace VS Code)",
+      labsHeading: "Hands-On Labs (VS Code Workspace)",
       runtimePrefix: "runtime:",
       commitPrefix: "commit",
       askTutor: "Tanya Tutor",
-      posttestTitle: "Post-test Praktik Interaktif (bobot 20%)",
+      posttestTitle: "Interactive Post-test (bobot 20%)",
       posttestDescPrefix:
-        "Asesmen terapan tanpa Web IDE (Temukan Bug, Urutan Parsons, Perbaikan Konfigurasi, Pilihan Skenario). Ambang lulus:",
+        "Asesmen terapan tanpa Web IDE (Spot the Bug, Parsons Order, Config Fix, Scenario Choice). Ambang lulus:",
       posttestDescSuffix: ".",
       retakePosttest: "Ulangi Post-test",
       startPosttest: "Mulai Post-test",
-      manageQuestions: "Kelola / Upload Soal",
+      manageQuestions: "Edit Soal",
+      editModule: "Edit Modul",
       capstoneDescPrefix:
-        "Bobot modul 30% • Lulus CI GitHub Actions membuka tinjauan diff AI Grill Me untuk mencapai status",
+        "Bobot modul 30% • Lulus CI GitHub Actions membuka review diff AI Grill Me untuk mencapai status",
       capstoneDescSuffix: ".",
       openGrillMe: "Buka Mode Grill Me",
-      rubricHeading: "Kriteria Rubrik Kelulusan",
+      rubricHeading: "Rubric Kriteria Kelulusan",
     },
     mermaid: {
-      title: "Diagram Arsitektur Mermaid",
+      title: "Mermaid Architecture Diagram",
       showSource: "Sumber",
       hideSource: "Sembunyikan Sumber",
       renderFailed: (error) => `Gagal merender diagram: ${error}`,
@@ -691,15 +809,15 @@ export const translations: Record<Locale, TranslationMessages> = {
     stepThrough: {
       invalidTitle: "Blok Step-Through Tidak Valid",
       stepCounter: (current, total) => `Langkah ${current} / ${total}`,
-      runtimeState: "Status Runtime",
-      reset: "Atur Ulang",
+      runtimeState: "Runtime State",
+      reset: "Reset",
       prev: "Sebelumnya",
       next: "Berikutnya",
     },
     feynman: {
-      title: "Gerbang Konseptual Feynman",
-      skippedBadge: "Dilewati via Pre-test",
-      passedBadge: "Gerbang Lulus",
+      title: "Feynman Gate",
+      skippedBadge: "Skipped via Pre-test",
+      passedBadge: "Gate Lulus",
       awaitingBadge: "Menunggu Penjelasan (bobot 10%)",
       placeholder:
         "Jelaskan mekanisme sebab-akibatnya dalam 2–3 kalimat dengan bahasa Anda sendiri...",
@@ -711,7 +829,7 @@ export const translations: Record<Locale, TranslationMessages> = {
       minLengthError:
         "Tulis minimal 2–3 kalimat yang jelas untuk menjelaskan mekanisme sebab-akibatnya sebelum mengirim.",
       requestFailed: "Gagal mengevaluasi penjelasan Feynman.",
-      passedPrefix: "Gerbang Feynman Lulus: ",
+      passedPrefix: "Feynman Gate Lulus: ",
       revisePrefix: "Perlu Diperjelas: ",
     },
     launchLab: {
@@ -735,17 +853,17 @@ export const translations: Record<Locale, TranslationMessages> = {
       failedDispatch: "Gagal mengirim perintah LAUNCH_LAB.",
     },
     tutor: {
-      drawerAria: "Panel Tutor AI",
-      title: "Tutor AI LearnForge",
-      generalContext: "Konteks Meja Kerja Umum",
-      closeAria: "Tutup panel Tutor AI",
+      drawerAria: "Panel AI Tutor",
+      title: "LearnForge AI Tutor",
+      generalContext: "Konteks Workbench Umum",
+      closeAria: "Tutup panel AI Tutor",
       statusConnected: "VS Code Terhubung — Pull-on-Ask aktif",
       statusOffline: "VS Code Terputus — Snapshot editor tidak tersedia",
       shortcutReady: "Alt+A siap",
       modes: {
         tutor: {
-          label: "Tutor AI",
-          subtitle: "Pull-on-Ask + Tangga Petunjuk (L1–L4)",
+          label: "AI Tutor",
+          subtitle: "Pull-on-Ask + Hint Ladder (L1–L4)",
         },
         feynman: {
           label: "Feynman",
@@ -753,45 +871,45 @@ export const translations: Record<Locale, TranslationMessages> = {
         },
         grill_me: {
           label: "Grill Me",
-          subtitle: "Tinjauan arsitektur diff capstone",
+          subtitle: "Review arsitektur diff Capstone",
         },
       },
-      hintLadder: "Tangga Petunjuk",
+      hintLadder: "Hint Ladder",
       hintLevels: {
         1: { label: "L1", desc: "Arah konsep" },
         2: { label: "L2", desc: "Baris / konflik logika" },
         3: { label: "L3", desc: "Pola serupa / pseudocode" },
-        4: { label: "L4", desc: "Solusi lengkap (konfirmasi)" },
+        4: { label: "L4", desc: "Full solution (konfirmasi)" },
       },
-      confirmL4: "Konfirmasi pembukaan solusi lengkap (pengaman L4)",
+      confirmL4: "Konfirmasi pembukaan full solution (guardrail L4)",
       l4Warning:
         "Centang konfirmasi pembukaan L4 di atas sebelum meminta kode lengkap.",
-      bridgeBannerTitle: "Orkestrator AI Aktif (Pull-on-Ask + Tangga Petunjuk)",
+      bridgeBannerTitle: "AI Orchestrator Aktif (Pull-on-Ask + Hint Ladder)",
       bridgeBannerBeforeShortcut: "Bertanya di sini atau menekan",
       bridgeBannerBetween:
-        "di VS Code akan mengambil snapshot Layer 1 (±25 baris, diagnostik LSP, buffer terminal 50 baris) dan memanggil",
-      bridgeBannerHighlight: "Tutor AI / Feynman / Grill Me",
+        "di VS Code akan mengambil Layer 1 snapshot (±25 baris, LSP diagnostics, 50-line terminal buffer) dan memanggil",
+      bridgeBannerHighlight: "AI Tutor / Feynman / Grill Me",
       bridgeBannerAfter: " secara langsung melalui /api/chat.",
       senderYou: "Anda",
       senderYouEditor: "Anda (VS Code Alt+A)",
       senderTutor: (mode) => `Tutor (${mode})`,
-      inputPlaceholderGrill: "Jawab pertanyaan arsitektur diff capstone Anda...",
+      inputPlaceholderGrill: "Jawab pertanyaan arsitektur diff Capstone Anda...",
       inputPlaceholderFeynman: "Jelaskan mekanisme sebab-akibat dalam 2–3 kalimat...",
       inputPlaceholderDefault: "Ajukan pertanyaan debugging yang terfokus...",
       send: "Kirim",
       thinking: "Menganalisis...",
       newSession: "Sesi Baru",
-      requestFailed: "Permintaan ke Tutor AI gagal.",
-      toolCallsBadge: (tools) => `Alat Layer 2: ${tools}`,
-      mistakeLoggedBadge: "Tercatat di Log Kesalahan",
-      diffUsedBadge: "Diff GitHub terlampir",
-      feynmanPassedBadge: "Gerbang Feynman Lulus",
-      capstoneMasteredBadge: "Capstone Dikuasai (Mastered)",
+      requestFailed: "Permintaan ke AI Tutor gagal.",
+      toolCallsBadge: (tools) => `Layer 2 Tools: ${tools}`,
+      mistakeLoggedBadge: "Tercatat di Mistake Log",
+      diffUsedBadge: "GitHub Diff Terlampir",
+      feynmanPassedBadge: "Feynman Gate Lulus",
+      capstoneMasteredBadge: "Capstone Mastered",
       snapshotNoFile: "(tidak ada file aktif)",
-      snapshotNoSlice: "tanpa potongan",
+      snapshotNoSlice: "tanpa slice",
       snapshotErrors: (count) => `${count} error`,
-      snapshotWarnings: (count) => `${count} peringatan`,
-      snapshotTerminalAttached: "log terminal terlampir",
+      snapshotWarnings: (count) => `${count} warning`,
+      snapshotTerminalAttached: "terminal log terlampir",
     },
     assessmentCard: {
       language: (lang) => `Bahasa: ${lang}`,
@@ -817,10 +935,10 @@ export const translations: Record<Locale, TranslationMessages> = {
       unavailable: "Asesmen tidak tersedia.",
       backTo: (title) => `Kembali ke ${title}`,
       answeredCount: (answered, total) => `${answered} / ${total} terjawab`,
-      pretestLabel: "Pre-test Diagnostik",
-      posttestLabel: "Post-test Praktik Interaktif",
+      pretestLabel: "Diagnostic Pre-test",
+      posttestLabel: "Interactive Post-test",
       pretestDesc: (threshold) =>
-        `Raih skor ≥ ${threshold}% untuk menandai otomatis unit dasar Feynman & Di Balik Layar/Implementasi Bersih sebagai dilewati.`,
+        `Raih skor ≥ ${threshold}% untuk menandai otomatis unit dasar Feynman & Under the Hood / Clean Build sebagai skipped.`,
       posttestDesc: (threshold) =>
         `Raih skor ≥ ${threshold}% untuk lulus Post-test (bobot modul 20%).`,
       scoreHeader: (score, passed) =>
@@ -830,7 +948,7 @@ export const translations: Record<Locale, TranslationMessages> = {
       retake: "Ulangi",
       returnToModule: "Kembali ke Modul",
       skippedBannerPrefix: (threshold) =>
-        `Pre-test lulus (≥${threshold}%): Unit dasar Feynman & Di Balik Layar/Implementasi Bersih telah ditandai`,
+        `Pre-test lulus (≥${threshold}%): Unit dasar Feynman & Under the Hood / Clean Build telah ditandai`,
       skippedBannerSuffix: "pada progres Anda!",
       readyToGrade: "Seluruh pertanyaan sudah terjawab. Siap dinilai.",
       remainingQuestions: (count) =>
@@ -840,56 +958,56 @@ export const translations: Record<Locale, TranslationMessages> = {
       submitPosttest: "Kirim Post-test",
     },
     warmupPage: {
-      loading: "Memilih item pemanasan pengulangan berjarak...",
-      loadFailed: "Gagal memuat item pemanasan.",
-      submitFailed: "Gagal menyimpan sesi pemanasan.",
+      loading: "Memilih item 5-Min Warmup (spaced repetition)...",
+      loadFailed: "Gagal memuat item warmup.",
+      submitFailed: "Gagal menyimpan sesi warmup.",
       answerAllError:
-        "Harap jawab seluruh pertanyaan pemanasan sebelum menyelesaikan sesi.",
-      badge: "Pemanasan Pengulangan Berjarak 5 Menit",
-      title: "Ingatan Aktif & Diagnostik",
+        "Harap jawab seluruh pertanyaan warmup sebelum menyelesaikan sesi.",
+      badge: "5-Min Spaced Repetition Warmup",
+      title: "Active Recall & Diagnostics",
       subtitle: (available) =>
-        `Mengambil hingga 3 item prioritas dari Catatan Kesalahan dan soal Post-test sebelumnya (${available} tersedia di kumpulan).`,
+        `Mengambil hingga 3 item prioritas dari Mistake Log dan soal Post-test sebelumnya (${available} tersedia di pool).`,
       refreshSet: "Muat Set Baru",
-      recordedPrefix: "Pemanasan tercatat:",
+      recordedPrefix: "Warmup tercatat:",
       mistakesReviewed: "kesalahan ditinjau",
       questionScore: "Skor pertanyaan:",
-      nextSet: "Set Pemanasan Berikutnya",
+      nextSet: "Set Warmup Berikutnya",
       empty:
-        "Belum ada item pemanasan tersedia. Selesaikan tes modul atau catat kesalahan terlebih dahulu untuk membangun antrean pengulangan berjarak Anda.",
-      mistakeRecallBadge: "Ingatan Kesalahan",
+        "Belum ada item warmup tersedia. Selesaikan tes modul atau catat Mistake Log terlebih dahulu untuk membangun antrean spaced repetition Anda.",
+      mistakeRecallBadge: "Mistake Recall",
       reviewedTimes: (count) => `Ditinjau ${count}x`,
       symptomPrompt:
-        "Gejala — Bisakah Anda mengingat akar masalah dan solusinya?",
-      rootCause: "Akar Masalah",
-      takeaway: "Pelajaran Utama",
-      revealButton: "Tampilkan Akar Masalah & Pelajaran Utama",
+        "Gejala — Bisakah Anda mengingat root cause dan solusinya?",
+      rootCause: "Root Cause",
+      takeaway: "Takeaway",
+      revealButton: "Tampilkan Root Cause & Takeaway",
       markReviewedCheckbox:
-        "Tandai kesalahan sudah ditinjau pada pemanasan ini",
-      completeButton: "Selesaikan Pemanasan 5 Menit",
+        "Tandai kesalahan sudah ditinjau pada warmup ini",
+      completeButton: "Selesaikan 5-Min Warmup",
     },
     mistakesPage: {
-      loadFailed: "Gagal memuat catatan kesalahan.",
-      saveFailed: "Tidak dapat menyimpan catatan kesalahan.",
-      updateFailed: "Gagal memperbarui catatan kesalahan.",
-      deleteFailed: "Gagal menghapus catatan kesalahan.",
-      badge: "Catatan Kesalahan Berulang",
-      title: "Buku Catatan Debugging Rekayasa",
-      exportMd: "Ekspor .md",
-      logMistake: "Catat Kesalahan",
-      moduleIdLabel: "ID Modul (kebab-case)",
+      loadFailed: "Gagal memuat Mistake Log.",
+      saveFailed: "Tidak dapat menyimpan Mistake Log.",
+      updateFailed: "Gagal memperbarui Mistake Log.",
+      deleteFailed: "Gagal menghapus Mistake Log.",
+      badge: "Recurring Mistake Log",
+      title: "Engineering Debugging Notebook",
+      exportMd: "Export .md",
+      logMistake: "Catat Mistake",
+      moduleIdLabel: "Module ID (kebab-case)",
       domainLabel: "Domain",
-      topicTagLabel: "Tag Topik",
+      topicTagLabel: "Topic Tag",
       topicTagPlaceholder: "mis. content-length",
       symptomLabel: "Gejala",
-      rootCauseLabel: "Akar Masalah",
-      takeawayLabel: "Pelajaran Utama",
-      saveEntry: "Simpan Catatan Kesalahan",
-      loading: "Memuat catatan kesalahan...",
+      rootCauseLabel: "Root Cause",
+      takeawayLabel: "Takeaway",
+      saveEntry: "Simpan Mistake Log",
+      loading: "Memuat Mistake Log...",
       empty:
-        "Belum ada catatan kesalahan yang terekam. Catat pelajaran debugging di atas atau biarkan Tutor AI Fase 4 merangkum pola kesalahan secara otomatis.",
+        "Belum ada Mistake Log yang terekam. Catat takeaway debugging di atas atau biarkan AI Tutor merangkum pola kesalahan berulang secara otomatis.",
       reviewsCount: (count) => `Tinjauan: ${count}`,
       markReviewed: "Tandai Ditinjau",
-      deleteAria: (id) => `Hapus catatan kesalahan ${id}`,
+      deleteAria: (id) => `Hapus Mistake Log ${id}`,
     },
     settingsPage: {
       badge: "Pengaturan Akun & Tampilan",
@@ -1056,6 +1174,95 @@ export const translations: Record<Locale, TranslationMessages> = {
       formUpdateQuestion: "Perbarui Soal di Overlay",
       formSaving: "Menyimpan...",
     },
+    curriculumEditor: {
+      badge: "SQLite Overlay • Git Read-Only",
+      title: "Curriculum Editor",
+      subtitle:
+        "Upload modul baru dengan layar konfirmasi, ubah susunan materi/modul, atau edit soal tes secara sederhana tanpa merusak file Git.",
+      tabModules: "Modul & Materi",
+      tabQuestions: "Question Editor",
+      selectModuleLabel: "Pilih Modul untuk Diedit",
+      uploadModuleButton: "Upload Modul (.zip / .json)",
+      newModuleButton: "Buat Modul Baru",
+      exportZipButton: "Export .zip",
+      exportJsonButton: "Export .json",
+      openModuleButton: "Buka Modul",
+      confirmBannerTitle: "Konfirmasi Modul Sebelum Disimpan",
+      confirmBannerUploadDesc: (filename) =>
+        `File "${filename}" berhasil diparsing. Periksa metadata, penempatan Path/Milestone, dan susunan materi di bawah lalu klik Konfirmasi & Simpan.`,
+      confirmBannerNewDesc:
+        "Lengkapi metadata, penempatan Path/Milestone, dan susunan materi modul baru lalu klik Konfirmasi & Simpan.",
+      confirmAndSaveButton: "Konfirmasi & Simpan Modul",
+      cancelDraftButton: "Batal",
+      saveOverlayButton: "Simpan Perubahan (Overlay)",
+      savingButton: "Menyimpan...",
+      resetGitButton: "Reset ke Versi Git",
+      confirmResetGit: "Klik lagi untuk konfirmasi Reset ke Git",
+      deleteModuleButton: "Hapus Modul",
+      confirmDeleteModule: "Klik lagi untuk konfirmasi Hapus Modul",
+      savedSuccess: (moduleId, isNew) =>
+        isNew
+          ? `Modul "${moduleId}" berhasil dikonfirmasi & disimpan ke SQLite Overlay.`
+          : `Perubahan modul "${moduleId}" berhasil disimpan ke SQLite Overlay.`,
+      resetSuccess: (moduleId) =>
+        `Modul "${moduleId}" berhasil dikembalikan ke versi asli Git.`,
+      deletedSuccess: (moduleId) =>
+        `Modul custom "${moduleId}" berhasil dihapus dari SQLite Overlay.`,
+      editQuestionsShortcut: "Lanjut ke Question Editor",
+      metadataHeading: "Metadata & Penempatan Modul",
+      moduleIdLabel: "Module ID (kebab-case)",
+      moduleTitleLabel: "Nama Modul (English)",
+      domainLabel: "Domain",
+      difficultyLabel: "Tingkat Kesulitan",
+      estimatedHoursLabel: "Estimasi Jam",
+      pretestThresholdLabel: "Ambang Skip Pre-test (%)",
+      posttestThresholdLabel: "Ambang Lulus Post-test (%)",
+      prerequisitesLabel: "Prasyarat Modul",
+      noPrerequisites: "Tidak ada prasyarat lain.",
+      placementHeading: "Penempatan Learning Path & Milestone",
+      placementHint:
+        "Tentukan di Learning Path dan Milestone mana modul ini ditampilkan pada Dashboard.",
+      addPlacementButton: "Tambah Penempatan",
+      newMilestoneToggle: "+ Milestone Baru",
+      existingMilestoneToggle: "Pilih Milestone Ada",
+      newMilestoneIdPlaceholder: "id-milestone-baru",
+      newMilestoneTitlePlaceholder: "Milestone Name (English)",
+      structureHeading: "Susunan Modul & Materi",
+      addLessonButton: "+ Materi",
+      addLabButton: "+ Lab",
+      addCapstoneButton: "+ Capstone",
+      selectUnitPrompt: "Pilih salah satu unit di sisi kiri untuk mengedit isinya.",
+      unitTitleLabel: "Nama Unit / Materi (English)",
+      feynmanPromptLabel: "Pertanyaan Feynman Gate",
+      markdownWriteTab: "Tulis Markdown",
+      markdownPreviewTab: "Pratinjau",
+      lessonMarkdownLabel: "Isi Materi (Markdown / Mermaid / Step-Through)",
+      labLevelLabel: "Level Lab",
+      labRuntimeLabel: "Lab Runtime",
+      starterFilesBadge: (count) => `${count} file starter tersedia`,
+      capstoneReadmeLabel: "Capstone README (Markdown)",
+      capstoneCriteriaLabel: "Kriteria Kelulusan Rubric",
+      capstoneGrillLabel: "Pertanyaan Grill Me",
+      addItemButton: "Tambah Baris",
+      questionEditorTitle: "Daftar Soal Aktif",
+      addQuestionButton: "Tambah Soal",
+      importJsonToggle: "Import JSON",
+      resetQuestionsGitButton: "Reset ke Bawaan Git",
+      confirmResetQuestionsGit: "Klik lagi untuk Reset Soal Git",
+      activeQuestionsHeading: (count) => `Soal Aktif (${count})`,
+      hiddenGitNotice: (count) =>
+        `${count} soal bawaan Git sedang disembunyikan di overlay. Klik "Reset ke Bawaan Git" untuk mengembalikan semuanya.`,
+      sourceGit: "Git",
+      sourceEdited: "Diedit",
+      sourceCustom: "Custom",
+      revertGitButton: "Kembalikan Git",
+      hideGitButton: "Hapus",
+      moveUpAria: "Geser ke atas",
+      moveDownAria: "Geser ke bawah",
+      englishOnlyHint:
+        "Konten materi & soal mengikuti bahasa aplikasi (default: Bahasa Indonesia). Nama modul, materi, unit, dan istilah teknis tetap berbahasa Inggris.",
+      contentLanguageLabel: "Bahasa Konten",
+    },
   },
   en: {
     common: {
@@ -1152,6 +1359,7 @@ export const translations: Record<Locale, TranslationMessages> = {
       navWarmup: "5-Min Warmup",
       navMistakes: "Mistake Log",
       navQuestions: "Upload Questions",
+      navEditor: "Curriculum Editor",
       navSettings: "Settings",
       syncedNotice: (paths, modules) =>
         `Synced ${paths} path(s), ${modules} module(s)`,
@@ -1190,6 +1398,26 @@ export const translations: Record<Locale, TranslationMessages> = {
         `${completed}/${total} modules completed`,
       tabSkillMap: "Interactive Skill Map",
       tabCompletedInventory: "Completed Inventory",
+      modulesOutlineHeading: "Modules & Curriculum Outline",
+      modulesOutlineSubtitle:
+        "Click any module to open it, or expand to jump straight to lessons, labs, tests, and capstone.",
+      expandAll: "Expand All",
+      collapseAll: "Collapse All",
+      manageModules: "Upload / Edit Module",
+      openModule: "Open",
+      customBadge: "Custom",
+      editedBadge: "Edited",
+      prereqHint: (prereqs) => `Requires: ${prereqs} (preview available)`,
+      expandModuleAria: (title) => `Expand units for ${title}`,
+      collapseModuleAria: (title) => `Collapse units for ${title}`,
+      noModulesInMilestone: "No modules assigned to this milestone yet.",
+      childTypes: {
+        pretest: "Pre-test",
+        feynman: "Lesson",
+        lab: "Lab",
+        posttest: "Post-test",
+        capstone: "Capstone",
+      },
     },
     skillMap: {
       empty: "No modules found in this learning path.",
@@ -1256,7 +1484,8 @@ export const translations: Record<Locale, TranslationMessages> = {
       posttestDescSuffix: ".",
       retakePosttest: "Retake Post-test",
       startPosttest: "Start Post-test",
-      manageQuestions: "Manage / Upload Questions",
+      manageQuestions: "Edit Questions",
+      editModule: "Edit Module",
       capstoneDescPrefix:
         "30% module weight • Passing GitHub Actions CI unlocks AI Grill Me diff review to reach",
       capstoneDescSuffix: ".",
@@ -1636,6 +1865,95 @@ export const translations: Record<Locale, TranslationMessages> = {
       formSaveQuestion: "Save Question to Overlay",
       formUpdateQuestion: "Update Question in Overlay",
       formSaving: "Saving...",
+    },
+    curriculumEditor: {
+      badge: "SQLite Overlay • Read-Only Git",
+      title: "Curriculum Editor",
+      subtitle:
+        "Upload new modules with a confirmation step, organize module units & lessons, or edit assessment questions cleanly without touching Git files.",
+      tabModules: "Modules & Content",
+      tabQuestions: "Question Editor",
+      selectModuleLabel: "Select Module to Edit",
+      uploadModuleButton: "Upload Module (.zip / .json)",
+      newModuleButton: "New Module",
+      exportZipButton: "Export .zip",
+      exportJsonButton: "Export .json",
+      openModuleButton: "Open Module",
+      confirmBannerTitle: "Confirm Module Before Saving",
+      confirmBannerUploadDesc: (filename) =>
+        `"${filename}" parsed cleanly. Review metadata, Path/Milestone placement, and unit outline below, then click Confirm & Save.`,
+      confirmBannerNewDesc:
+        "Fill in module metadata, Path/Milestone placement, and unit outline below, then click Confirm & Save.",
+      confirmAndSaveButton: "Confirm & Save Module",
+      cancelDraftButton: "Cancel",
+      saveOverlayButton: "Save Changes (Overlay)",
+      savingButton: "Saving...",
+      resetGitButton: "Reset to Git Version",
+      confirmResetGit: "Click again to confirm Git Reset",
+      deleteModuleButton: "Delete Module",
+      confirmDeleteModule: "Click again to confirm Delete",
+      savedSuccess: (moduleId, isNew) =>
+        isNew
+          ? `Module "${moduleId}" confirmed and saved to SQLite Overlay.`
+          : `Saved edits to module "${moduleId}" in SQLite Overlay.`,
+      resetSuccess: (moduleId) =>
+        `Module "${moduleId}" restored to pristine Git version.`,
+      deletedSuccess: (moduleId) =>
+        `Custom module "${moduleId}" deleted from SQLite Overlay.`,
+      editQuestionsShortcut: "Open Question Editor",
+      metadataHeading: "Metadata & Placement",
+      moduleIdLabel: "Module ID (kebab-case)",
+      moduleTitleLabel: "Module Title (English)",
+      domainLabel: "Domain",
+      difficultyLabel: "Difficulty",
+      estimatedHoursLabel: "Estimated Hours",
+      pretestThresholdLabel: "Pre-test Skip Score (%)",
+      posttestThresholdLabel: "Post-test Pass Score (%)",
+      prerequisitesLabel: "Module Prerequisites",
+      noPrerequisites: "No other modules available.",
+      placementHeading: "Learning Path & Milestone Placement",
+      placementHint:
+        "Choose which Learning Path and Milestone this module appears under on the Dashboard.",
+      addPlacementButton: "Add Placement",
+      newMilestoneToggle: "+ New Milestone",
+      existingMilestoneToggle: "Existing Milestone",
+      newMilestoneIdPlaceholder: "new-milestone-id",
+      newMilestoneTitlePlaceholder: "Milestone Title (English)",
+      structureHeading: "Module Structure & Content",
+      addLessonButton: "+ Lesson",
+      addLabButton: "+ Lab",
+      addCapstoneButton: "+ Capstone",
+      selectUnitPrompt: "Select a unit on the left to edit its details.",
+      unitTitleLabel: "Unit / Material Name (English)",
+      feynmanPromptLabel: "Feynman Gate Prompt",
+      markdownWriteTab: "Write Markdown",
+      markdownPreviewTab: "Preview",
+      lessonMarkdownLabel: "Lesson Content (Markdown / Mermaid / Step-Through)",
+      labLevelLabel: "Lab Level",
+      labRuntimeLabel: "Lab Runtime",
+      starterFilesBadge: (count) => `${count} starter file(s) attached`,
+      capstoneReadmeLabel: "Capstone README (Markdown)",
+      capstoneCriteriaLabel: "Rubric Pass Criteria",
+      capstoneGrillLabel: "Grill Me Questions",
+      addItemButton: "Add Item",
+      questionEditorTitle: "Active Questions",
+      addQuestionButton: "Add Question",
+      importJsonToggle: "Import JSON",
+      resetQuestionsGitButton: "Reset to Git Defaults",
+      confirmResetQuestionsGit: "Click again to Reset to Git",
+      activeQuestionsHeading: (count) => `Active Questions (${count})`,
+      hiddenGitNotice: (count) =>
+        `${count} Git base question(s) are currently hidden in overlay. Click "Reset to Git Defaults" to restore them.`,
+      sourceGit: "Git",
+      sourceEdited: "Edited",
+      sourceCustom: "Custom",
+      revertGitButton: "Revert to Git",
+      hideGitButton: "Delete",
+      moveUpAria: "Move up",
+      moveDownAria: "Move down",
+      englishOnlyHint:
+        "Lesson & question content follows the active app language (default: Indonesian). Module, material, unit names, and technical terms remain in English.",
+      contentLanguageLabel: "Content Language",
     },
   },
 };

@@ -1,4 +1,4 @@
-# B-Tree Index, EXPLAIN QUERY PLAN & Menghilangkan Bottleneck N+1
+# B-Tree Indexes, EXPLAIN QUERY PLAN & Eliminating N+1 Bottlenecks
 
 ## 1. Masalah di Dunia Nyata
 Halaman riwayat pesanan merchant dimuat dalam **4 ms** di laptop developer dengan 200 baris data seed. Dua minggu setelah rilis—ketika tabel `orders` tumbuh melewati 250.000 baris—`GET /orders?tenantId=acme&limit=50` melonjak hingga **4,8 detik** pada p99 dan membuat CPU server API mentok di 100%.
@@ -99,5 +99,5 @@ flowchart TD
    SELECT id, email FROM users WHERE email = ?;
    ```
 
-## 5. Pertanyaan Gerbang Feynman
+## 5. Pertanyaan Feynman Gate
 Jelaskan dalam 2–3 kalimat mengapa index pada (tenant_id, created_at) mempercepat query yang memfilter berdasarkan tenant_id saja atau kedua kolom sekaligus, tetapi tetap jatuh ke full table scan saat memfilter berdasarkan created_at saja.

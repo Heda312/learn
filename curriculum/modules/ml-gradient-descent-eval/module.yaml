@@ -1,6 +1,5 @@
 id: ml-gradient-descent-eval
 title: "Gradient Descent, Split Hygiene, Data Leakage & Evaluation Rigor"
-title_id: "Gradient Descent, Kebersihan Split, Data Leakage & Ketelitian Evaluasi"
 domain: ml
 difficulty: intermediate
 estimated_hours: 8
@@ -12,7 +11,6 @@ units:
   - id: lesson-1-gradient-descent-conditioning
     type: feynman
     title: "Loss Surfaces, Feature Conditioning & Numerical Stability in Gradient Descent"
-    title_id: "Permukaan Loss, Feature Conditioning & Stabilitas Numerik pada Gradient Descent"
     file: lessons/01-gradient-descent-conditioning.md
     file_id: lessons/01-gradient-descent-conditioning.id.md
     feynman_prompt: "Explain in 2-3 sentences why unscaled features with wildly different magnitudes (such as age 18-80 vs annual revenue 0-5,000,000) cause gradient descent to zig-zag or diverge unless the learning rate is tiny."
@@ -20,7 +18,6 @@ units:
   - id: lesson-2-splits-leakage-imbalanced-metrics
     type: feynman
     title: "Train/Val/Test Hygiene, Preprocessing Leakage & Imbalanced Evaluation Metrics"
-    title_id: "Kebersihan Train/Val/Test Split, Leakage Preprocessing & Metrik Evaluasi Data Imbalanced"
     file: lessons/02-splits-leakage-imbalanced-metrics.md
     file_id: lessons/02-splits-leakage-imbalanced-metrics.id.md
     feynman_prompt: "Explain in 2-3 sentences why fitting a StandardScaler or missing-value imputer on the full dataset before splitting inflates validation metrics, and why 98% accuracy can still describe a useless fraud model."
@@ -30,7 +27,6 @@ units:
     level: under_the_hood
     lab_runtime: ml
     title: "Lab 0: Pure NumPy Logistic Regression, Stable BCE Loss & Gradient Descent"
-    title_id: "Lab 0: Logistic Regression Pure NumPy, BCE Loss Stabil & Gradient Descent"
     ml_thresholds:
       val_loss:
         max: 0.35
@@ -41,7 +37,6 @@ units:
     level: clean_build
     lab_runtime: ml
     title: "Case 1 (Clean Build): Train-Only Scaling, Validation Threshold Tuning & Metrics Reporter"
-    title_id: "Kasus 1 (Clean Build): Train-Only Scaling, Tuning Threshold Validasi & Pelapor Metrik"
     ml_thresholds:
       val_f1:
         min: 0.82
@@ -54,7 +49,6 @@ units:
     level: messy_reality
     lab_runtime: ml
     title: "Case 2 (Messy Reality): Missing Values, 95:5 Class Imbalance & Target-Proxy Leakage Trap"
-    title_id: "Kasus 2 (Messy Reality): Missing Values, Class Imbalance 95:5 & Jebakan Target-Proxy Leakage"
     ml_thresholds:
       val_f1:
         min: 0.72
@@ -70,7 +64,6 @@ units:
     level: production_fire
     lab_runtime: ml
     title: "Case 3 (Production Fire): 0.99 Offline Validation F1 Collapsing to 0.49 in Shadow Prod"
-    title_id: "Kasus 3 (Production Fire): Validation F1 Offline 0.99 yang Runtuh ke 0.49 di Shadow Prod"
     ml_thresholds:
       val_f1:
         min: 0.75
@@ -81,7 +74,6 @@ units:
     type: capstone
     lab_runtime: ml
     title: "Mini Capstone: Temporal-Split Leak-Free Churn Pipeline & Calibration Gate"
-    title_id: "Mini Capstone: Pipeline Churn Bebas Leakage dengan Temporal Split & Gerbang Kalibrasi"
     grill_me_focus:
       - "Why did you split chronologically rather than with a stratified random shuffle, and how did you verify zero future-timestamp leakage?"
       - "Explain how your pipeline handles missing values and feature scaling at inference time when an unseen cohort drifts."

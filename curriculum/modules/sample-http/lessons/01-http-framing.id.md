@@ -1,4 +1,4 @@
-# HTTP/1.1 Framing di Atas TCP Byte Stream
+# HTTP/1.1 Framing Over TCP Byte Streams
 
 ## 1. Masalah di Dunia Nyata
 Sebuah layanan API Node.js di balik reverse proxy secara intermiten mengembalikan `400 Bad Request` atau payload JSON yang terpotong saat konkurensi tinggi, padahal pengujian lokal menggunakan payload `curl` kecil selalu lolos. Akar masalahnya adalah parser proxy kustom yang menganggap setiap event `data` TCP sebagai satu HTTP request yang utuh.
@@ -59,5 +59,5 @@ sequenceDiagram
 2. **Membuang sisa byte setelah satu request pada koneksi keep-alive:**
    Selalu potong hanya byte yang sudah dikonsumsi (`headerEnd + 4 + contentLength`) dan pertahankan sisa byte dalam buffer untuk request berikutnya.
 
-## 5. Pertanyaan Gerbang Feynman
+## 5. Pertanyaan Feynman Gate
 Jelaskan dalam 2–3 kalimat mengapa server HTTP yang membaca dari TCP socket tidak boleh mengasumsikan satu data chunk selalu berisi tepat satu HTTP request yang utuh.

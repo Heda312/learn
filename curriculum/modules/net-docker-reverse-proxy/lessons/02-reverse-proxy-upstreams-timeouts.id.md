@@ -1,4 +1,4 @@
-# Isolasi Reverse Proxy, Forwarding Header & Failover Timeout Upstream
+# Reverse Proxy Isolation, Forwarding Headers & Upstream Timeout Failover
 
 ## 1. Masalah di Dunia Nyata
 Saat terjadi lonjakan trafik, salah satu dari dua kontainer API backend macet pada query lambat. Karena Nginx memakai `proxy_read_timeout` default 60 detik, request yang masuk menumpuk hingga seluruh worker connection penuh dan keseluruhan situs tumbang. Lebih parah lagi, sebuah bug di `/v1/` meneruskan request kembali ke `http://proxy:80/v1/`, memicu infinite self-routing loop, dan penyerang mem-bypass rate limit IP hanya dengan mengirim header `X-Real-IP: 1.2.3.4` pada setiap request.
@@ -84,5 +84,5 @@ sequenceDiagram
    proxy_set_header X-Forwarded-For $remote_addr;
    ```
 
-## 5. Pertanyaan Gerbang Feynman
+## 5. Pertanyaan Feynman Gate
 Jelaskan dalam 2–3 kalimat perbedaan antara 502 Bad Gateway dan 504 Gateway Timeout pada reverse proxy, serta mengapa mempercayai header X-Forwarded-For atau X-Real-IP yang dikirim klien secara membabi buta menciptakan kerentanan IP spoofing.

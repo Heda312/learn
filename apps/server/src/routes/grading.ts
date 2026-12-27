@@ -11,10 +11,12 @@ import {
   processMlLabReport,
   verifyGitHubWebhookSignature,
 } from "../services/grading.js";
+import type { WsHub } from "../ws/hub.js";
 
 export interface GradingRoutesDeps {
   dbHandle: DatabaseHandle;
   curriculumLoader: CurriculumLoader;
+  wsHub?: WsHub;
   githubWebhookSecret?: string;
 }
 
@@ -22,7 +24,7 @@ export async function registerGradingRoutes(
   app: FastifyInstance,
   deps: GradingRoutesDeps,
 ): Promise<void> {
-  const { dbHandle, curriculumLoader, githubWebhookSecret } = deps;
+  const { dbHandle, curriculumLoader, wsHub, githubWebhookSecret } = deps;
 
   // Encapsulated plugin so raw Buffer body parsing ONLY applies to /api/webhooks/github
   await app.register(async (webhookApp) => {
@@ -89,6 +91,7 @@ export async function registerGradingRoutes(
           curriculumLoader.getSnapshot(),
           parsedPayload.data,
         );
+        wsHub?.broadcastProgressUpdated(result.moduleId, result.unitId);
         return reply.code(200).send(result);
       } catch (err) {
         if (err instanceof GradingServiceError) {
@@ -114,6 +117,7 @@ export async function registerGradingRoutes(
         curriculumLoader.getSnapshot(),
         parsed.data,
       );
+      wsHub?.broadcastProgressUpdated(result.moduleId, result.unitId);
       return reply.code(200).send(result);
     } catch (err) {
       if (err instanceof GradingServiceError) {

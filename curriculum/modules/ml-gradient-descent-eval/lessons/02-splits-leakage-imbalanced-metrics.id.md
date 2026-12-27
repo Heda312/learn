@@ -1,4 +1,4 @@
-# Kebersihan Train/Val/Test Split, Leakage Preprocessing & Metrik Evaluasi Data Imbalanced
+# Train/Val/Test Hygiene, Preprocessing Leakage & Imbalanced Evaluation Metrics
 
 ## 1. Masalah di Dunia Nyata
 Sebuah pipeline deteksi fraud lolos review offline dengan validation F1 `0.985` dan akurasi `99.1%`. Begitu diluncurkan pada live shadow traffic, F1 di dunia nyata langsung runtuh ke `0.49` dan false alarm membanjiri tim investigator. Post-mortem mengungkap tiga bug diam-diam: (1) scaler dan target encoder di-fit pada seluruh file CSV sebelum split, (2) random row shuffling membagi beberapa sesi berulang dari pelanggan yang sama ke train dan validation sekaligus, dan (3) kolom pasca-kejadian `chargeback_settlement_code` tertinggal di dalam matriks fitur.
@@ -46,7 +46,7 @@ flowchart TD
     {
       "label": "4. Metrik Jujur & Laporan Sanity",
       "state": "metrics.json -> { val_f1, val_loss, baseline_beat, split_meta: { scaler_fit_on_train_only: true, no_target_leakage: true } }",
-      "note": "Baik grader offline maupun gerbang /api/labs/ml-report milik LearnForge memverifikasi threshold realistis dan jaminan anti-leakage."
+      "note": "Baik grader offline maupun endpoint /api/labs/ml-report milik LearnForge memverifikasi threshold realistis dan jaminan anti-leakage."
     }
   ]
 }
@@ -78,5 +78,5 @@ flowchart TD
    test_f1 = f1_score(y_test, probs_test >= best_t)
    ```
 
-## 5. Pertanyaan Gerbang Feynman
+## 5. Pertanyaan Feynman Gate
 Jelaskan dalam 2-3 kalimat mengapa melakukan fit StandardScaler atau imputer missing-value pada seluruh dataset sebelum split menggelembungkan metrik validasi, dan mengapa akurasi 98% tetap bisa menggambarkan model fraud yang tidak berguna.

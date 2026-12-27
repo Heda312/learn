@@ -7,7 +7,7 @@ import { I18nProvider, useI18n } from "./context/I18nContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { WorkspaceStatusProvider } from "./context/WorkspaceStatusContext";
 import { AssessmentPage } from "./pages/AssessmentPage";
-import { CustomQuestionsPage } from "./pages/CustomQuestionsPage";
+import { CurriculumEditorPage } from "./pages/CurriculumEditorPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { MistakesPage } from "./pages/MistakesPage";
 import { ModulePage } from "./pages/ModulePage";
@@ -45,7 +45,8 @@ function AuthenticatedRouter() {
           />
           <Route path="/warmup" element={<WarmupPage />} />
           <Route path="/mistakes" element={<MistakesPage />} />
-          <Route path="/questions" element={<CustomQuestionsPage />} />
+          <Route path="/editor" element={<CurriculumEditorPage defaultTab="modules" />} />
+          <Route path="/questions" element={<CurriculumEditorPage defaultTab="questions" />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

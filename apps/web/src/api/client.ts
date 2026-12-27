@@ -9,11 +9,14 @@ import {
   ChatMessageResponseSchema,
   ChatSessionDetailResponseSchema,
   CreateMistakeLogRequestSchema,
+  CurriculumEditorOverviewResponseSchema,
   CurriculumSyncResponseSchema,
   CustomQuestionsOverviewResponseSchema,
   DEFAULT_LOCALE,
   DeleteCustomQuestionResponseSchema,
   DeleteMistakeLogResponseSchema,
+  DeleteModuleOverlayResponseSchema,
+  EditableModuleDetailResponseSchema,
   HealthResponseSchema,
   ImportCustomQuestionsRequestSchema,
   ImportCustomQuestionsResponseSchema,
@@ -23,9 +26,15 @@ import {
   MistakeLogListResponseSchema,
   ModuleCustomQuestionsResponseSchema,
   ModuleDetailResponseSchema,
+  ParseModuleUploadRequestSchema,
+  ParseModuleUploadResponseSchema,
   PathListResponseSchema,
   PathProgressResponseSchema,
   PublicAssessmentResponseSchema,
+  ReorderCustomQuestionsRequestSchema,
+  ReorderCustomQuestionsResponseSchema,
+  SaveModuleOverlayRequestSchema,
+  SaveModuleOverlayResponseSchema,
   SubmitAssessmentRequestSchema,
   SubmitAssessmentResponseSchema,
   SubmitWarmupRequestSchema,
@@ -44,11 +53,14 @@ import {
   type ChatMessageResponse,
   type ChatSessionDetailResponse,
   type CreateMistakeLogRequest,
+  type CurriculumEditorOverviewResponse,
   type CurriculumSyncResponse,
   type CustomQuestionsOverviewResponse,
   type DeleteCustomQuestionResponse,
   type DeleteMistakeLogResponse,
+  type DeleteModuleOverlayResponse,
   type Domain,
+  type EditableModuleDetailResponse,
   type HealthResponse,
   type ImportCustomQuestionsRequest,
   type ImportCustomQuestionsResponse,
@@ -59,9 +71,15 @@ import {
   type MistakeLogListResponse,
   type ModuleCustomQuestionsResponse,
   type ModuleDetailResponse,
+  type ParseModuleUploadRequest,
+  type ParseModuleUploadResponse,
   type PathListResponse,
   type PathProgressResponse,
   type PublicAssessmentResponse,
+  type ReorderCustomQuestionsRequest,
+  type ReorderCustomQuestionsResponse,
+  type SaveModuleOverlayRequest,
+  type SaveModuleOverlayResponse,
   type SubmitAssessmentRequest,
   type SubmitAssessmentResponse,
   type SubmitWarmupRequest,
@@ -408,12 +426,29 @@ export const apiClient = {
     moduleId: string,
     testType: AssessmentTestType,
     questionId: string,
+    options?: { hideBase?: boolean },
   ): Promise<DeleteCustomQuestionResponse> {
+    const hideParam = options?.hideBase ? "&hideBase=true" : "";
     return requestJson(
-      `/api/modules/${encodeURIComponent(moduleId)}/custom-questions/${encodeURIComponent(questionId)}?testType=${encodeURIComponent(testType)}`,
+      `/api/modules/${encodeURIComponent(moduleId)}/custom-questions/${encodeURIComponent(questionId)}?testType=${encodeURIComponent(testType)}${hideParam}`,
       DeleteCustomQuestionResponseSchema,
       {
         method: "DELETE",
+      },
+    );
+  },
+
+  reorderCustomQuestions(
+    moduleId: string,
+    payload: ReorderCustomQuestionsRequest,
+  ): Promise<ReorderCustomQuestionsResponse> {
+    const validated = ReorderCustomQuestionsRequestSchema.parse(payload);
+    return requestJson(
+      `/api/modules/${encodeURIComponent(moduleId)}/custom-questions/reorder`,
+      ReorderCustomQuestionsResponseSchema,
+      {
+        method: "POST",
+        body: validated,
       },
     );
   },
@@ -425,6 +460,62 @@ export const apiClient = {
     return requestJson(
       `/api/modules/${encodeURIComponent(moduleId)}/custom-questions?testType=${encodeURIComponent(testType)}`,
       DeleteCustomQuestionResponseSchema,
+      {
+        method: "DELETE",
+      },
+    );
+  },
+
+  getCurriculumEditorOverview(): Promise<CurriculumEditorOverviewResponse> {
+    return requestJson(
+      "/api/curriculum-editor/overview",
+      CurriculumEditorOverviewResponseSchema,
+    );
+  },
+
+  getEditableModuleDetail(
+    moduleId: string,
+  ): Promise<EditableModuleDetailResponse> {
+    return requestJson(
+      `/api/curriculum-editor/modules/${encodeURIComponent(moduleId)}`,
+      EditableModuleDetailResponseSchema,
+    );
+  },
+
+  parseModuleUpload(
+    payload: ParseModuleUploadRequest,
+  ): Promise<ParseModuleUploadResponse> {
+    const validated = ParseModuleUploadRequestSchema.parse(payload);
+    return requestJson(
+      "/api/curriculum-editor/modules/parse-upload",
+      ParseModuleUploadResponseSchema,
+      {
+        method: "POST",
+        body: validated,
+      },
+    );
+  },
+
+  saveModuleOverlay(
+    payload: SaveModuleOverlayRequest,
+  ): Promise<SaveModuleOverlayResponse> {
+    const validated = SaveModuleOverlayRequestSchema.parse(payload);
+    return requestJson(
+      "/api/curriculum-editor/modules",
+      SaveModuleOverlayResponseSchema,
+      {
+        method: "POST",
+        body: validated,
+      },
+    );
+  },
+
+  deleteOrResetModuleOverlay(
+    moduleId: string,
+  ): Promise<DeleteModuleOverlayResponse> {
+    return requestJson(
+      `/api/curriculum-editor/modules/${encodeURIComponent(moduleId)}`,
+      DeleteModuleOverlayResponseSchema,
       {
         method: "DELETE",
       },

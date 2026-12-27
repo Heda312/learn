@@ -1,4 +1,4 @@
-import { LocaleSchema, type Locale } from "@learnforge/shared";
+import { DEFAULT_LOCALE, LocaleSchema, type Locale } from "@learnforge/shared";
 
 export interface LocaleRequestLike {
   query?: unknown;
@@ -28,6 +28,13 @@ export function resolveRequestLocale(
   if (typeof acceptHeader === "string" && acceptHeader.trim().length > 0) {
     const primary = acceptHeader.split(",")[0]?.trim().toLowerCase() ?? "";
     if (
+      primary === "en" ||
+      primary.startsWith("en-") ||
+      primary.startsWith("en;")
+    ) {
+      return "en";
+    }
+    if (
       primary === "id" ||
       primary.startsWith("id-") ||
       primary.startsWith("id;")
@@ -36,5 +43,5 @@ export function resolveRequestLocale(
     }
   }
 
-  return "en";
+  return DEFAULT_LOCALE;
 }

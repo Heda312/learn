@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AssessmentFileSchema,
+  DEFAULT_LOCALE,
   type LearningEventItem,
   type PublicAssessmentQuestion,
   type SkillMapEdge,
@@ -314,10 +315,11 @@ describe("apps/web pure logic modules", () => {
     expect(enMonths).toContain("Dec");
 
     // Verify top-level translation namespaces match identically between id and en
+    expect(DEFAULT_LOCALE).toBe("id");
     expect(Object.keys(translations.id).sort()).toEqual(
       Object.keys(translations.en).sort(),
     );
-    expect(translations.id.common.pageTitle).toContain("Meja Kerja");
+    expect(translations.id.common.pageTitle).toContain("Engineering Workbench");
     expect(translations.en.common.pageTitle).toContain("Workbench");
   });
 

@@ -9,6 +9,8 @@ import {
   ImportCustomQuestionsResponseSchema,
   KebabIdSchema,
   ModuleCustomQuestionsResponseSchema,
+  ReorderCustomQuestionsRequestSchema,
+  ReorderCustomQuestionsResponseSchema,
 } from "@learnforge/shared";
 import type { CurriculumLoader } from "../curriculum/loader.js";
 import type { DatabaseHandle } from "../db/index.js";
@@ -21,6 +23,7 @@ import {
   getModuleCustomQuestions,
   importCustomQuestions,
   listCustomQuestionsOverview,
+  reorderCustomQuestions,
 } from "../services/customQuestions.js";
 
 const ModuleIdParamSchema = z.object({
@@ -34,6 +37,14 @@ const ModuleQuestionParamSchema = z.object({
 
 const TestTypeQuerySchema = z.object({
   testType: AssessmentTestTypeSchema,
+});
+
+const DeleteQuestionQuerySchema = z.object({
+  testType: AssessmentTestTypeSchema,
+  hideBase: z
+    .union([z.boolean(), z.enum(["true", "false", "1", "0"])])
+    .optional()
+    .transform((v) => v === true || v === "true" || v === "1"),
 });
 
 const ExportQuerySchema = z.object({
@@ -138,6 +149,44 @@ export function registerCustomQuestionRoutes(
     },
   );
 
+  app.post(
+    "/api/modules/:id/custom-questions/reorder",
+    async (request, reply) => {
+      const params = ModuleIdParamSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.code(400).send({
+          error: "Invalid module ID",
+          issues: params.error.issues,
+        });
+      }
+
+      const body = ReorderCustomQuestionsRequestSchema.safeParse(request.body);
+      if (!body.success) {
+        return reply.code(400).send({
+          error: "Invalid question reorder payload",
+          issues: body.error.issues,
+        });
+      }
+
+      try {
+        const result = reorderCustomQuestions(
+          dbHandle,
+          curriculumLoader,
+          params.data.id,
+          body.data,
+        );
+        return reply
+          .code(200)
+          .send(ReorderCustomQuestionsResponseSchema.parse(result));
+      } catch (err) {
+        if (err instanceof CustomQuestionError) {
+          return reply.code(err.statusCode).send({ error: err.message });
+        }
+        throw err;
+      }
+    },
+  );
+
   app.delete("/api/modules/:id/custom-questions", async (request, reply) => {
     const params = ModuleIdParamSchema.safeParse(request.params);
     if (!params.success) {
@@ -184,7 +233,7 @@ export function registerCustomQuestionRoutes(
         });
       }
 
-      const query = TestTypeQuerySchema.safeParse(request.query);
+      const query = DeleteQuestionQuerySchema.safeParse(request.query);
       if (!query.success) {
         return reply.code(400).send({
           error:
@@ -200,6 +249,7 @@ export function registerCustomQuestionRoutes(
           params.data.id,
           query.data.testType,
           params.data.questionId,
+          { hideBase: query.data.hideBase },
         );
         return reply
           .code(200)

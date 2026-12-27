@@ -55,6 +55,9 @@ describe("SQLite + Drizzle DB layer", () => {
     expect(tables.map((t) => t.name)).toEqual([
       "chat_messages",
       "chat_sessions",
+      "custom_modules",
+      "custom_path_placements",
+      "custom_question_sets",
       "custom_questions",
       "learning_events",
       "mistake_logs",

@@ -11,6 +11,7 @@ import {
   ImportCustomQuestionsResponseSchema,
   ModuleCustomQuestionsResponseSchema,
   PublicAssessmentResponseSchema,
+  ReorderCustomQuestionsResponseSchema,
   SubmitAssessmentResponseSchema,
   WarmupResponseSchema,
   type AssessmentQuestion,
@@ -217,6 +218,19 @@ describe("Custom Questions Overlay (Option A: SQLite custom_questions + Curricul
     expect(
       "correct_lines" in (customBugPublic as Record<string, unknown>),
     ).toBe(false);
+
+    const publicPretestEn = PublicAssessmentResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/modules/sample-http/assessments/pretest?lang=en",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(
+      publicPretestEn.questions.find((q) => q.id === "custom-bug-1")?.prompt,
+    ).toBe("Find the missing await line.");
 
     // 4. Grading works seamlessly on merged base + custom questions
     const submitRes = await app.inject({
@@ -571,5 +585,116 @@ describe("Custom Questions Overlay (Option A: SQLite custom_questions + Curricul
       headers: bearerHeaders,
     });
     expect(missingDelete.statusCode).toBe(404);
+  });
+
+  it("supports reordering active questions, safely hiding Git base questions in overlay, guarding last question, and restoring all on reset", async () => {
+    const { app } = await createIsolatedServer();
+
+    const initial = ModuleCustomQuestionsResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/modules/sample-http/custom-questions?testType=pretest",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(initial.activeQuestions).toHaveLength(4);
+    const originalIds = initial.activeQuestions.map((a) => a.question.id);
+    const reversedIds = [...originalIds].reverse();
+
+    // 1. Reorder questions
+    const reorderRes = await app.inject({
+      method: "POST",
+      url: "/api/modules/sample-http/custom-questions/reorder",
+      headers: bearerHeaders,
+      payload: {
+        testType: "pretest",
+        orderedQuestionIds: reversedIds,
+      },
+    });
+    expect(reorderRes.statusCode).toBe(200);
+    expect(
+      ReorderCustomQuestionsResponseSchema.parse(reorderRes.json())
+        .orderedQuestionIds,
+    ).toEqual(reversedIds);
+
+    const publicOrdered = PublicAssessmentResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/modules/sample-http/assessments/pretest",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(publicOrdered.questions.map((q) => q.id)).toEqual(reversedIds);
+
+    // 2. Hide a Git base question safely via overlay
+    const hideFirst = await app.inject({
+      method: "DELETE",
+      url: `/api/modules/sample-http/custom-questions/${encodeURIComponent(originalIds[0]!)}?testType=pretest&hideBase=true`,
+      headers: bearerHeaders,
+    });
+    expect(hideFirst.statusCode).toBe(200);
+    expect(
+      DeleteCustomQuestionResponseSchema.parse(hideFirst.json())
+        .totalMergedCount,
+    ).toBe(3);
+
+    const afterHide = ModuleCustomQuestionsResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/modules/sample-http/custom-questions?testType=pretest",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(afterHide.activeQuestions).toHaveLength(3);
+    expect(afterHide.hiddenBaseIds).toEqual([originalIds[0]]);
+    expect(afterHide.hasCustomOrder).toBe(true);
+    expect(afterHide.hasAnyOverlay).toBe(true);
+
+    // Hide 2 more -> 1 left, then hiding the final active question must fail with 400
+    await app.inject({
+      method: "DELETE",
+      url: `/api/modules/sample-http/custom-questions/${encodeURIComponent(originalIds[1]!)}?testType=pretest&hideBase=true`,
+      headers: bearerHeaders,
+    });
+    await app.inject({
+      method: "DELETE",
+      url: `/api/modules/sample-http/custom-questions/${encodeURIComponent(originalIds[2]!)}?testType=pretest&hideBase=true`,
+      headers: bearerHeaders,
+    });
+    const hideLast = await app.inject({
+      method: "DELETE",
+      url: `/api/modules/sample-http/custom-questions/${encodeURIComponent(originalIds[3]!)}?testType=pretest&hideBase=true`,
+      headers: bearerHeaders,
+    });
+    expect(hideLast.statusCode).toBe(400);
+
+    // 3. Reset to Git defaults restores all 4 questions in original order
+    const resetRes = await app.inject({
+      method: "DELETE",
+      url: "/api/modules/sample-http/custom-questions?testType=pretest",
+      headers: bearerHeaders,
+    });
+    expect(resetRes.statusCode).toBe(200);
+
+    const restored = ModuleCustomQuestionsResponseSchema.parse(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/modules/sample-http/custom-questions?testType=pretest",
+          headers: bearerHeaders,
+        })
+      ).json(),
+    );
+    expect(restored.activeQuestions.map((a) => a.question.id)).toEqual(
+      originalIds,
+    );
+    expect(restored.hiddenBaseIds).toEqual([]);
+    expect(restored.hasAnyOverlay).toBe(false);
   });
 });

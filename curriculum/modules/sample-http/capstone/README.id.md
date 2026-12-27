@@ -1,4 +1,4 @@
-# Mini Capstone: Server HTTP Health & Echo yang Aman dari Masalah Framing
+# Mini Capstone: Framing-Safe HTTP Health & Echo Server
 
 Bangun server HTTP/1.1 minimal langsung di atas layer TCP socket `node:net` milik Node.js (tanpa `node:http` atau Express) yang memenuhi kriteria berikut:
 1. Melakukan buffering chunk TCP yang terfragmentasi hingga `\r\n\r\n` dan jumlah byte UTF-8 `Content-Length` yang persis telah tiba.

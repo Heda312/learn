@@ -1,4 +1,4 @@
-# Transaksi ACID, Race Condition Read-Modify-Write & Lock Contention SQLite
+# ACID Transactions, Read-Modify-Write Races & SQLite Lock Contention
 
 ## 1. Masalah di Dunia Nyata
 Saat promo gift-card akhir pekan, sebuah API transfer wallet mengalami tiga bug produksi yang mahal secara bersamaan:
@@ -131,5 +131,5 @@ sequenceDiagram
    // Di dalam catch: cek status tx dan jalankan ROLLBACK sebelum mengembalikan JSON tersanitasi
    ```
 
-## 5. Pertanyaan Gerbang Feynman
+## 5. Pertanyaan Feynman Gate
 Jelaskan dalam 2–3 kalimat mengapa membaca saldo wallet di JavaScript lalu menjalankan statement UPDATE terpisah memungkinkan dua request konkuren melakukan double-spend, serta bagaimana transaksi atomik atau conditional UPDATE mencegahnya.

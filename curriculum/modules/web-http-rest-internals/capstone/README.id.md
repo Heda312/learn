@@ -1,4 +1,4 @@
-# Mini Capstone: REST API Tangguh dengan Validasi, Idempotency & Penjaga Timeout
+# Mini Capstone: Resilient REST API with Validation, Idempotency & Timeout Guards
 
 Gabungkan keamanan framing/body, semantik REST RFC 9110, deduplikasi `Idempotency-Key`, validasi batas, dan penanganan timeout upstream ke dalam satu layanan Node.js siap produksi (`server.mjs`).
 

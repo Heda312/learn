@@ -1,11 +1,9 @@
 id: sample
 title: "Sample Web & HTTP Foundations"
-title_id: "Dasar Web & HTTP (Sampel)"
 description: "Minimal seed learning path verifying Curriculum-as-Code validation and HTTP framing fundamentals."
-description_id: "Jalur belajar sampel minimal untuk memverifikasi validasi Curriculum-as-Code dan fundamental HTTP framing."
+description_id: "Learning path sampel minimal untuk memverifikasi validasi Curriculum-as-Code dan fundamental HTTP framing."
 milestones:
   - id: m1-http-wire
     title: "Milestone 1: HTTP Under the Hood"
-    title_id: "Milestone 1: Cara Kerja HTTP di Balik Layar"
     modules:
       - sample-http

@@ -1,17 +1,14 @@
 id: ai-ml-engineer
 title: "AI & Machine Learning Engineering"
-title_id: "Rekayasa AI & Machine Learning"
 description: "Build mathematically grounded ML optimization, leak-free evaluation pipelines, and production HTTP serving infrastructure."
 description_id: "Bangun optimasi ML berbasis landasan matematika, pipeline evaluasi bebas data leakage, dan infrastruktur HTTP serving untuk produksi."
 milestones:
   - id: m1-optimization-and-eval-rigor
     title: "Milestone 1: Gradient Descent, Split Hygiene & Evaluation Metrics"
-    title_id: "Milestone 1: Gradient Descent, Kebersihan Split Data & Metrik Evaluasi"
     modules:
       - ml-gradient-descent-eval
   - id: m2-inference-api-and-gateway
     title: "Milestone 2: Production API & Reverse Proxy Foundations"
-    title_id: "Milestone 2: Fondasi API Produksi & Reverse Proxy"
     modules:
       - web-http-rest-internals
       - net-docker-reverse-proxy

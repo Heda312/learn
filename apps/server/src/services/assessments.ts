@@ -1,12 +1,13 @@
 import { and, eq } from "drizzle-orm";
-import type {
-  AssessmentAnswer,
-  AssessmentQuestion,
-  Locale,
-  ModuleUnit,
-  QuestionResult,
-  SubmitAssessmentRequest,
-  SubmitAssessmentResponse,
+import {
+  DEFAULT_LOCALE,
+  type AssessmentAnswer,
+  type AssessmentQuestion,
+  type Locale,
+  type ModuleUnit,
+  type QuestionResult,
+  type SubmitAssessmentRequest,
+  type SubmitAssessmentResponse,
 } from "@learnforge/shared";
 import {
   learningEvents,
@@ -90,7 +91,7 @@ export function submitAssessment(
   handle: DatabaseHandle,
   loadedModule: LoadedModule,
   req: SubmitAssessmentRequest,
-  locale: Locale = req.locale ?? "en",
+  locale: Locale = req.locale ?? DEFAULT_LOCALE,
 ): SubmitAssessmentResponse {
   if (req.testType === "warmup") {
     throw new AssessmentSubmissionError(

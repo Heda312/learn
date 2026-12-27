@@ -187,14 +187,14 @@ export function buildExampleQuestionsTemplate(
         prompt:
           "This cache lookup leaks memory because keys never expire. Click the buggy line.",
         prompt_id:
-          "Lookup cache ini menyebabkan kebocoran memori karena key tidak pernah kedaluwarsa. Klik baris yang mengandung bug.",
+          "Fungsi cache ini menyebabkan memory leak karena key tidak pernah expire. Klik baris yang mengandung bug.",
         language: "javascript",
         code: "const cache = new Map();\nexport function setCache(key, value) {\n  cache.set(key, value);\n}",
         correct_lines: [3],
         explanation:
           "Storing values indefinitely without TTL or LRU eviction causes unbounded heap growth.",
         explanation_id:
-          "Menyimpan nilai tanpa TTL atau eviksi LRU menyebabkan pertumbuhan memori heap tanpa batas.",
+          "Menyimpan data tanpa TTL atau LRU eviction membuat ukuran heap memory terus membesar tanpa batas.",
       },
       {
         id: `custom-${testType}-q2-order`,
@@ -205,24 +205,24 @@ export function buildExampleQuestionsTemplate(
           {
             id: "step-1",
             text: "Stop accepting new incoming TCP connections",
-            text_id: "Hentikan penerimaan koneksi TCP baru",
+            text_id: "Hentikan penerimaan koneksi TCP baru yang masuk",
           },
           {
             id: "step-2",
             text: "Wait for in-flight HTTP requests to finish",
-            text_id: "Tunggu request HTTP yang sedang berjalan hingga selesai",
+            text_id: "Tunggu seluruh in-flight HTTP request selesai diproses",
           },
           {
             id: "step-3",
             text: "Flush database handles and exit process",
-            text_id: "Tutup koneksi database dengan rapi lalu akhiri proses",
+            text_id: "Flush koneksi database lalu akhiri proses server",
           },
         ],
         correct_order: ["step-1", "step-2", "step-3"],
         explanation:
           "Closing the listener first prevents new work while draining active requests before releasing DB handles.",
         explanation_id:
-          "Menutup listener terlebih dahulu mencegah request baru masuk sembari menyelesaikan request aktif sebelum menutup koneksi DB.",
+          "Menutup listener terlebih dahulu mencegah request baru masuk sembari menyelesaikan request aktif sebelum menutup handle database.",
       },
       {
         id: `custom-${testType}-q3-config`,
@@ -230,13 +230,13 @@ export function buildExampleQuestionsTemplate(
         prompt:
           "Fill in the SQLite pragma value required to enable Write-Ahead Logging.",
         prompt_id:
-          "Lengkapi nilai pragma SQLite yang diperlukan untuk mengaktifkan Write-Ahead Logging.",
+          "Isi nilai PRAGMA SQLite yang diperlukan untuk mengaktifkan Write-Ahead Logging.",
         template_with_blank: "PRAGMA journal_mode = ____;",
         accepted_patterns: ["^WAL$", "^wal$", "^['\"]WAL['\"]$"],
         explanation:
           "WAL mode allows concurrent readers alongside a writer without blocking reads.",
         explanation_id:
-          "Mode WAL memungkinkan pembacaan paralel bersamaan dengan penulisan tanpa memblokir reader.",
+          "Mode WAL memungkinkan reader konkuren berjalan bersamaan dengan writer tanpa saling memblokir.",
       },
       {
         id: `custom-${testType}-q4-scenario`,
@@ -244,13 +244,13 @@ export function buildExampleQuestionsTemplate(
         prompt:
           "Why does LearnForge store uploaded custom questions in SQLite instead of mutating CURRICULUM_DIR directly?",
         prompt_id:
-          "Mengapa LearnForge menyimpan soal upload manual di SQLite alih-alih mengubah file di CURRICULUM_DIR secara langsung?",
+          "Mengapa LearnForge menyimpan custom questions di SQLite overlay alih-alih mengubah file di CURRICULUM_DIR secara langsung?",
         options: [
           {
             id: "opt-a",
             text: "So git pull --ff-only during Curriculum Sync never hits merge conflicts",
             text_id:
-              "Agar git pull --ff-only saat Sinkron Kurikulum tidak pernah mengalami merge conflict",
+              "Agar git pull --ff-only saat Curriculum Sync tidak pernah terkena merge conflict",
           },
           {
             id: "opt-b",
@@ -262,7 +262,7 @@ export function buildExampleQuestionsTemplate(
         explanation:
           "Keeping CURRICULUM_DIR read-only guarantees clean fast-forward Git syncs while SQLite overlays remain persistent in /data/db.",
         explanation_id:
-          "Menjaga CURRICULUM_DIR tetap read-only menjamin sinkronisasi Git fast-forward bersih sementara overlay SQLite tetap persisten di /data/db.",
+          "Menjaga CURRICULUM_DIR tetap read-only menjamin proses Git sync fast-forward tetap bersih sementara SQLite overlay tersimpan permanen di /data/db.",
       },
     ],
   });

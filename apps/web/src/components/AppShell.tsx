@@ -3,7 +3,6 @@ import { NavLink } from "react-router-dom";
 import {
   Bot,
   Box,
-  FileUp,
   FileWarning,
   Flame,
   LayoutDashboard,
@@ -12,6 +11,7 @@ import {
   Settings,
   Wifi,
   WifiOff,
+  Wrench,
 } from "lucide-react";
 import { apiClient } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -172,9 +172,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <FileWarning className="h-3.5 w-3.5" />
             {t.shell.navMistakes}
           </NavLink>
-          <NavLink to="/questions" className={mobileNavClass}>
-            <FileUp className="h-3.5 w-3.5" />
-            {t.shell.navQuestions}
+          <NavLink to="/editor" className={mobileNavClass}>
+            <Wrench className="h-3.5 w-3.5" />
+            {t.shell.navEditor}
           </NavLink>
           <NavLink to="/settings" className={mobileNavClass}>
             <Settings className="h-3.5 w-3.5" />
@@ -203,9 +203,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <FileWarning className="h-4 w-4 shrink-0" />
                 <span className="truncate">{t.shell.navMistakes}</span>
               </NavLink>
-              <NavLink to="/questions" className={sidebarNavClass}>
-                <FileUp className="h-4 w-4 shrink-0" />
-                <span className="truncate">{t.shell.navQuestions}</span>
+              <NavLink to="/editor" className={sidebarNavClass}>
+                <Wrench className="h-4 w-4 shrink-0" />
+                <span className="truncate">{t.shell.navEditor}</span>
               </NavLink>
               <NavLink to="/settings" className={sidebarNavClass}>
                 <Settings className="h-4 w-4 shrink-0" />

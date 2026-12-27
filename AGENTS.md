@@ -20,15 +20,16 @@
 - **Backend:** Fastify + `@fastify/websocket` + Drizzle ORM + `better-sqlite3` (WAL mode enabled on startup).
 - **Frontend:** React (Vite) + Tailwind CSS + React Flow (Skill Map) + Mermaid.js.
 - **LLM Client:** `openai` SDK configured via `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL`.
-- **Auth:** Single-user static `APP_AUTH_TOKEN` (HTTP-only `SameSite=Lax` cookie for Web, `Authorization: Bearer <token>` for VS Code WS).
-- **Testing:** Vitest for unit/integration tests across `packages/shared`, `packages/validator`, and `apps/server`.
+- **Auth:** Single-owner username/password login (Scrypt hash in SQLite `owner_auth` + signed HTTP-only `SameSite=Lax` session cookie for Web) and static `APP_AUTH_TOKEN` (`Authorization: Bearer <token>` for VS Code WS and API clients).
+- **Language Policy:** The entire application (UI chrome, modules, lessons, Feynman prompts, assessments, warmups, capstones, rubrics, and AI Tutor) follows the active app language (`id` / `en`) with **Bahasa Indonesia (`id`) as the default**. However, **proper names** (Learning Path names, Milestone names, Module names, Lesson/Material names, Lab names, Capstone names, feature names) and **technical terms** (code, identifiers, protocols, status codes, engineering terminology) ALWAYS remain in **English** globally.
+- **Testing:** Vitest for unit/integration tests across `packages/shared`, `packages/validator`, `apps/server`, `apps/web`, and `apps/vscode-ext`.
 
 ## 4. Hard Bans (Anti Over-Engineering)
 - **NO** PostgreSQL, Redis, RabbitMQ, Docker-in-Docker, or embedded Web IDE / Monaco Editor.
 - **NO** custom Webview UI panels inside `apps/vscode-ext` (use status bar item, notifications, and command palette only).
 - **NO** real-time keystroke syncing or passive background AI linting. Context retrieval MUST remain strictly **Pull-on-Ask** via WebSocket.
 - **NO** precomputed progress percentages stored in SQLite. Always compute Learning Path percentages dynamically on read from `unit_progress` + YAML paths (weights: 10% Feynman, 40% Labs, 20% Post-test, 30% Capstone).
-- **NO** gamification (XP, streaks, badges, leaderboards), multi-user registration, or Web CMS editors.
+- **NO** gamification (XP, streaks, badges, leaderboards), multi-user registration, or Git-mutating Web CMS editors. *(In-app module & question editing uses the dedicated **SQLite Overlay** Curriculum Editor at `/editor` with Export `.zip`/`.json`, keeping `CURRICULUM_DIR` Git files strictly read-only.)*
 
 ## 5. Security & Token Efficiency Guardrails
 - **WebSocket Resilience:** Extension connects outbound (`wss://`) with exponential backoff auto-reconnect. Server enforces a **5-second timeout** on `REQUEST_SNAPSHOT` and `TOOL_CALL` with graceful fallback when VS Code is offline.

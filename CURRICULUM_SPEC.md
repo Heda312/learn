@@ -2,6 +2,7 @@
 
 > Use this specification whenever adding or updating learning paths and modules under `curriculum/`.
 > **Hard Rule:** When authoring curriculum, DO NOT modify any code inside `apps/` or `packages/`.
+> **Language Policy:** All module and material prose (Learning Path descriptions, Lesson Markdown `lessons/*.id.md` + `lessons/*.md`, Feynman prompts, Assessments, Capstones `capstone/README.id.md` + `capstone/README.md`, and Rubrics) follows the active application language (`id` / `en`) with **Bahasa Indonesia (`id`) as the default**. **Proper names** (Learning Path titles, Milestone titles, Module titles, Lesson/Material titles, Lab titles, Capstone titles) and **technical terms** (protocols, identifiers, code, engineering terminology) MUST ALWAYS remain in **English** globally (do NOT translate `title` into `title_id`). You can also prototype or upload `.zip`/`.json` modules safely in the Web Portal's **Curriculum Editor** (`/editor`, SQLite Overlay) and use **Export `.zip`** when ready to commit a module under `curriculum/modules/<module_id>/`.
 
 ## 1. Required Directory Layout
 

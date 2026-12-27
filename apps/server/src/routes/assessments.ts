@@ -10,17 +10,19 @@ import {
   AssessmentSubmissionError,
   submitAssessment,
 } from "../services/assessments.js";
+import type { WsHub } from "../ws/hub.js";
 
 export interface AssessmentRoutesDeps {
   dbHandle: DatabaseHandle;
   curriculumLoader: CurriculumLoader;
+  wsHub?: WsHub;
 }
 
 export function registerAssessmentRoutes(
   app: FastifyInstance,
   deps: AssessmentRoutesDeps,
 ): void {
-  const { dbHandle, curriculumLoader } = deps;
+  const { dbHandle, curriculumLoader, wsHub } = deps;
 
   app.post("/api/assessments/submit", async (request, reply) => {
     const parsed = SubmitAssessmentRequestSchema.safeParse(request.body);
@@ -48,6 +50,7 @@ export function registerAssessmentRoutes(
         parsed.data,
         locale,
       );
+      wsHub?.broadcastProgressUpdated(parsed.data.moduleId, parsed.data.testType);
       return reply
         .code(200)
         .send(SubmitAssessmentResponseSchema.parse(result));

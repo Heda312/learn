@@ -159,6 +159,8 @@ export function WorkspaceStatusProvider({
                   prev.moduleId ?? activeModuleRef.current ?? undefined,
               }));
               setDrawerOpen(true);
+            } else if (msg.type === "PROGRESS_UPDATED") {
+              setProgressVersion((prev) => prev + 1);
             }
           } catch {
             // Ignore malformed JSON frames

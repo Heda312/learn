@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
   AssessmentAnswerSchema,
+  DEFAULT_LOCALE,
   type AssessmentAnswer,
   type Locale,
   type QuestionResult,
@@ -62,7 +63,7 @@ export function selectWarmupItems(
   db: LearnForgeDb,
   snapshot: CurriculumSnapshot,
   limit = 3,
-  locale: Locale = "en",
+  locale: Locale = DEFAULT_LOCALE,
 ): WarmupResponse {
   const safeLimit = Math.max(1, Math.min(10, Math.floor(limit)));
 
@@ -202,7 +203,7 @@ export function submitWarmup(
   handle: DatabaseHandle,
   snapshot: CurriculumSnapshot,
   req: SubmitWarmupRequest,
-  locale: Locale = req.locale ?? "en",
+  locale: Locale = req.locale ?? DEFAULT_LOCALE,
 ): SubmitWarmupResponse {
   const gradedPairs: Array<{
     moduleId: string;

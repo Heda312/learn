@@ -1,4 +1,4 @@
-# Mini Capstone: Dual-Network Reverse Proxy Gateway dengan Failover & Rate Limiting
+# Mini Capstone: Dual-Network Reverse Proxy Gateway with Failover & Rate Limiting
 
 Bangun edge gateway Nginx + Docker Compose yang ter-harden di depan dua replika API internal (`api-1`, `api-2`).
 

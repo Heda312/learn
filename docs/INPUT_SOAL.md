@@ -12,14 +12,24 @@ File ini dipakai untuk **menambah soal secara manual** atau **menyiapkan brief u
 
 ## 1. Cara Pakai Cepat
 
-### Opsi A — Tulis Draft di File Ini, Lalu Suruh AI Agent Konversi (Paling Praktis)
-1. Isi bagian **Draft Input Manual** di bawah ini pakai bahasa santai (Indonesia/Inggris, tidak perlu pusing escape `\n` atau regex JSON).
+### Opsi 0 — Pakai **Editor Kurikulum** Langsung di Web Portal (`/editor`) *(Tercepat & Aman untuk `git pull`)*
+1. Buka menu **Editor Kurikulum** (`/editor`) di sidebar Web Portal.
+2. **Tab Modul & Materi:**
+   - Upload file **`.zip`** folder modul standar (`module.yaml`, `lessons/*.md`, `pretest.json`, `posttest.json`, `capstone/`, `labs/*/starter/*`) atau bundel **`.json`**, ataupun klik **Buat Modul Baru**.
+   - Tinjau & edit metadata, penempatan Learning Path/Milestone, susunan unit, dan isi Markdown pada **layar Konfirmasi Editor**, lalu klik **Konfirmasi & Simpan Modul**.
+   - Pilih modul mana pun yang sudah ada untuk mengedit susunan/materi, **Export `.zip`/`.json`**, atau **Reset ke Versi Git**.
+3. **Tab Question Editor** *(juga bisa dibuka lewat `/questions`)*:
+   - Pilih modul & jenis tes (`Pre-test` / `Post-test`), langsung lihat & edit seluruh soal aktif sesuai bahasa aplikasi (`ID` default / `EN`, dengan toggle bahasa konten `ID | EN`), geser urutan atas/bawah, tambah/hapus soal, atau **Import/Export JSON**.
+   - Seluruh perubahan disimpan di **SQLite Overlay** (`custom_modules`, `custom_path_placements`, `custom_questions`, `custom_question_sets`) sehingga file Git di `curriculum/` tetap read-only.
+
+### Opsi A — Tulis Draft di File Ini, Lalu Suruh AI Agent Konversi ke File Git
+1. Isi bagian **Draft Input Manual** di bawah ini (tidak perlu pusing escape `\n` atau regex JSON).
 2. Kirim prompt ini ke AI Agent:
 
 ```text
 Baca CURRICULUM_SPEC.md, packages/shared/src/assessment.ts, dan docs/INPUT_SOAL.md.
 Tolong konversi semua draft soal / konfigurasi di docs/INPUT_SOAL.md ke file kurikulum yang sesuai di bawah curriculum/.
-- Pastikan bilingual lengkap (EN + field *_id untuk Bahasa Indonesia).
+- Sediakan konten bilingual (Bahasa Indonesia sebagai default via *.id.md / *_id dan Bahasa Inggris sebagai pasangan), namun pastikan seluruh nama (Learning Path, Milestone, Module, Lesson/Materi, Lab, Capstone) dan istilah teknis tetap menggunakan Bahasa Inggris.
 - Jangan ubah file apa pun di apps/ atau packages/.
 - Setelah selesai, jalankan `pnpm validate:curriculum` sampai PASS (exit code 0).
 ```
@@ -263,7 +273,7 @@ Schema ini 100% mengikuti `packages/shared/src/assessment.ts` dan logika penilai
 |---|---|
 | `module_id` & `test_type` | `module_id` harus sama persis dengan nama folder modul; `test_type` harus `"pretest"` (untuk `pretest.json`) atau `"posttest"` (untuk `posttest.json`). |
 | `id` soal | Wajib unik dalam satu file (tidak boleh duplikat). |
-| Bilingual (`*_id`) | Default locale UI adalah `"id"`. Field `prompt_id`, `explanation_id`, dan `text_id` bersifat opsional di Zod — jika kosong, UI otomatis fallback ke field EN (`prompt`, `explanation`, `text`). |
+| Bahasa Konten | Seluruh materi, deskripsi, prompt, rubrik, dan soal mengikuti bahasa aplikasi (`ID` default / `EN`) melalui `*.id.md`, `README.id.md`, dan field `*_id` (`prompt_id`, `explanation_id`, `text_id`, `description_id`, `feynman_prompt_id`). **Nama proper** (nama Learning Path, Milestone, Modul, Materi/Lesson, Lab, Capstone) serta **istilah teknis** wajib tetap dalam **Bahasa Inggris**. |
 | `spot_the_bug` | Nomor baris 1-indexed, tidak boleh duplikat, tidak boleh melebihi jumlah baris di `code`. Jika `correct_lines` lebih dari 1 baris, user harus memilih semua baris tersebut secara persis. |
 | `parsons_order` | Minimal 2 item; `items[].id` unik; `correct_order` wajib memuat **semua** `items[].id` tepat satu kali. UI mengacak urutan awal secara deterministik. |
 | `config_fix` | Gunakan minimal 3 underscore (`____`) di `template_with_blank` agar tampil sebagai kotak highlight. Grader menjalankan `.trim()` lalu mencocokkan dengan `new RegExp(pattern)` (case-sensitive; di JSON backslash harus di-escape dua kali seperti `\\s+`). |

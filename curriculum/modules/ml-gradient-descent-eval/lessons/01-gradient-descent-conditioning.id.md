@@ -1,4 +1,4 @@
-# Permukaan Loss, Feature Conditioning & Stabilitas Numerik pada Gradient Descent
+# Loss Surfaces, Feature Conditioning & Numerical Stability in Gradient Descent
 
 ## 1. Masalah di Dunia Nyata
 Sebuah tim membangun binary classifier kustom menggunakan NumPy dengan fitur CRM mentah (`account_age_days` pada rentang `[1, 365]` dan `annual_spend_cents` pada rentang `[0, 50_000_000]`). Dengan `learning rate` `lr = 0.05`, nilai loss langsung meledak ke `inf` dan `NaN` pada langkah ke-4. Menurunkan `lr` menjadi `1e-12` memang menghentikan overflow, tetapi setelah 10.000 epoch bobot pada fitur `account_age_days` nyaris tidak bergerak dan performa model justru lebih buruk daripada tebakan acak konstan.
@@ -74,5 +74,5 @@ flowchart LR
    grad_b = np.mean(p - y)
    ```
 
-## 5. Pertanyaan Gerbang Feynman
+## 5. Pertanyaan Feynman Gate
 Jelaskan dalam 2-3 kalimat mengapa fitur yang tidak diskalakan dengan rentang magnitudo yang jauh berbeda (seperti usia 18-80 vs pendapatan tahunan 0-5.000.000) menyebabkan gradient descent bergerak zig-zag atau divergen kecuali learning rate dibuat sangat kecil.

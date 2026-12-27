@@ -1,4 +1,4 @@
-# Mini Capstone: Pipeline Churn Bebas Leakage dengan Temporal Split & Gerbang Kalibrasi
+# Mini Capstone: Temporal-Split Leak-Free Churn Pipeline & Calibration Gate
 
 Bangun pipeline pemodelan subscription-churn end-to-end berbasis pure NumPy (`churn_capstone.py`) yang memenuhi kebersihan temporal split secara ketat, membuang kolom target-proxy pasca-kejadian, menangani missing numeric values + class imbalance, menghitung ROC-AUC / F1 / log-loss / `baseline_beat`, serta menghasilkan laporan `metrics.json` siap Colab yang kompatibel dengan `POST /api/labs/ml-report`.
 

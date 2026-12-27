@@ -15,6 +15,7 @@ import {
   DomainSchema,
   HintLevelSchema,
   KebabIdSchema,
+  LabLevelSchema,
   LearningEventTypeSchema,
   LocaleSchema,
   SkillNodeStateSchema,
@@ -56,12 +57,41 @@ export const ChangePasswordResponseSchema = z.object({
   username: z.string().min(1),
 });
 
+export const ModuleOverlaySourceSchema = z.enum([
+  "git",
+  "git_override",
+  "custom",
+]);
+
+export const ModuleChildSummarySchema = z.object({
+  id: z.string().min(1),
+  type: UnitTypeSchema,
+  title: z.string().min(1),
+  level: LabLevelSchema.optional(),
+  status: UnitStatusSchema.nullable(),
+  score: z.number().nullable().optional(),
+});
+
+export const DashboardModuleSummarySchema = z.object({
+  moduleId: KebabIdSchema,
+  title: z.string().min(1),
+  domain: DomainSchema,
+  difficulty: DifficultySchema,
+  estimatedHours: z.number().positive(),
+  state: SkillNodeStateSchema,
+  percentDone: z.number().min(0).max(100),
+  prerequisites: z.array(KebabIdSchema),
+  source: ModuleOverlaySourceSchema.default("git"),
+  children: z.array(ModuleChildSummarySchema),
+});
+
 export const MilestoneProgressSchema = z.object({
   milestoneId: KebabIdSchema,
   title: z.string().min(1),
   percentDone: z.number().min(0).max(100),
   completedModules: z.number().int().nonnegative(),
   totalModules: z.number().int().nonnegative(),
+  modules: z.array(DashboardModuleSummarySchema).default([]),
 });
 
 export const RemainingCountsSchema = z.object({
@@ -514,6 +544,17 @@ export const CustomQuestionsOverviewResponseSchema = z.object({
   modules: z.array(CustomQuestionModuleSummarySchema),
 });
 
+export const ActiveQuestionSourceSchema = z.enum([
+  "git",
+  "git_override",
+  "custom",
+]);
+
+export const ActiveQuestionItemSchema = z.object({
+  question: AssessmentQuestionSchema,
+  source: ActiveQuestionSourceSchema,
+});
+
 export const ModuleCustomQuestionsResponseSchema = z.object({
   moduleId: KebabIdSchema,
   testType: AssessmentTestTypeSchema,
@@ -522,6 +563,138 @@ export const ModuleCustomQuestionsResponseSchema = z.object({
   mergedCount: z.number().int().nonnegative(),
   baseQuestions: z.array(BaseQuestionPreviewSchema),
   customQuestions: z.array(CustomQuestionOverlayItemSchema),
+  activeQuestions: z.array(ActiveQuestionItemSchema).default([]),
+  hiddenBaseIds: z.array(z.string().min(1)).default([]),
+  hasCustomOrder: z.boolean().default(false),
+  hasAnyOverlay: z.boolean().default(false),
+});
+
+export const ReorderCustomQuestionsRequestSchema = z
+  .object({
+    testType: AssessmentTestTypeSchema,
+    orderedQuestionIds: z.array(z.string().min(1)).min(1),
+  })
+  .superRefine((payload, ctx) => {
+    const seen = new Set<string>();
+    for (let i = 0; i < payload.orderedQuestionIds.length; i += 1) {
+      const id = payload.orderedQuestionIds[i];
+      if (!id) continue;
+      if (seen.has(id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["orderedQuestionIds", i],
+          message: `Duplicate question id "${id}" in order list`,
+        });
+      }
+      seen.add(id);
+    }
+  });
+
+export const ReorderCustomQuestionsResponseSchema = z.object({
+  ok: z.literal(true),
+  moduleId: KebabIdSchema,
+  testType: AssessmentTestTypeSchema,
+  orderedQuestionIds: z.array(z.string().min(1)),
+});
+
+export const ModulePlacementSchema = z.object({
+  pathId: KebabIdSchema,
+  milestoneId: KebabIdSchema,
+  milestoneTitle: z.string().trim().min(1).optional(),
+});
+
+export const EditableLessonContentSchema = z.object({
+  unitId: KebabIdSchema,
+  markdown: z.string().min(1),
+  markdown_id: z.string().optional(),
+});
+
+export const ModuleStarterFileMapSchema = z.record(
+  z.string().min(1),
+  z.array(StarterArchiveFileSchema),
+);
+
+export const ModuleBundlePayloadSchema = z.object({
+  config: ModuleSchema,
+  lessons: z.array(EditableLessonContentSchema),
+  capstoneReadme: z.string().nullable().default(null),
+  capstoneReadmeId: z.string().nullable().optional(),
+  capstoneRubric: CapstoneRubricSchema.nullable().default(null),
+  pretest: z.array(AssessmentQuestionSchema).optional(),
+  posttest: z.array(AssessmentQuestionSchema).optional(),
+  starterFiles: ModuleStarterFileMapSchema.default({}),
+  placements: z.array(ModulePlacementSchema).default([]),
+});
+
+export const EditablePathMilestoneOptionSchema = z.object({
+  id: KebabIdSchema,
+  title: z.string().min(1),
+  isCustom: z.boolean().default(false),
+});
+
+export const EditablePathOptionSchema = z.object({
+  id: KebabIdSchema,
+  title: z.string().min(1),
+  milestones: z.array(EditablePathMilestoneOptionSchema),
+});
+
+export const EditableModuleListItemSchema = z.object({
+  moduleId: KebabIdSchema,
+  title: z.string().min(1),
+  domain: DomainSchema,
+  difficulty: DifficultySchema,
+  estimatedHours: z.number().positive(),
+  source: ModuleOverlaySourceSchema,
+  unitCount: z.number().int().nonnegative(),
+  pretestCount: z.number().int().nonnegative(),
+  posttestCount: z.number().int().nonnegative(),
+  placements: z.array(ModulePlacementSchema),
+});
+
+export const CurriculumEditorOverviewResponseSchema = z.object({
+  modules: z.array(EditableModuleListItemSchema),
+  paths: z.array(EditablePathOptionSchema),
+});
+
+export const EditableModuleDetailResponseSchema = z.object({
+  moduleId: KebabIdSchema,
+  source: ModuleOverlaySourceSchema,
+  hasGitBase: z.boolean(),
+  bundle: ModuleBundlePayloadSchema,
+  starterFileCounts: z.record(z.string(), z.number().int().nonnegative()),
+});
+
+export const ParseModuleUploadRequestSchema = z.object({
+  format: z.enum(["zip", "json"]),
+  filename: z.string().min(1),
+  contentBase64: z.string().min(1),
+});
+
+export const ParseModuleUploadResponseSchema = z.object({
+  ok: z.literal(true),
+  moduleExistsInGit: z.boolean(),
+  moduleExistsInOverlay: z.boolean(),
+  warnings: z.array(z.string()),
+  bundle: ModuleBundlePayloadSchema,
+  starterFileCounts: z.record(z.string(), z.number().int().nonnegative()),
+});
+
+export const SaveModuleOverlayRequestSchema = z.object({
+  bundle: ModuleBundlePayloadSchema,
+});
+
+export const SaveModuleOverlayResponseSchema = z.object({
+  ok: z.literal(true),
+  moduleId: KebabIdSchema,
+  source: z.enum(["git_override", "custom"]),
+  savedPretestCount: z.number().int().nonnegative(),
+  savedPosttestCount: z.number().int().nonnegative(),
+});
+
+export const DeleteModuleOverlayResponseSchema = z.object({
+  ok: z.literal(true),
+  moduleId: KebabIdSchema,
+  action: z.enum(["reset_to_git", "deleted_custom"]),
 });
 
 export const ImportCustomQuestionsRequestSchema = z
@@ -650,4 +823,49 @@ export type ImportCustomQuestionsResponse = z.infer<
 >;
 export type DeleteCustomQuestionResponse = z.infer<
   typeof DeleteCustomQuestionResponseSchema
+>;
+export type ModuleOverlaySource = z.infer<typeof ModuleOverlaySourceSchema>;
+export type ModuleChildSummary = z.infer<typeof ModuleChildSummarySchema>;
+export type DashboardModuleSummary = z.infer<
+  typeof DashboardModuleSummarySchema
+>;
+export type ActiveQuestionSource = z.infer<typeof ActiveQuestionSourceSchema>;
+export type ActiveQuestionItem = z.infer<typeof ActiveQuestionItemSchema>;
+export type ReorderCustomQuestionsRequest = z.infer<
+  typeof ReorderCustomQuestionsRequestSchema
+>;
+export type ReorderCustomQuestionsResponse = z.infer<
+  typeof ReorderCustomQuestionsResponseSchema
+>;
+export type ModulePlacement = z.infer<typeof ModulePlacementSchema>;
+export type EditableLessonContent = z.infer<typeof EditableLessonContentSchema>;
+export type ModuleStarterFileMap = z.infer<typeof ModuleStarterFileMapSchema>;
+export type ModuleBundlePayload = z.infer<typeof ModuleBundlePayloadSchema>;
+export type EditablePathMilestoneOption = z.infer<
+  typeof EditablePathMilestoneOptionSchema
+>;
+export type EditablePathOption = z.infer<typeof EditablePathOptionSchema>;
+export type EditableModuleListItem = z.infer<
+  typeof EditableModuleListItemSchema
+>;
+export type CurriculumEditorOverviewResponse = z.infer<
+  typeof CurriculumEditorOverviewResponseSchema
+>;
+export type EditableModuleDetailResponse = z.infer<
+  typeof EditableModuleDetailResponseSchema
+>;
+export type ParseModuleUploadRequest = z.infer<
+  typeof ParseModuleUploadRequestSchema
+>;
+export type ParseModuleUploadResponse = z.infer<
+  typeof ParseModuleUploadResponseSchema
+>;
+export type SaveModuleOverlayRequest = z.infer<
+  typeof SaveModuleOverlayRequestSchema
+>;
+export type SaveModuleOverlayResponse = z.infer<
+  typeof SaveModuleOverlayResponseSchema
+>;
+export type DeleteModuleOverlayResponse = z.infer<
+  typeof DeleteModuleOverlayResponseSchema
 >;

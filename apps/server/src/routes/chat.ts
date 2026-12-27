@@ -10,6 +10,7 @@ import {
   LlmUpstreamError,
 } from "../ai/llmClient.js";
 import { resolveRequestLocale } from "../i18n.js";
+import type { WsHub } from "../ws/hub.js";
 
 const SessionParamsSchema = z.object({
   id: z.string().min(1),
@@ -17,13 +18,14 @@ const SessionParamsSchema = z.object({
 
 export interface ChatRoutesDeps {
   aiOrchestrator: AiOrchestrator;
+  wsHub?: WsHub;
 }
 
 export function registerChatRoutes(
   app: FastifyInstance,
   deps: ChatRoutesDeps,
 ): void {
-  const { aiOrchestrator } = deps;
+  const { aiOrchestrator, wsHub } = deps;
 
   app.post("/api/chat", async (request, reply) => {
     const parsed = ChatMessageRequestSchema.safeParse(request.body);
@@ -37,6 +39,12 @@ export function registerChatRoutes(
     try {
       const locale = resolveRequestLocale(request, parsed.data.locale);
       const response = await aiOrchestrator.handleMessage(parsed.data, locale);
+      if (response.passedGate || response.unitStatus) {
+        wsHub?.broadcastProgressUpdated(
+          parsed.data.moduleId,
+          parsed.data.unitId,
+        );
+      }
       return reply.code(200).send(response);
     } catch (err) {
       if (

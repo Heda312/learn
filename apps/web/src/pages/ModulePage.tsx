@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   BookOpen,
@@ -10,6 +10,7 @@ import {
   FileUp,
   FlaskConical,
   Loader2,
+  Pencil,
   ShieldCheck,
   Wrench,
 } from "lucide-react";
@@ -37,6 +38,10 @@ const LEVEL_BADGE_STYLES: Record<LabLevel, string> = {
   production_fire:
     "bg-lava-coral-tint text-lava-coral-text border-lava-coral-border",
 };
+
+function isUnitCompleted(status: UnitStatus | undefined): boolean {
+  return status === "passed" || status === "skipped" || status === "mastered";
+}
 
 function UnitStatusBadge({ status }: { status?: UnitStatus }) {
   const { t } = useI18n();
@@ -69,11 +74,15 @@ function UnitStatusBadge({ status }: { status?: UnitStatus }) {
 export function ModulePage() {
   const { locale, t } = useI18n();
   const { moduleId } = useParams<{ moduleId: string }>();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
   const { openTutorDrawer, progressVersion } = useWorkspaceStatus();
   const [detail, setDetail] = useState<ModuleDetailResponse | null>(null);
   const [activeLessonIndex, setActiveLessonIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const requestedLessonId = searchParams.get("lesson");
 
   useEffect(() => {
     setActiveLessonIndex(0);
@@ -97,6 +106,31 @@ export function ModulePage() {
     void loadModule();
   }, [loadModule, progressVersion]);
 
+  // Select deep-linked lesson tab when ?lesson=<unitId> is present
+  useEffect(() => {
+    if (!detail || !requestedLessonId) return;
+    const matchIndex = detail.lessons.findIndex(
+      (lesson) => lesson.unitId === requestedLessonId,
+    );
+    if (matchIndex >= 0) {
+      setActiveLessonIndex(matchIndex);
+    }
+  }, [detail, requestedLessonId]);
+
+  // Smooth scroll to deep-linked section/lab/capstone hash once module loads
+  useEffect(() => {
+    if (!detail || !location.hash) return;
+    const targetId = decodeURIComponent(location.hash.slice(1));
+    if (!targetId) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [detail, location.hash]);
+
   const progressByUnit = useMemo(() => {
     const map = new Map<string, UnitProgressItem>();
     if (!detail) return map;
@@ -118,10 +152,7 @@ export function ModulePage() {
   if (error || !detail) {
     return (
       <div className="space-y-4">
-        <Link
-          to="/"
-          className="voxel-btn-secondary px-3 py-1.5 text-xs"
-        >
+        <Link to="/" className="voxel-btn-secondary px-3 py-1.5 text-xs">
           <ArrowLeft className="h-3.5 w-3.5" />
           {t.common.backToDashboard}
         </Link>
@@ -135,64 +166,118 @@ export function ModulePage() {
   const { module: mod, lessons, capstoneReadme, capstoneRubric } = detail;
   const pretestProgress = progressByUnit.get("pretest");
   const posttestProgress = progressByUnit.get("posttest");
+  const feynmanUnits = mod.units.filter((u) => u.type === "feynman");
   const labUnits = mod.units.filter((u) => u.type === "lab");
   const capstoneUnits = mod.units.filter((u) => u.type === "capstone");
   const activeLesson = lessons[activeLessonIndex] ?? lessons[0] ?? null;
+
+  const feynmanDone = feynmanUnits.filter((u) =>
+    isUnitCompleted(progressByUnit.get(u.id)?.status),
+  ).length;
+  const labsDone = labUnits.filter((u) =>
+    isUnitCompleted(progressByUnit.get(u.id)?.status),
+  ).length;
+  const posttestDone = isUnitCompleted(posttestProgress?.status) ? 1 : 0;
+  const capstonesDone = capstoneUnits.filter((u) =>
+    isUnitCompleted(progressByUnit.get(u.id)?.status),
+  ).length;
+
+  const clampedPercent = Math.min(100, Math.max(0, detail.percentDone));
 
   return (
     <div className="space-y-6 voxel-enter">
       {/* Breadcrumb & Module Header */}
       <div className="space-y-4">
-        <Link
-          to="/"
-          className="voxel-btn-secondary px-3 py-1.5 text-xs"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          {t.common.backToSkillMap}
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link to="/" className="voxel-btn-secondary px-3 py-1.5 text-xs">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            {t.common.backToDashboard}
+          </Link>
+
+          <Link
+            to={`/editor?tab=modules&module=${encodeURIComponent(mod.id)}`}
+            className="voxel-btn-secondary px-3 py-1.5 text-xs"
+          >
+            <Pencil className="h-3.5 w-3.5 text-voxel-green" />
+            {t.modulePage.editModule}
+          </Link>
+        </div>
 
         <header className="voxel-card p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-metric">
-                <span className="rounded-badge border border-cube-blue-border bg-cube-blue-tint px-2 py-0.5 text-cube-blue-text font-bold uppercase">
-                  {t.domains.short[mod.domain]}
-                </span>
-                <DifficultyBadge difficulty={mod.difficulty} />
-                <span className="inline-flex items-center gap-1 text-ink-secondary font-medium">
-                  <Clock className="h-3.5 w-3.5" />
-                  {t.modulePage.hoursShort(mod.estimated_hours)}
-                </span>
-                <span className="text-ink-muted">{mod.id}</span>
-              </div>
-              <h1 className="font-heading text-2xl font-extrabold tracking-tight text-ink-primary">
-                {mod.title}
-              </h1>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-metric">
+              <span className="rounded-badge border border-cube-blue-border bg-cube-blue-tint px-2 py-0.5 text-cube-blue-text font-bold uppercase">
+                {t.domains.short[mod.domain]}
+              </span>
+              <DifficultyBadge difficulty={mod.difficulty} />
+              <span className="inline-flex items-center gap-1 text-ink-secondary font-medium">
+                <Clock className="h-3.5 w-3.5" />
+                {t.modulePage.hoursShort(mod.estimated_hours)}
+              </span>
+              <span className="text-ink-muted">{mod.id}</span>
             </div>
-
-            <div className="text-right">
-              <div className="font-heading text-3xl font-extrabold font-metric text-voxel-green-text">
-                {detail.percentDone}%
-              </div>
-              <div className="text-[11px] font-metric text-ink-muted">
-                {t.modulePage.weightLegend}
-              </div>
-            </div>
+            <h1 className="font-heading text-2xl font-extrabold tracking-tight text-ink-primary">
+              {mod.title}
+            </h1>
           </div>
 
-          <div className="voxel-progress-track h-2.5">
+          {/* Left-Aligned Module Progress Block */}
+          <div className="pt-2 border-t border-border-voxel space-y-2.5 text-left">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex items-baseline gap-2">
+                <span className="font-heading text-3xl font-extrabold font-metric text-voxel-green-text leading-none">
+                  {detail.percentDone}%
+                </span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                  {t.dashboard.done}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-metric text-ink-secondary">
+                {feynmanUnits.length > 0 && (
+                  <span>
+                    Feynman {feynmanDone}/{feynmanUnits.length}
+                  </span>
+                )}
+                {labUnits.length > 0 && (
+                  <span>
+                    Labs {labsDone}/{labUnits.length}
+                  </span>
+                )}
+                <span>Post-test {posttestDone}/1</span>
+                {capstoneUnits.length > 0 && (
+                  <span>
+                    Capstone {capstonesDone}/{capstoneUnits.length}
+                  </span>
+                )}
+              </div>
+            </div>
+
             <div
-              className="h-full rounded-full bg-gradient-to-r from-voxel-green to-voxel-green-mint transition-all"
-              style={{
-                width: `${Math.min(100, Math.max(0, detail.percentDone))}%`,
-              }}
-            />
+              role="progressbar"
+              aria-valuenow={Math.round(clampedPercent)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="voxel-progress-track h-3 w-full"
+            >
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-voxel-green to-voxel-green-mint transition-[width] duration-300"
+                style={{ width: `${clampedPercent}%` }}
+              />
+            </div>
+
+            <div className="text-[11px] font-metric text-ink-muted text-left">
+              {t.modulePage.weightLegend}
+            </div>
           </div>
         </header>
       </div>
 
       {/* Diagnostic Pre-test Card */}
-      <section className="voxel-card border-cube-blue-border bg-cube-blue-tint/55 p-5 flex flex-wrap items-center justify-between gap-4">
+      <section
+        id="pretest"
+        className="scroll-mt-24 voxel-card border-cube-blue-border bg-cube-blue-tint/55 p-5 flex flex-wrap items-center justify-between gap-4"
+      >
         <div className="space-y-1.5 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="h-7 w-7 rounded-badge bg-surface border border-cube-blue-border flex items-center justify-center text-cube-blue-text">
@@ -224,7 +309,7 @@ export function ModulePage() {
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
-            to={`/questions?module=${encodeURIComponent(mod.id)}&testType=pretest`}
+            to={`/editor?tab=questions&module=${encodeURIComponent(mod.id)}&testType=pretest`}
             className="voxel-btn-secondary px-3 py-2 text-xs"
           >
             <FileUp className="h-3.5 w-3.5 text-cube-blue" />
@@ -243,7 +328,10 @@ export function ModulePage() {
 
       {/* Theory Lessons + Mermaid + Step-Through + Feynman Gate */}
       {lessons.length > 0 && activeLesson && (
-        <section className="voxel-card p-5 sm:p-6 space-y-5">
+        <section
+          id="theory"
+          className="scroll-mt-24 voxel-card p-5 sm:p-6 space-y-5"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-border-voxel pb-4">
             <div className="flex items-center gap-2">
               <span className="h-7 w-7 rounded-badge bg-cube-blue-tint border border-cube-blue-border flex items-center justify-center text-cube-blue-text">
@@ -308,7 +396,8 @@ export function ModulePage() {
               return (
                 <div
                   key={lab.id}
-                  className="rounded-control border-[1.5px] border-border-voxel bg-surface-subtle p-4 shadow-[0_2px_0_var(--shadow-voxel)] space-y-3"
+                  id={lab.id}
+                  className="scroll-mt-24 rounded-control border-[1.5px] border-border-voxel bg-surface-subtle p-4 shadow-[0_2px_0_var(--shadow-voxel)] space-y-3"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2.5">
                     <div className="space-y-1.5">
@@ -365,7 +454,10 @@ export function ModulePage() {
       )}
 
       {/* Interactive Post-test Card */}
-      <section className="voxel-card border-voxel-green-border bg-voxel-green-tint/55 p-5 flex flex-wrap items-center justify-between gap-4">
+      <section
+        id="posttest"
+        className="scroll-mt-24 voxel-card border-voxel-green-border bg-voxel-green-tint/55 p-5 flex flex-wrap items-center justify-between gap-4"
+      >
         <div className="space-y-1.5 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="h-7 w-7 rounded-badge bg-surface border border-voxel-green-border flex items-center justify-center text-voxel-green-text">
@@ -393,7 +485,7 @@ export function ModulePage() {
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
-            to={`/questions?module=${encodeURIComponent(mod.id)}&testType=posttest`}
+            to={`/editor?tab=questions&module=${encodeURIComponent(mod.id)}&testType=posttest`}
             className="voxel-btn-secondary px-3 py-2 text-xs"
           >
             <FileUp className="h-3.5 w-3.5 text-voxel-green" />
@@ -416,7 +508,11 @@ export function ModulePage() {
           {capstoneUnits.map((capstone) => {
             const capProg = progressByUnit.get(capstone.id);
             return (
-              <div key={capstone.id} className="space-y-4">
+              <div
+                key={capstone.id}
+                id={capstone.id}
+                className="scroll-mt-24 space-y-4"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">

@@ -1,6 +1,5 @@
 id: web-http-rest-internals
 title: "HTTP/1.1 Framing, Routing & Production REST Internals"
-title_id: "HTTP/1.1 Framing, Routing & Internal REST API Produksi"
 domain: web
 difficulty: beginner
 estimated_hours: 7
@@ -12,7 +11,6 @@ units:
   - id: lesson-1-wire-framing-and-keepalive
     type: feynman
     title: "TCP Byte Streams, HTTP/1.1 Framing & Keep-Alive Pipelines"
-    title_id: "TCP Byte Stream, HTTP/1.1 Framing & Pipeline Keep-Alive"
     file: lessons/01-wire-framing-and-keepalive.md
     file_id: lessons/01-wire-framing-and-keepalive.id.md
     feynman_prompt: "Explain in 2-3 sentences why reading from a TCP socket in a single 'data' event cannot be treated as one HTTP request, and how a keep-alive server knows exactly where one request ends and the next begins."
@@ -20,7 +18,6 @@ units:
   - id: lesson-2-rest-semantics-validation-timeouts
     type: feynman
     title: "REST Semantics, Boundary Validation, Idempotency & Timeout Budgets"
-    title_id: "Semantik REST, Validasi Batas, Idempotency & Anggaran Timeout"
     file: lessons/02-rest-semantics-validation-timeouts.md
     file_id: lessons/02-rest-semantics-validation-timeouts.id.md
     feynman_prompt: "Explain in 2-3 sentences why retrying a timed-out HTTP POST without an idempotency key can corrupt production state even when the client saw a network error, and how boundary validation differs from database errors."
@@ -30,30 +27,25 @@ units:
     level: under_the_hood
     lab_runtime: web
     title: "Lab 0: Raw Node TCP HTTP/1.1 Parser & Method/Path Router"
-    title_id: "Lab 0: Parser HTTP/1.1 Mentah di Node TCP & Router Method/Path"
   - id: lab-1-clean-rest-orders
     type: lab
     level: clean_build
     lab_runtime: web
     title: "Case 1 (Clean Build): RESTful Orders Resource with Idempotency & Status Codes"
-    title_id: "Kasus 1 (Clean Build): Resource RESTful Orders dengan Idempotency & Status Code"
   - id: lab-2-messy-payloads-timeouts
     type: lab
     level: messy_reality
     lab_runtime: web
     title: "Case 2 (Messy Reality): Malformed Payloads, Schema Validation & Upstream AbortTimeouts"
-    title_id: "Kasus 2 (Messy Reality): Payload Rusak, Validasi Skema & Upstream AbortTimeout"
   - id: lab-3-fire-broken-rest-handler
     type: lab
     level: production_fire
     lab_runtime: web
     title: "Case 3 (Production Fire): Chunk-Split Crash, Double-Send Headers & Masked 500s"
-    title_id: "Kasus 3 (Production Fire): Crash Chunk-Split, Double-Send Header & 500 Terselubung"
   - id: capstone-resilient-rest-gateway
     type: capstone
     lab_runtime: web
     title: "Mini Capstone: Resilient REST API with Validation, Idempotency & Timeout Guards"
-    title_id: "Mini Capstone: REST API Tangguh dengan Validasi, Idempotency & Penjaga Timeout"
     grill_me_focus:
       - "How did you ensure multi-byte UTF-8 bodies and oversized payloads never corrupt keep-alive framing or exhaust heap memory?"
       - "Walk through what happens when two concurrent requests arrive with the same Idempotency-Key but different payload bodies."

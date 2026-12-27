@@ -90,10 +90,60 @@ CREATE TABLE IF NOT EXISTS custom_questions (
   updated_at    INTEGER NOT NULL,
   UNIQUE (module_id, test_type, question_id)
 );
+
+CREATE TABLE IF NOT EXISTS custom_question_sets (
+  module_id            TEXT NOT NULL,
+  test_type            TEXT NOT NULL CHECK (test_type IN ('pretest', 'posttest')),
+  ordered_ids_json     TEXT NOT NULL DEFAULT '[]',
+  hidden_base_ids_json TEXT NOT NULL DEFAULT '[]',
+  updated_at           INTEGER NOT NULL,
+  PRIMARY KEY (module_id, test_type)
+);
+
+CREATE TABLE IF NOT EXISTS custom_modules (
+  module_id            TEXT PRIMARY KEY,
+  source               TEXT NOT NULL CHECK (source IN ('git_override', 'custom')),
+  config_json          TEXT NOT NULL,
+  lessons_json         TEXT NOT NULL,
+  lessons_id_json      TEXT NOT NULL DEFAULT '{}',
+  capstone_readme      TEXT,
+  capstone_readme_id   TEXT,
+  capstone_rubric_json TEXT,
+  starter_files_json   TEXT NOT NULL DEFAULT '{}',
+  created_at           INTEGER NOT NULL,
+  updated_at           INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS custom_path_placements (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  module_id       TEXT NOT NULL,
+  path_id         TEXT NOT NULL,
+  milestone_id    TEXT NOT NULL,
+  milestone_title TEXT,
+  position        INTEGER NOT NULL DEFAULT 0,
+  updated_at      INTEGER NOT NULL,
+  UNIQUE (module_id, path_id, milestone_id)
+);
 `;
 
 export function initializeSchema(sqlite: SqliteDatabase): void {
   sqlite.exec(INIT_SQL);
+
+  // Backfill bilingual overlay columns safely for existing SQLite databases.
+  const columns = sqlite
+    .prepare("PRAGMA table_info(custom_modules)")
+    .all() as Array<{ name: string }>;
+  const colNames = new Set(columns.map((c) => c.name));
+  if (!colNames.has("lessons_id_json")) {
+    sqlite.exec(
+      "ALTER TABLE custom_modules ADD COLUMN lessons_id_json TEXT NOT NULL DEFAULT '{}';",
+    );
+  }
+  if (!colNames.has("capstone_readme_id")) {
+    sqlite.exec(
+      "ALTER TABLE custom_modules ADD COLUMN capstone_readme_id TEXT;",
+    );
+  }
 }
 
 export function createDatabase(

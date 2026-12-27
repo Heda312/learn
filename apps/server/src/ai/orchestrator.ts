@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   ChatMessageResponseSchema,
   ChatSessionDetailResponseSchema,
+  DEFAULT_LOCALE,
   HintLevelSchema,
   Layer2ToolArgsSchema,
   Layer2ToolNameSchema,
@@ -15,9 +16,10 @@ import {
   type SnapshotPayload,
   type UnitStatus,
 } from "@learnforge/shared";
-import type {
-  CurriculumLoader,
-  LoadedModule,
+import {
+  localizeModuleLessons,
+  type CurriculumLoader,
+  type LoadedModule,
 } from "../curriculum/loader.js";
 import {
   chatMessages,
@@ -256,7 +258,7 @@ export class AiOrchestrator {
 
   public async handleMessage(
     req: ChatMessageRequest,
-    locale: Locale = req.locale ?? "en",
+    locale: Locale = req.locale ?? DEFAULT_LOCALE,
   ): Promise<ChatMessageResponse> {
     const loadedModule = this.curriculumLoader
       .getSnapshot()
@@ -697,10 +699,7 @@ export class AiOrchestrator {
       );
     }
 
-    const lessonSource =
-      locale === "id" && loadedModule.lessonsId
-        ? loadedModule.lessonsId
-        : loadedModule.lessons;
+    const lessonSource = localizeModuleLessons(loadedModule, locale);
     const lessonContent =
       lessonSource.find((l) => l.unitId === feynmanUnit.id)?.markdown ?? "";
 
@@ -859,7 +858,7 @@ export class AiOrchestrator {
     if (!isUnlocked) {
       const lockedMessage =
         locale === "id"
-          ? `Mode Grill Me untuk "${capstoneUnit.id}" terkunci sampai grader capstone lulus (via push GitHub Actions atau laporan ML). Selesaikan dan luluskan pengujian capstone terlebih dahulu.`
+          ? `Mode Grill Me untuk "${capstoneUnit.id}" terkunci sampai grader Capstone lulus (via push GitHub Actions atau ML Report). Selesaikan dan luluskan pengujian Capstone terlebih dahulu.`
           : `Grill Me mode for "${capstoneUnit.id}" is locked until the capstone grader passes (via GitHub Actions webhook or ML report). Pass the automated capstone checks first.`;
 
       this.persistTurn({

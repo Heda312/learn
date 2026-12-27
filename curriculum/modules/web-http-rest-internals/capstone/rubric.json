@@ -7,7 +7,7 @@
     "Returns RFC 9110 compliant 201 + Location, 404, and 405 + Allow headers without ERR_HTTP_HEADERS_SENT crashes"
   ],
   "pass_criteria_id": [
-    "Menerapkan penjaga transport secara berurutan: 415 Content-Type, 413 maxBodyBytes, 400 sintaks JSON, serta 422 validasi skema & pengecekan prototype pollution",
+    "Menerapkan transport guard secara berurutan: 415 Content-Type, 413 maxBodyBytes, 400 sintaks JSON, serta 422 validasi skema & pengecekan prototype pollution",
     "Memutar ulang POST /charges dengan Idempotency-Key yang identik tanpa memanggil upstream paymentUrl dua kali, dan mengembalikan 409 saat payload tidak cocok",
     "Menggunakan AbortSignal.timeout untuk gagal cepat dengan 504 pada upstream yang lambat serta 502 dengan pesan error tersanitasi pada upstream 5xx",
     "Mengembalikan header 201 + Location, 404, dan 405 + Allow sesuai RFC 9110 tanpa crash ERR_HTTP_HEADERS_SENT"

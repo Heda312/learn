@@ -38,7 +38,7 @@ export function resolveEffectiveHintLevel(params: {
 
 export function buildL4ConfirmationRequiredMessage(locale: Locale): string {
   if (locale === "id") {
-    return "Pengaman Tangga Petunjuk L4 aktif: solusi kode lengkap membutuhkan konfirmasi eksplisit (`confirmFullSolution: true`). Centang kotak konfirmasi L4 terlebih dahulu jika kamu benar-benar ingin membuka solusi penuh, atau gunakan L2/L3 agar tetap melatih debugging mandiri.";
+    return "Guardrail Hint Ladder L4 aktif: solusi kode lengkap membutuhkan konfirmasi eksplisit (`confirmFullSolution: true`). Centang kotak konfirmasi L4 terlebih dahulu jika Anda benar-benar ingin membuka full solution, atau tetap gunakan L2/L3 agar terus melatih debugging mandiri.";
   }
   return "Hint Ladder L4 guardrail active: full code disclosure requires explicit confirmation (`confirmFullSolution: true`). Check the L4 confirmation box first if you truly want the full solution, or stay on L2/L3 to keep building debugging skill.";
 }
@@ -49,7 +49,7 @@ export function buildHintLadderDirective(
 ): string {
   const languageRule =
     locale === "id"
-      ? "Respond in clear, natural Bahasa Indonesia (keep technical terms, identifiers, and error messages intact)."
+      ? "Respond in clear, natural Bahasa Indonesia, while keeping technical terms, code identifiers, error messages, and module/material names in English."
       : "Respond in clear, concise English.";
 
   switch (hintLevel) {
@@ -151,11 +151,8 @@ export function buildTutorSystemPrompt(params: {
 }): string {
   const { moduleConfig, unitId, hintLevel, snapshot, vsCodeConnected, locale } =
     params;
-  const moduleTitle = pickLocaleText(
-    locale,
-    moduleConfig.title,
-    moduleConfig.title_id,
-  );
+  // Module name ALWAYS stays in English
+  const moduleTitle = moduleConfig.title;
   const unit = moduleConfig.units.find((u) => u.id === unitId);
   const unitLabel = unit
     ? `${unit.id} (${unit.type}${unit.type === "lab" ? ` / ${unit.level}` : ""})`
@@ -199,11 +196,8 @@ export function buildFeynmanSystemPrompt(params: {
   locale: Locale;
 }): string {
   const { moduleConfig, unit, lessonMarkdown, locale } = params;
-  const moduleTitle = pickLocaleText(
-    locale,
-    moduleConfig.title,
-    moduleConfig.title_id,
-  );
+  // Module name ALWAYS stays in English
+  const moduleTitle = moduleConfig.title;
   const promptText = pickLocaleText(
     locale,
     unit.feynman_prompt,
@@ -216,7 +210,7 @@ export function buildFeynmanSystemPrompt(params: {
 
   const languageRule =
     locale === "id"
-      ? "Write `feedback` in clear Bahasa Indonesia."
+      ? "Write `feedback` in clear, natural Bahasa Indonesia, while keeping technical terms, code identifiers, and module/material names in English."
       : "Write `feedback` in clear English.";
 
   return [
@@ -258,12 +252,9 @@ export function buildGrillMeSystemPrompt(params: {
     locale,
   } = params;
 
-  const moduleTitle = pickLocaleText(
-    locale,
-    moduleConfig.title,
-    moduleConfig.title_id,
-  );
-  const unitTitle = pickLocaleText(locale, unit.title, unit.title_id);
+  // Module & Capstone unit names ALWAYS stay in English
+  const moduleTitle = moduleConfig.title;
+  const unitTitle = unit.title;
   const focusList = unit.grill_me_focus
     ? pickLocaleArray(locale, unit.grill_me_focus, unit.grill_me_focus_id)
     : [];
@@ -280,7 +271,7 @@ export function buildGrillMeSystemPrompt(params: {
 
   const languageRule =
     locale === "id"
-      ? "Write `feedback` in clear Bahasa Indonesia (keep code identifiers intact)."
+      ? "Write `feedback` in clear, natural Bahasa Indonesia, while keeping technical terms, code identifiers, and module/material names in English."
       : "Write `feedback` in clear English.";
 
   const canMasterNow = userTurnsIncludingCurrent >= 2;

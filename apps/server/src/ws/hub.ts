@@ -169,6 +169,17 @@ export class WsHub {
     this.sendUiMessage(socket, this.buildStatusMessage());
   }
 
+  public broadcastProgressUpdated(moduleId?: string, unitId?: string): void {
+    this.broadcastUiMessage(
+      UiWsMessageSchema.parse({
+        type: "PROGRESS_UPDATED",
+        ...(moduleId ? { moduleId } : {}),
+        ...(unitId ? { unitId } : {}),
+        timestamp: Date.now(),
+      }),
+    );
+  }
+
   public async launchLab(params: {
     moduleId: string;
     labId: string;
