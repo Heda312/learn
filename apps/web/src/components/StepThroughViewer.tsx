@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "../context/I18nContext";
 import { parseStepThroughBlock } from "../lib/stepThrough";
+import { InlineMarkdown } from "./LessonMarkdown";
 
 interface StepThroughViewerProps {
   rawJson: string;
@@ -89,7 +90,7 @@ export function StepThroughViewer({ rawJson }: StepThroughViewerProps) {
         </div>
 
         <div className="rounded-control border-[1.5px] border-border-voxel bg-surface-subtle p-3.5 text-sm text-ink-primary leading-relaxed">
-          {currentStep.note}
+          <InlineMarkdown text={currentStep.note} />
         </div>
       </div>
 

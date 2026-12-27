@@ -24,7 +24,7 @@ import { apiClient } from "../api/client";
 import { DifficultyBadge } from "../components/DifficultyBadge";
 import { FeynmanGateBox } from "../components/FeynmanGateBox";
 import { LaunchLabButton } from "../components/LaunchLabButton";
-import { LessonMarkdown } from "../components/LessonMarkdown";
+import { InlineMarkdown, LessonMarkdown } from "../components/LessonMarkdown";
 import { useI18n } from "../context/I18nContext";
 import { useWorkspaceStatus } from "../context/WorkspaceStatusContext";
 
@@ -566,7 +566,9 @@ export function ModulePage() {
                       {capstoneRubric.pass_criteria.map((criterion, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <CheckCircle2 className="h-3.5 w-3.5 text-voxel-violet shrink-0 mt-0.5" />
-                          <span>{criterion}</span>
+                          <span>
+                            <InlineMarkdown text={criterion} />
+                          </span>
                         </li>
                       ))}
                     </ul>

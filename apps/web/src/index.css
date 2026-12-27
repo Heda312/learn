@@ -1,4 +1,5 @@
 @import "@xyflow/react/dist/style.css";
+@import "katex/dist/katex.min.css";
 
 @tailwind base;
 @tailwind components;
@@ -546,4 +547,42 @@
 .mermaid-svg-host svg text,
 .mermaid-svg-host svg foreignObject {
   font-family: var(--font-sans) !important;
+}
+
+/* Global KaTeX math typography — Warm Tactile Voxel (Light & Dark) */
+.katex {
+  font-size: 1.06em;
+  line-height: 1.35;
+  color: inherit;
+}
+
+.katex-display {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  border-radius: var(--radius-control);
+  background-color: var(--bg-surface-subtle);
+  border: 1px solid var(--border-voxel);
+}
+
+.katex-display > .katex {
+  font-size: 1.08em;
+  white-space: nowrap;
+}
+
+.katex-compact .katex {
+  font-size: 1.02em;
+}
+
+.katex-compact .katex-display {
+  margin: 0.5rem 0;
+  padding: 0.4rem 0.6rem;
+}
+
+.katex-error {
+  color: var(--lava-coral-text) !important;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
 }

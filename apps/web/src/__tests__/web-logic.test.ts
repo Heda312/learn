@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
   AssessmentFileSchema,
@@ -29,12 +31,15 @@ import {
   buildSkillMapLayout,
   countSkillMapDifficulties,
 } from "../lib/skillMapLayout.js";
+import { normalizeMarkdownMath } from "../lib/markdownMath.js";
 import { parseStepThroughBlock } from "../lib/stepThrough.js";
 import {
   getMermaidThemeVariables,
   getSkillMapThemePalette,
   resolveInitialTheme,
 } from "../lib/theme.js";
+import { I18nProvider } from "../context/I18nContext.js";
+import { InlineMarkdown, LessonMarkdown } from "../components/LessonMarkdown.js";
 import { translations } from "../i18n/translations.js";
 
 describe("apps/web pure logic modules", () => {
@@ -423,5 +428,90 @@ describe("apps/web pure logic modules", () => {
     }
 
     expect(parseLineNumbersInput("5, 2, 5, abc, 0, 1")).toEqual([1, 2, 5]);
+  });
+
+  it("normalizes and renders LaTeX math with KaTeX while protecting currency, shell vars, and code blocks", () => {
+    const mlSnippet = [
+      "- **Gradien analitik:** Gradien dari BCE + $\\frac{\\lambda}{2n}\\|w\\|^2$ terhadap $w$ dan $b$ adalah:",
+      "  - $\\nabla_w L = \\frac{1}{n} X^T (\\hat{p} - y) + \\frac{\\lambda}{n} w$",
+      "  - $\\nabla_b L = \\frac{1}{n} \\sum_i (\\hat{p}_i - y_i)$",
+    ].join("\n");
+
+    expect(normalizeMarkdownMath(mlSnippet)).toBe(mlSnippet);
+
+    // LLM-style \(...\) and \[...\] delimiters normalize cleanly
+    const llmReply =
+      "Rumus sigmoid \\(\\sigma(z) = \\frac{1}{1 + e^{-z}}\\) dan:\n\\[\\nabla_w L = \\frac{1}{n} X^T (\\hat{p} - y)\\]";
+    const normalizedLlm = normalizeMarkdownMath(llmReply);
+    expect(normalizedLlm).toContain("$\\sigma(z) = \\frac{1}{1 + e^{-z}}$");
+    expect(normalizedLlm).toContain(
+      "$$\n\\nabla_w L = \\frac{1}{n} X^T (\\hat{p} - y)\n$$",
+    );
+
+    // Standalone single-line $$...$$ expands for remark-math display mode
+    expect(normalizeMarkdownMath("$$E = mc^2$$")).toBe("$$\nE = mc^2\n$$");
+
+    // Currency & shell/Nginx variables outside backticks are safely escaped
+    const nginxRubric =
+      "Why did you key limit_req_zone on $binary_remote_addr instead of $http_x_real_ip?";
+    expect(normalizeMarkdownMath(nginxRubric)).toBe(
+      "Why did you key limit_req_zone on \\$binary_remote_addr instead of \\$http_x_real_ip?",
+    );
+    expect(normalizeMarkdownMath("Send $8 from $10 (range $5-$10)")).toBe(
+      "Send \\$8 from \\$10 (range \\$5-\\$10)",
+    );
+
+    // Fenced code blocks & inline code are untouched
+    const withCode = [
+      "Use `$remote_addr` and `${body.length}` with $O(\\log N + K)$.",
+      "```mermaid",
+      "participant R1 as Request A (transfer $8)",
+      "Note over DB: Wallet w1 ($10)",
+      "```",
+    ].join("\n");
+    expect(normalizeMarkdownMath(withCode)).toBe(withCode);
+
+    // Full React + remark-math + rehype-katex render check on LessonMarkdown
+    const renderedLesson = renderToStaticMarkup(
+      createElement(
+        I18nProvider,
+        null,
+        createElement(LessonMarkdown, { markdown: mlSnippet }),
+      ),
+    );
+    expect(renderedLesson).toContain('class="katex"');
+    expect(renderedLesson).toContain("mfrac");
+    expect(renderedLesson).not.toContain("$\\nabla_w");
+    expect(renderedLesson).not.toContain("$\\frac");
+
+    // InlineMarkdown renders math AND preserves bare Nginx variables literally
+    const renderedInlineMath = renderToStaticMarkup(
+      createElement(InlineMarkdown, {
+        text: "Kompleksitas seek adalah $O(\\log N + K)$ dibanding $O(N)$.",
+      }),
+    );
+    expect(renderedInlineMath).toContain('class="katex"');
+    expect(renderedInlineMath).not.toContain("$O(");
+
+    const renderedNginx = renderToStaticMarkup(
+      createElement(InlineMarkdown, { text: nginxRubric }),
+    );
+    expect(renderedNginx).not.toContain('class="katex"');
+    expect(renderedNginx).toContain("$binary_remote_addr");
+    expect(renderedNginx).toContain("$http_x_real_ip");
+
+    // Display math renders with katex-display wrapper
+    const renderedDisplay = renderToStaticMarkup(
+      createElement(
+        I18nProvider,
+        null,
+        createElement(LessonMarkdown, {
+          markdown: llmReply,
+          variant: "compact",
+        }),
+      ),
+    );
+    expect(renderedDisplay).toContain("katex-display");
+    expect(renderedDisplay).toContain("katex-compact");
   });
 });

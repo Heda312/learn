@@ -745,7 +745,7 @@ export const translations: Record<Locale, TranslationMessages> = {
     skillMap: {
       empty: "Tidak ada modul yang ditemukan pada jalur pembelajaran ini.",
       instruction:
-        "Klik simpul modul mana pun untuk membuka pelajaran, lab, dan asesmen.",
+        "Klik simpul modul untuk membuka pelajaran, praktik, dan asesmen.",
       levelFilterLabel: "Level Modul",
       allLevels: "Semua",
       highlightedCount: (matched, total) =>
@@ -1277,7 +1277,7 @@ export const translations: Record<Locale, TranslationMessages> = {
       feynmanPromptLabel: "Pertanyaan Feynman Gate",
       markdownWriteTab: "Tulis Markdown",
       markdownPreviewTab: "Pratinjau",
-      lessonMarkdownLabel: "Isi Materi (Markdown / Mermaid / Step-Through)",
+      lessonMarkdownLabel: "Isi Materi (Markdown / LaTeX Math / Mermaid / Step-Through)",
       labLevelLabel: "Level Lab",
       labRuntimeLabel: "Lab Runtime",
       starterFilesBadge: (count) => `${count} file starter tersedia`,
@@ -1991,7 +1991,7 @@ export const translations: Record<Locale, TranslationMessages> = {
       feynmanPromptLabel: "Feynman Gate Prompt",
       markdownWriteTab: "Write Markdown",
       markdownPreviewTab: "Preview",
-      lessonMarkdownLabel: "Lesson Content (Markdown / Mermaid / Step-Through)",
+      lessonMarkdownLabel: "Lesson Content (Markdown / LaTeX Math / Mermaid / Step-Through)",
       labLevelLabel: "Lab Level",
       labRuntimeLabel: "Lab Runtime",
       starterFilesBadge: (count) => `${count} starter file(s) attached`,

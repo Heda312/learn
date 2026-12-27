@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { Domain, MistakeLogItem } from "@learnforge/shared";
 import { apiClient } from "../api/client";
+import { InlineMarkdown } from "../components/LessonMarkdown";
 import { useI18n } from "../context/I18nContext";
 
 export function MistakesPage() {
@@ -324,7 +325,7 @@ export function MistakesPage() {
                     {t.mistakesPage.symptomLabel}
                   </div>
                   <p className="text-ink-primary leading-relaxed">
-                    {item.symptom}
+                    <InlineMarkdown text={item.symptom} />
                   </p>
                 </div>
                 <div className="rounded-control border-[1.5px] border-lava-coral-border bg-lava-coral-tint/40 p-3">
@@ -332,7 +333,7 @@ export function MistakesPage() {
                     {t.mistakesPage.rootCauseLabel}
                   </div>
                   <p className="text-ink-primary leading-relaxed">
-                    {item.rootCause}
+                    <InlineMarkdown text={item.rootCause} />
                   </p>
                 </div>
                 <div className="rounded-control border-[1.5px] border-voxel-green-border bg-voxel-green-tint/40 p-3">
@@ -340,7 +341,7 @@ export function MistakesPage() {
                     {t.mistakesPage.takeawayLabel}
                   </div>
                   <p className="text-ink-primary leading-relaxed">
-                    {item.takeaway}
+                    <InlineMarkdown text={item.takeaway} />
                   </p>
                 </div>
               </div>

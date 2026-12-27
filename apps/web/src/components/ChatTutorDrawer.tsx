@@ -24,6 +24,7 @@ import type {
 import { apiClient } from "../api/client";
 import { useI18n } from "../context/I18nContext";
 import { useWorkspaceStatus } from "../context/WorkspaceStatusContext";
+import { InlineMarkdown, LessonMarkdown } from "./LessonMarkdown";
 
 interface DrawerChatEntry {
   id: string;
@@ -505,7 +506,15 @@ export function ChatTutorDrawer() {
                 </span>
                 <span className="font-metric">L{msg.hintLevel}</span>
               </div>
-              <p className="whitespace-pre-wrap">{msg.content}</p>
+              {msg.isError ? (
+                <p className="whitespace-pre-wrap">{msg.content}</p>
+              ) : msg.role === "assistant" ? (
+                <LessonMarkdown markdown={msg.content} variant="compact" />
+              ) : (
+                <p className="whitespace-pre-wrap">
+                  <InlineMarkdown text={msg.content} />
+                </p>
+              )}
               {msg.snapshot && <SnapshotSummaryCard snapshot={msg.snapshot} />}
 
               {msg.role === "assistant" &&

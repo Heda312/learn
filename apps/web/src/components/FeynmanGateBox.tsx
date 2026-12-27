@@ -10,6 +10,7 @@ import type { UnitStatus } from "@learnforge/shared";
 import { apiClient } from "../api/client";
 import { useI18n } from "../context/I18nContext";
 import { useWorkspaceStatus } from "../context/WorkspaceStatusContext";
+import { InlineMarkdown, LessonMarkdown } from "./LessonMarkdown";
 
 interface FeynmanGateBoxProps {
   moduleId: string;
@@ -145,7 +146,7 @@ export function FeynmanGateBox({
       </div>
 
       <p className="text-sm text-ink-primary leading-relaxed bg-surface rounded-control border-[1.5px] border-border-voxel p-3.5">
-        {prompt}
+        <InlineMarkdown text={prompt} />
       </p>
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
@@ -199,7 +200,7 @@ export function FeynmanGateBox({
 
       {feedback && (
         <div
-          className={`rounded-control border-[1.5px] px-3.5 py-2.5 text-xs font-medium leading-relaxed whitespace-pre-wrap ${
+          className={`rounded-control border-[1.5px] px-3.5 py-2.5 text-xs font-medium leading-relaxed ${
             feedback.tone === "passed"
               ? "border-voxel-green-border bg-voxel-green-tint text-voxel-green-text"
               : feedback.tone === "error"
@@ -207,7 +208,11 @@ export function FeynmanGateBox({
                 : "border-cube-blue-border bg-cube-blue-tint text-cube-blue-text"
           }`}
         >
-          {feedback.text}
+          {feedback.tone === "error" ? (
+            <span className="whitespace-pre-wrap">{feedback.text}</span>
+          ) : (
+            <LessonMarkdown markdown={feedback.text} variant="compact" />
+          )}
         </div>
       )}
     </div>

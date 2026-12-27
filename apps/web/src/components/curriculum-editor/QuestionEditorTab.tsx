@@ -41,6 +41,7 @@ import {
   buildExampleQuestionsTemplate,
   parseUploadedQuestionsJson,
 } from "../../lib/customQuestions";
+import { InlineMarkdown } from "../LessonMarkdown";
 import { SimpleQuestionForm } from "./SimpleQuestionForm";
 
 interface QuestionEditorTabProps {
@@ -739,9 +740,13 @@ export function QuestionEditorTab({
                   </div>
 
                   <p className="text-sm font-semibold text-ink-primary leading-relaxed">
-                    {locale === "id" && item.question.prompt_id
-                      ? item.question.prompt_id
-                      : item.question.prompt}
+                    <InlineMarkdown
+                      text={
+                        locale === "id" && item.question.prompt_id
+                          ? item.question.prompt_id
+                          : item.question.prompt
+                      }
+                    />
                   </p>
                   <div className="text-[11px] font-metric text-ink-muted">
                     {formatAnswerSummary(item.question)}

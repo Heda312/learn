@@ -24,6 +24,7 @@ import {
   moveOrderedItem,
   toggleSelectedLine,
 } from "../../lib/assessmentState";
+import { InlineMarkdown } from "../LessonMarkdown";
 
 interface AssessmentQuestionCardProps {
   index: number;
@@ -198,7 +199,7 @@ function ParsonsOrderBody({
                 {idx + 1}
               </span>
               <span className="flex-1 text-sm text-ink-primary leading-snug">
-                {item.text}
+                <InlineMarkdown text={item.text} />
               </span>
 
               {!disabled && (
@@ -327,7 +328,9 @@ function ScenarioChoiceBody({
             >
               {letter}
             </span>
-            <span className="text-sm leading-relaxed">{option.text}</span>
+            <span className="text-sm leading-relaxed">
+              <InlineMarkdown text={option.text} />
+            </span>
           </button>
         );
       })}
@@ -391,7 +394,7 @@ export function AssessmentQuestionCard({
       </div>
 
       <p className="text-sm font-semibold text-ink-primary leading-relaxed">
-        {question.prompt}
+        <InlineMarkdown text={question.prompt} />
       </p>
 
       {question.kind === "spot_the_bug" && answer.kind === "spot_the_bug" && (
@@ -460,7 +463,7 @@ export function AssessmentQuestionCard({
           <span className="font-heading font-extrabold text-ink-primary">
             {t.assessmentCard.explanationLabel}
           </span>
-          {result.explanation}
+          <InlineMarkdown text={result.explanation} />
         </div>
       )}
     </article>

@@ -15,6 +15,7 @@ import type {
 } from "@learnforge/shared";
 import { apiClient } from "../api/client";
 import { AssessmentQuestionCard } from "../components/assessments/AssessmentQuestionCard";
+import { InlineMarkdown } from "../components/LessonMarkdown";
 import { useI18n } from "../context/I18nContext";
 import {
   createInitialAnswer,
@@ -260,7 +261,7 @@ export function WarmupPage() {
                       {t.warmupPage.symptomPrompt}
                     </div>
                     <p className="text-sm font-medium text-ink-primary">
-                      {mistake.symptom}
+                      <InlineMarkdown text={mistake.symptom} />
                     </p>
                   </div>
 
@@ -271,7 +272,7 @@ export function WarmupPage() {
                           {t.warmupPage.rootCause}
                         </div>
                         <p className="text-ink-primary leading-relaxed">
-                          {mistake.rootCause}
+                          <InlineMarkdown text={mistake.rootCause} />
                         </p>
                       </div>
                       <div className="rounded-control border-[1.5px] border-voxel-green-border bg-voxel-green-tint/45 p-3 space-y-1">
@@ -279,7 +280,7 @@ export function WarmupPage() {
                           {t.warmupPage.takeaway}
                         </div>
                         <p className="text-ink-primary leading-relaxed">
-                          {mistake.takeaway}
+                          <InlineMarkdown text={mistake.takeaway} />
                         </p>
                       </div>
                     </div>
